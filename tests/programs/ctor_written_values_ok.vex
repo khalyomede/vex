@@ -32,8 +32,7 @@ type Library {
     prices: Map<String, Integer>
     tags: Set<String>
     first: Entry<String, List<Integer>>
-    count: Result<Integer, TooManyError>
-    saved: Result<Nothing, TooManyError>
+    saved: String
     size: Integer
 }
 
@@ -52,6 +51,11 @@ function Library.new(books: List<Book>, prices: Map<String, Integer>, tags: Set<
         }
     })
 
+    variable said: String = match saved {
+        Result.Ok -> "saved"
+        Result.Error(error: TooManyError) -> error.message()
+    }
+
     return match size.is_greater_than(value = 10) {
         Boolean.True -> Result.Error(value = TooManyError(count = size))
         Boolean.False -> Result.Ok(value = Library {
@@ -59,19 +63,14 @@ function Library.new(books: List<Book>, prices: Map<String, Integer>, tags: Set<
             prices = prices,
             tags = tags,
             first = first,
-            count = count,
-            saved = saved,
+            saved = said,
             size = size
         })
     }
 }
 
 function (library: Library) to_string(): String {
-    variable saved: String = match library.saved {
-        Result.Ok -> "saved"
-        Result.Error(error: TooManyError) -> error.message()
-    }
-
+    variable saved: String = library.saved
     variable size: Integer = library.size
     variable key: String = library.first.key
 

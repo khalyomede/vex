@@ -11,11 +11,11 @@ from vex import Result
 from vex import String
 
 type Answers {
-    numbers: List<Result<Integer, ConversionError>>
+    names: List<Maybe<String>>
 }
 
-function (answers: Answers) wrong(): List<Result<Integer, ConversionError>> {
-    return answers.numbers.filter(with = function (number: Result<Integer, ConversionError>): Boolean {
+function (answers: Answers) wrong(numbers: List<Result<Integer, ConversionError>>): List<Result<Integer, ConversionError>> {
+    return numbers.filter(with = function (number: Result<Integer, ConversionError>): Boolean {
         return match number {
             Result.Ok -> Boolean.False
             Result.Error -> Boolean.True
@@ -60,10 +60,10 @@ variable none_slow: Boolean = slow.is_empty()
 variable total: Integer = numbers.length()
 
 // A field belongs to a value that can be read elsewhere.
-variable answers: Answers = Answers(numbers = numbers)
-variable asked: Integer = answers.numbers.length()
+variable answers: Answers = Answers(names = [Maybe.Some(value = "Ada"), Maybe.None, texts.first(), texts.last()])
+variable asked: Integer = answers.names.length()
 
-variable first_wrong: String = match answers.wrong().first() {
+variable first_wrong: String = match answers.wrong(numbers = numbers).first() {
     Maybe.Some(number: Result<Integer, ConversionError>) -> match number {
         Result.Ok -> "right"
         Result.Error(error: ConversionError) -> error.message()

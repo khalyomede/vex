@@ -1,0 +1,94 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+// A field can give a Result: who calls it gets it, and reads it.
+type Reader {
+    read: function (text: String): Result<Integer, ConversionError>
+}
+
+type Box<T> {
+    value: T
+}
+
+// What comes out of a Result can be kept, and so can the error.
+type Wrong {
+    text: String
+    error: ConversionError
+}
+
+type Right {
+    number: Integer
+}
+
+union Answer {
+    Right
+    Wrong
+}
+
+type Answers {
+    all: List<Answer>
+}
+
+function (reader: Reader) answer(text: String): Answer {
+    return match reader.read(text = text) {
+        Result.Ok(number: Integer) -> Right(number = number)
+        Result.Error(error: ConversionError) -> Wrong(text = text, error = error)
+    }
+}
+
+// Its T can stand for a Result: it gives it back, and keeps it in no field.
+function (reader: Reader) twice<T>(work: function (): T): List<T> {
+    return [work(), work()]
+}
+
+function (reader: Reader) boxed<T>(value: T): Box<T> {
+    return Box(value = value)
+}
+
+variable reader: Reader = Reader(read = function (text: String): Result<Integer, ConversionError> {
+    return text.to_integer()
+})
+
+variable texts: List<String> = ["12", "x"]
+
+variable answers: Answers = Answers(all = texts.map(with = function (text: String): Answer {
+    return reader.answer(text = text)
+}))
+
+variable shown: String = answers.all.map(with = function (answer: Answer): String {
+    return match answer {
+        Right -> "${answer.number}"
+        Wrong -> "${answer.text} is wrong"
+    }
+}).join(separator = ", ")
+
+variable tried: List<Result<Integer, ConversionError>> = reader.twice(work = function (): Result<Integer, ConversionError> {
+    return reader.read(text = "y")
+})
+
+variable wrong: Integer = tried.filter(with = function (number: Result<Integer, ConversionError>): Boolean {
+    return match number {
+        Result.Ok -> Boolean.False
+        Result.Error -> Boolean.True
+    }
+}).length()
+
+variable box: Box<Maybe<Integer>> = reader.boxed(value = Maybe.Some(value = 3))
+
+variable held: Integer = match box.value {
+    Maybe.Some(value: Integer) -> value
+    Maybe.None -> 0
+}
+
+return match await Output.log(message = "${shown} | ${wrong} wrong | ${held}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

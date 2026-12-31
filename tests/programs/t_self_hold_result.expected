@@ -1,3 +1,4 @@
-t_self_hold_result.vex:6:6
-The type "Node" holds itself (Node -> Result<Node, OverflowError> -> Node), so it could never be built.
+t_self_hold_result.vex:7:11
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it before making a Node, and keep what comes out of it, like next: Maybe<Node>.
 (does not compile)

@@ -1,0 +1,68 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Box<T> {
+    value: T
+}
+
+type Shop {
+    name: String
+}
+
+// Each keeps its T in a Box: itself, in a function without a name, or through another one.
+function (shop: Shop) hidden<T>(value: T): Integer {
+    variable boxes: List<Box<T>> = [Box(value = value)]
+
+    return boxes.length()
+}
+
+function (shop: Shop) hidden_later<T>(values: List<T>): Integer {
+    return values.map(with = function (value: T): Integer {
+        variable box: Box<Maybe<T>> = Box(value = Maybe.Some(value = value))
+
+        return match box.value {
+            Maybe.Some -> 1
+            Maybe.None -> 0
+        }
+    }).length()
+}
+
+function (shop: Shop) passed<A, B>(value: A, other: B): B {
+    variable count: Integer = shop.hidden(value = [value])
+
+    return match count.equals(value = 1) {
+        Boolean.True -> other
+        Boolean.False -> other
+    }
+}
+
+function (shop: Shop) passed_again<C>(value: C): Integer {
+    return shop.passed(value = value, other = 1)
+}
+
+variable shop: Shop = Shop(name = "Books")
+variable text: String = "x"
+variable first: Integer = shop.hidden(value = text.to_integer())
+variable second: Integer = shop.hidden_later(values = [text.to_integer()])
+variable third: Integer = shop.passed(value = text.to_integer(), other = 2)
+variable fourth: Integer = shop.passed_again(value = [text.to_integer()])
+
+// This one only gives its B back, and these ones hold no Result.
+variable fifth: Integer = match shop.passed(value = 1, other = text.to_integer()) {
+    Result.Ok(value: Integer) -> value
+    Result.Error -> 0
+}
+
+variable sixth: Integer = shop.hidden(value = Maybe.Some(value = 1))
+
+return match await Output.log(message = "${first} ${second} ${third} ${fourth} ${fifth} ${sixth}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

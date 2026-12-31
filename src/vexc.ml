@@ -3074,6 +3074,19 @@ module Typed = struct
     | Lambda l -> names_in_stmts acc l.l_body
     | Match (x, arms) -> List.fold_left (fun acc a -> List.fold_left names_in acc (values_of_arm a)) (names_in acc x) arms
     | _ -> List.fold_left names_in acc (parts e)
+
+  (* Gives f every expression of statements, those in the arms of a match and in anonymous
+     functions too. *)
+  let rec every f ss = List.iter (fun s -> every_in f (value_of s)) ss
+
+  and every_in f (e : expr) =
+    f e;
+    List.iter (every_in f) (parts e);
+    match e.desc with
+    | Text parts -> List.iter (function Shown x -> every_in f x | Lit _ -> ()) parts
+    | Lambda l -> every f l.l_body
+    | Match (_, arms) -> List.iter (fun a -> List.iter (every_in f) (values_of_arm a)) arms
+    | _ -> ()
 end
 
 (* ---------- Checker ---------- *)
@@ -5144,6 +5157,25 @@ let allowing_channel f =
   channel_here := true;
   Fun.protect ~finally:(fun () -> channel_here := saved) f
 
+(* Whether a value of this type may be an error, or hold one. *)
+let rec fails = function
+  | T_result _ -> true
+  | T_list t | T_set t | T_maybe t | T_secret t -> fails t
+  | T_map (k, v) | T_entry (k, v) -> fails k || fails v
+  | _ -> false
+
+(* No type holds a Result: once in a field, nothing would say who handles its error. So no field is
+   one, no type parameter of a type stands for one, and a generic function whose T is in the field
+   of a type is not given one: see check_kept. A function in a field can give one, since who calls it
+   gets it. The types of the library hold some, and read them. *)
+let kept_result = "A type cannot keep a Result, because nothing would make sure that its error is handled."
+
+(* The first generic type in t whose type parameter stands for a type where [test] is true. *)
+let rec generic_of test t =
+  match t with
+  | T_user (_, args) | T_oneof (_, args) when List.exists test args -> Some t
+  | _ -> List.find_map (generic_of test) (types_inside t)
+
 (* The message about a type that nothing declares, with the closest of the [names] that exist. *)
 let unknown_type names n =
   if n <> "" && not (is_upper n.[0]) then
@@ -5263,11 +5295,11 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
          union AppError {\n    OutputError\n    OverflowError\n}"
   | n when Hashtbl.mem u.decls n ->
       arity (List.length (params_of u n));
-      if Hashtbl.mem u.oneof n then T_oneof (n, List.map (resolve u) t.targs) else T_union n
+      if Hashtbl.mem u.oneof n then T_oneof (n, resolve_kept u t) else T_union n
   | n when Hashtbl.mem u.contracts n -> arity 0; T_contract n
   | n when Hashtbl.mem u.types n ->
       arity (List.length (params_of u n));
-      if is_error_decl (Hashtbl.find u.types n) then T_error n else T_user (n, List.map (resolve u) t.targs)
+      if is_error_decl (Hashtbl.find u.types n) then T_error n else T_user (n, resolve_kept u t)
   | "Async" ->
       fail t.tpos
         "Async<...> cannot be written as a type. Declare the function 'async' and give the type of the value it produces after await."
@@ -5276,6 +5308,15 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
         (sprintf "%s is a name for functions, not a type. Call one of its functions, like %s.%s(...)." n n
            (List.hd (static_functions n)))
   | n -> fail t.tpos (unknown_type (type_names u) n)
+
+(* What the type parameters of a type stand for, in t: its fields hold them. *)
+and resolve_kept u (t : type_expr) =
+  List.map
+    (fun (arg : type_expr) ->
+      let kept = resolve u arg in
+      if fails kept then fail arg.tpos (sprintf "%s\nHandle it first, and give %s what comes out of it." kept_result t.tname);
+      kept)
+    t.targs
 
 (* A field's type, which may be a function: its parameters are named like any
    function's, and none of its parts is a function itself. *)
@@ -5995,7 +6036,18 @@ let check_types (u : unions) (types : type_decl list) (decls : union_decl list) 
             check_lowercase fpos "Field" f;
             if Name_set.mem f !seen then fail fpos (sprintf "The field \"%s\" is declared twice." f);
             seen := Name_set.add f !seen;
-            (f, with_type_params (List.map fst d.tparams_decl) (fun () -> field_type_of u te)))
+            let t = with_type_params (List.map fst d.tparams_decl) (fun () -> field_type_of u te) in
+            (* Each field says it, not only the first one. *)
+            if fails t && not (in_library fpos) then
+              recover () (fun () ->
+                  fail te.tpos
+                    (sprintf "%s\nHandle it before making %s, and keep what comes out of it%s." kept_result (with_article d.tdname)
+                       (match t with
+                        | T_result (T_nothing, _) -> sprintf ", like %s: Boolean" f
+                        | T_result (T_user (n, _), _) when n = d.tdname -> sprintf ", like %s: Maybe<%s>" f n
+                        | T_result (v, _) when not (fails v) -> sprintf ", like %s: %s" f (show_ty v)
+                        | _ -> "")));
+            (f, t))
           d.fields
       in
       Hashtbl.add u.fields_of d.tdname fields;
@@ -6433,13 +6485,6 @@ type ctx = {
   no_spawn : bool;  (* in what an arm gives a variable for tasks: no spawn can be there *)
   has_output : bool;
 }
-
-(* Whether a value of this type may be an error, or hold one. *)
-let rec fails = function
-  | T_result _ -> true
-  | T_list t | T_set t | T_maybe t | T_secret t -> fails t
-  | T_map (k, v) | T_entry (k, v) -> fails k || fails v
-  | _ -> false
 
 (* A list, a map or an entry used only where nothing looks at what it holds: see names_in. *)
 let rec used_unread name = function
@@ -7484,6 +7529,10 @@ let rec infer (ctx : ctx) (env : Scope.t) (e : expr) : Typed.expr =
   let desc, t = infer_desc ctx env e in
   (* A value holding a channel's receiving end, like [inbox] or Maybe.Some(value = inbox). *)
   if channel_inside t then fail e.pos channel_refusal;
+  (* A type made here with a Result, like Box(value = text.to_integer()). *)
+  (match generic_of fails t with
+   | Some made -> fail e.pos (sprintf "This would make %s.\n%s\nHandle it first, and give what comes out of it." (with_article (show_ty made)) kept_result)
+   | None -> ());
   typed e.pos t desc
 
 (* The same, for a value read now: an async call is not one. *)
@@ -10672,6 +10721,69 @@ let rec check_tasks (body : Typed.stmt list) =
           (sprintf "The %s %s %s never awaited, and %s result would be lost." (plural left "task" "tasks") (quoted left)
              (plural left "is" "are") (plural left "its" "their"))
 
+(* A generic function of the program may put a T in the field of a type, like Box(value = value),
+   itself or through one that it calls: a call where this T stands for a Result is refused. One that
+   only gives its T back takes them. *)
+let check_kept (funcs : Typed.func list) (main : Typed.stmt list) =
+  let calls steps =
+    let found = ref [] in
+    Typed.every (fun e -> match e.desc with Typed.Call c | Typed.New c when c.targs <> [] -> found := (e.pos, c) :: !found | _ -> ()) steps;
+    List.rev !found
+  in
+  let functions = List.map (fun (f : Typed.func) -> (f, calls f.steps)) funcs in
+  (* Whether a value of type t holds a T. *)
+  let rec has p = function
+    | T_param q -> p = q
+    | T_result (v, _) -> has p v
+    | T_list t | T_set t | T_maybe t | T_secret t -> has p t
+    | T_map (k, v) | T_entry (k, v) -> has p k || has p v
+    | _ -> false
+  in
+  (* The type each function keeps each of its T in, found again until none is added. *)
+  let kept = Hashtbl.create 16 in
+  let known (f : Typed.func) p = Hashtbl.find_opt kept (f.decl.fpos, p) in
+  let add (f : Typed.func) p t = if known f p = None then Hashtbl.add kept (f.decl.fpos, p) t in
+  let keeps (c : Typed.call) (p, _) = known c.callee p in
+  let generic = List.filter (fun ((f : Typed.func), _) -> f.type_params <> [] && not (in_library f.decl.fpos)) functions in
+  List.iter
+    (fun ((f : Typed.func), _) ->
+      Typed.every
+        (fun e -> List.iter (fun p -> Option.iter (add f p) (generic_of (has p) e.ty)) f.type_params)
+        f.steps)
+    generic;
+  let rec through () =
+    let more = ref false in
+    List.iter
+      (fun ((f : Typed.func), calls) ->
+        List.iter
+          (fun (_, (c : Typed.call)) ->
+            List.iter
+              (fun (q, t) ->
+                List.iter
+                  (fun p ->
+                    match keeps c (q, t) with
+                    | Some made when has p t && known f p = None -> add f p (subst c.targs made); more := true
+                    | _ -> ())
+                  f.type_params)
+              c.targs)
+          calls)
+      generic;
+    if !more then through ()
+  in
+  through ();
+  List.iter
+    (fun (pos, (c : Typed.call)) ->
+      recover () @@ fun () ->
+      match List.find_opt (fun (p, t) -> fails t && keeps c (p, t) <> None) c.targs with
+      | Some (p, t) ->
+          fail pos
+            (sprintf "%s stands for %s in this call, and \"%s\" keeps it in %s.\n%s\nHandle it first, and give what comes out of it." p
+               (show_ty t) c.callee.decl.fname
+               (with_article (show_ty (Option.get (keeps c (p, t)))))
+               kept_result)
+      | None -> ())
+    (List.concat_map snd functions @ calls main)
+
 (* A program without mistakes: its declarations, as the parser read them, and the rest as
    the checker made it. *)
 type checked = {
@@ -11240,6 +11352,7 @@ and check_program (prog : program) : checked =
   check_growth !generic_uses
     (sprintf "The function \"%s\" calls itself with a larger type each time (%s), so there would be no end of functions to compile.")
     (sprintf "Keep the same type each time: call %s here, not %s.");
+  if !errors = [] then check_kept funcs main;
   stop_on_errors ();
   { prog; u = unions; funcs; main; methods_tbl; pending = List.rev !pending }
 

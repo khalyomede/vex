@@ -1,0 +1,22 @@
+field_result_generic.vex:52:27
+T stands for Result<Integer, ConversionError> in this call, and "hidden" keeps it in a Box<T>.
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give what comes out of it.
+
+field_result_generic.vex:53:28
+T stands for Result<Integer, ConversionError> in this call, and "hidden_later" keeps it in a Box<Maybe<T>>.
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give what comes out of it.
+
+field_result_generic.vex:54:27
+A stands for Result<Integer, ConversionError> in this call, and "passed" keeps it in a Box<List<A>>.
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give what comes out of it.
+
+field_result_generic.vex:55:28
+C stands for List<Result<Integer, ConversionError>> in this call, and "passed_again" keeps it in a Box<List<C>>.
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give what comes out of it.
+
+4 errors.
+(does not compile)

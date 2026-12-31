@@ -1,0 +1,28 @@
+field_result_made.vex:40:48
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give Box what comes out of it.
+
+field_result_made.vex:44:43
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give Box what comes out of it.
+
+field_result_made.vex:50:30
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give Pair what comes out of it.
+
+field_result_made.vex:51:21
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give Tree what comes out of it.
+
+field_result_made.vex:54:34
+This would make a Box<Result<Integer, ConversionError>>.
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give what comes out of it.
+
+field_result_made.vex:59:30
+This would make a Box<List<Result<Integer, ConversionError>>>.
+A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it first, and give what comes out of it.
+
+6 errors.
+(does not compile)

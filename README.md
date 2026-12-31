@@ -4559,6 +4559,8 @@ A type parameter of a function's own appears in one of its parameters or in its 
 
 Inside generic code, a `T` can be stored, passed and given back, but it has no functions, cannot go inside `${...}` and cannot be compared, since it stands for any type.
 
+A [type cannot keep a Result](#errors-result), so its `T` cannot stand for one: a `DatabaseResults<Result<Book, ConversionError>>` does not compile. A function whose `T` goes in a field of a type cannot be given one either. A function that only gives its `T` back can.
+
 > [!NOTE]
 > Saying what a type parameter must allow, like being comparable or implementing a contract, comes later, with constraints. Until then, a generic type or union cannot implement a contract. An error cannot be generic, nor a union of errors, nor an enumerable.
 
@@ -4894,6 +4896,55 @@ function (shop: Shop) label(order: Result<Integer, ConversionError>): String {
 ```
 
 Read it, or remove it. A function that a [contract](#contracts) asks for keeps its parameters, and so does a function without a name: when one changes nothing, both cases [share an arm](#contracts), or a [match that stands alone](#match-that-stands-alone) says that nothing is done with it.
+
+A type cannot keep a Result in a field, also inside a list, a map or a Maybe: nothing would make sure that its error is handled.
+
+<!-- error -->
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+
+type Order {
+  quantity: Result<Integer, ConversionError>
+}
+```
+
+Handle it first, and keep what comes out of it. When the error matters later, a [union](#unions) says both cases, and a field can hold an error:
+
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+from vex import String
+
+type Order {
+  quantity: Integer
+}
+
+type RefusedOrder {
+  text: String
+  error: ConversionError
+}
+
+union Answer {
+  Order
+  RefusedOrder
+}
+
+type Shop {
+  name: String
+}
+
+function (shop: Shop) read(text: String): Answer {
+  return match text.to_integer() {
+    Result.Ok(quantity: Integer) -> Order(quantity = quantity)
+    Result.Error(error: ConversionError) -> RefusedOrder(text = text, error = error)
+  }
+}
+```
+
+A field can still hold a [Maybe](#absent-values-maybe), since a value that can be absent is part of what a type says. It can also hold a [function](#functions-in-fields) that gives a Result: who calls it reads the Result.
 
 [Back to Error handling](#error-handling)
 

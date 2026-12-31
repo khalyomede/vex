@@ -38,7 +38,7 @@ length(), is_empty(), keys() and has() do not look at them. Look for one, for ex
 - **A list counted where it is made** is refused there: `names.map(...).is_empty()`, or `[first, second].length()`. It has no name, so nothing could read it later.
 - **The keys can lead to the values**: `prices.keys().map(...)`, whose function calls `prices.get(key = key)`, reads them.
 - **What `filter` gives can be counted.** Its function looked at each item, so `failures.is_empty()` is a good way to ask whether one failed.
-- **A field can be counted**, like `answers.numbers.length()`: the value that holds it can be read elsewhere. Vex does not follow a `Result` in a field of a type.
+- **A field can be counted**, like `shop.nicknames.length()` on a list of `Maybe`s: the value that holds it can be read elsewhere. A field cannot hold a `Result`: see [the decision](../DECISIONS.md).
 
 ## What it found
 

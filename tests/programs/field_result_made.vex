@@ -1,0 +1,64 @@
+platform console
+
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Box<T> {
+    value: T
+}
+
+type Pair<A, B> {
+    first: A
+    second: B
+}
+
+type Leaf<T> {
+    value: T
+}
+
+type Branch<T> {
+    left: T
+    right: T
+}
+
+union Tree<T> {
+    Leaf<T>
+    Branch<T>
+}
+
+type Shop {
+    name: String
+    box: Maybe<Integer>
+}
+
+// The type parameter of a type is what its fields hold: written, it never stands for a Result.
+function (shop: Shop) boxed(text: String): Box<Result<Integer, ConversionError>> {
+    return Box(value = text.to_integer())
+}
+
+function (shop: Shop) all(texts: List<Box<List<Result<Integer, ConversionError>>>>): Integer {
+    return texts.length()
+}
+
+variable text: String = "12"
+variable shop: Shop = Shop(name = "Books", box = Maybe.None)
+variable pair: Pair<Integer, Maybe<Result<Integer, ConversionError>>> = Pair(first = 1, second = Maybe.Some(value = text.to_integer()))
+variable tree: Tree<Result<Integer, ConversionError>> = Leaf(value = text.to_integer())
+
+// Neither does the one of a type made on the spot.
+variable number: Integer = match Box(value = text.to_integer()).value {
+    Result.Ok(value: Integer) -> value
+    Result.Error -> 0
+}
+
+variable numbers: Integer = [Box(value = [text.to_integer()])].length()
+
+return match await Output.log(message = shop.name) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

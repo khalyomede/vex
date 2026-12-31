@@ -16,13 +16,13 @@ function (error: BadNodeError) message(): String {
 
 type Node {
     number: Integer
-    checked: Result<Integer, BadNodeError>
+    checked: function (): Result<Integer, BadNodeError>
 }
 
-variable good: Node = Node(number = 1, checked = Result.Ok(value = 1))
-variable bad: Node = Node(number = 2, checked = Result.Error(value = BadNodeError(node = good)))
+variable good: Node = Node(number = 1, checked = function (): Result<Integer, BadNodeError> { return Result.Ok(value = 1) })
+variable bad: Node = Node(number = 2, checked = function (): Result<Integer, BadNodeError> { return Result.Error(value = BadNodeError(node = good)) })
 
-return match bad.checked {
+return match bad.checked() {
     Result.Ok -> 1
     Result.Error(error: BadNodeError) -> match error.node.number.equals(value = 1) {
         Boolean.True -> 0

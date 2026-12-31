@@ -16,7 +16,7 @@ type Person {
     rooms: Map<String, House>
     boxes: List<Box<Person>>
     best: Maybe<Entry<Integer, House>>
-    last: Maybe<Result<House, OverflowError>>
+    last: Maybe<List<House>>
 }
 
 type House {
@@ -35,7 +35,7 @@ type Step {
 
 variable nobody: Person = Person(name = "nobody", houses = List<House>(), rooms = Map<String, House>(), boxes = List<Box<Person>>(), best = Maybe.None, last = Maybe.None)
 variable house: House = House(owner = nobody)
-variable owner: Person = Person(name = "Ada", houses = [house], rooms = ["hall": house], boxes = [Box(value = nobody)], best = Maybe.Some(value = Entry(key = 1, value = house)), last = Maybe.Some(value = Result.Ok(value = house)))
+variable owner: Person = Person(name = "Ada", houses = [house], rooms = ["hall": house], boxes = [Box(value = nobody)], best = Maybe.Some(value = Entry(key = 1, value = house)), last = Maybe.Some(value = [house]))
 variable step: Step = Step(number = 1, next = function (step: Step): Step { return step }, check = function (box: Box<Step>): Result<Step, OverflowError> { return Result.Ok(value = box.value) })
 variable text: String = "${owner.name} ${step.number}"
 variable count: Integer = owner.houses.length()

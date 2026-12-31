@@ -1,0 +1,55 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import OutputError
+from vex import Result
+from vex import Secret
+from vex import String
+
+// A field never holds a Result, also inside another type.
+type Library {
+    count: Result<Integer, ConversionError>
+    saved: Result<Nothing, OutputError>
+    nickname: Result<Maybe<String>, ConversionError>
+    numbers: List<Result<Integer, ConversionError>>
+    prices: Map<String, Result<Integer, ConversionError>>
+    last: Maybe<Result<Integer, ConversionError>>
+    code: Secret<Result<Integer, ConversionError>>
+    twice: Result<Result<Integer, ConversionError>, OutputError>
+    size: Integer
+}
+
+// One field after the other: each type says its own.
+type Page<T> {
+    items: List<T>
+    total: Result<Integer, ConversionError>
+}
+
+type LateError implements Error {
+    minutes: Result<Integer, ConversionError>
+}
+
+function (error: LateError) message(): String {
+    return "late"
+}
+
+// A type that a Result makes hold itself says the same.
+type Node {
+    next: Result<Node, ConversionError>
+}
+
+// What gives a Maybe, or a function that gives a Result, is fine.
+type Shop {
+    name: Maybe<String>
+    read: function (text: String): Result<Integer, ConversionError>
+    is_open: Boolean
+}
+
+return 0

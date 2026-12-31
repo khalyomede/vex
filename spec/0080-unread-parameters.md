@@ -70,4 +70,5 @@ Nothing: the library, the examples, the README and the 1607 tests already follow
 ## Not covered
 
 - **A parameter only given to the next round** of `return again` counts as read, though no round looks at it.
-- **A `Result` in a field** of a type.
+
+A `Result` in a field of a type was not covered either. A type can no longer keep one: see [the decision](../DECISIONS.md).

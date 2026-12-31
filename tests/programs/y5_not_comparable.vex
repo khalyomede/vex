@@ -2,14 +2,12 @@ platform console
 
 from vex import Boolean
 from vex import Integer
+from vex import List
 from vex import OverflowError
 from vex import Result
 
-type Outcome {
-    result: Result<Integer, OverflowError>
-}
-
-variable a: Outcome = Outcome(result = Result.Ok(value = 1))
-variable same: Boolean = a.equals(value = Outcome(result = Result.Ok(value = 1)))
+variable number: Integer = 1
+variable a: List<Result<Integer, OverflowError>> = [number.plus(value = 1)]
+variable same: Boolean = a.equals(value = [number.plus(value = 1)])
 
 return 0
