@@ -60,7 +60,14 @@ async function (crowd: Crowd) attend(room: WebSocketRoom, socket: WebSocket): We
     }
 
     variable left: List<Result<WebSocketClose, WebSocketError>> = await joining.all()
-    variable count: Integer = left.length()
+
+    // The server ended all of them, with its reason.
+    variable count: Integer = left.filter(with = function (result: Result<WebSocketClose, WebSocketError>): Boolean {
+        return match result {
+            Result.Ok -> Boolean.False
+            Result.Error(error: WebSocketError) -> error.message().starts_with(value = "The other side closed the WebSocket with the code 4000")
+        }
+    }).length()
 
     return WebSocketClose(code = 4000, reason = "${count} left")
 }

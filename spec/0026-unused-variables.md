@@ -3,6 +3,7 @@
 - **Version**: later
 - **Status**: outline
 - **Needs**: nothing
+- **Related**: [0079](0079-unread-results-in-lists.md), for the errors in a list
 
 ## Why
 

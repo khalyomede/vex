@@ -1,0 +1,95 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import Secret
+from vex import String
+
+type Shop {
+    name: String
+}
+
+function (shop: Shop) orders(): Result<List<Result<Integer, OverflowError>>, OverflowError> {
+    return Result.Ok(value = [1.plus(value = 1)])
+}
+
+function (shop: Shop) sums(): List<Result<Integer, OverflowError>> {
+    return [1.plus(value = 1)]
+}
+
+function (shop: Shop) numbered(): Maybe<Map<Integer, Result<Integer, OverflowError>>> {
+    return Maybe.Some(value = [1: 1.plus(value = 1)])
+}
+
+variable shop: Shop = Shop(name = "Books")
+variable names: List<String> = ["Ada", "Alan"]
+
+// Counting does not look at the errors.
+variable written: List<Result<Nothing, OutputError>> = await names.map(with = async function (name: String): Result<Nothing, OutputError> {
+    return await Output.log(message = name)
+})
+
+variable nothing_written: Boolean = written.is_empty()
+variable lines: Integer = written.length()
+
+// In a secret and in an anonymous function too, and a map used without its values.
+variable by_name: Map<String, Result<Integer, OverflowError>> = ["one": 1.plus(value = 0)]
+variable size: Integer = by_name.length()
+variable by_place: Map<String, Result<Integer, OverflowError>> = ["first": 1.plus(value = 1)]
+variable places: List<String> = by_place.keys()
+variable has_first: Boolean = by_place.has(key = "first")
+variable by_letter: Map<String, Maybe<String>> = ["a": names.first()]
+variable has_letter: Boolean = by_letter.has(key = "a")
+variable locked: Secret<Map<String, Maybe<String>>> = Secret(value = ["a": names.last()])
+variable locked_names: List<String> = locked.reveal().keys()
+variable hidden: Secret<List<Result<Integer, OverflowError>>> = Secret(value = shop.sums())
+variable hidden_size: Integer = hidden.reveal().length()
+variable sums: List<Result<Integer, OverflowError>> = shop.sums()
+
+variable longer: List<String> = names.filter(with = function (name: String): Boolean {
+    return name.length().is_greater_than(value = sums.length())
+})
+
+// The same for a Maybe.
+variable ends: List<Maybe<String>> = [names.first(), names.last()]
+variable has_ends: Boolean = ends.is_empty().not()
+
+// A list with other items has the errors of the first one: it is read in its turn.
+variable some: List<Result<Integer, OverflowError>> = shop.sums()
+variable more: List<Result<Integer, OverflowError>> = some.append(value = 2.plus(value = 2))
+variable more_size: Integer = more.length()
+
+// Counted where they are made, nothing could read them later.
+variable at_once: Boolean = shop.sums().is_empty()
+variable appended: Integer = shop.sums().append(value = 3.plus(value = 3)).length()
+variable written_here: Integer = [1.plus(value = 1), 2.plus(value = 2)].length()
+
+variable mapped: Integer = names.map(with = function (name: String): Maybe<String> {
+    return name.split(separator = "").first()
+}).length()
+
+variable others: Map<String, Result<Integer, OverflowError>> = ["one": 1.plus(value = 0)]
+variable added: Boolean = others.with(key = "two", value = 2.plus(value = 0)).is_empty()
+variable kept: List<String> = others.without(key = "one").keys()
+variable known: Boolean = others.with(key = "three", value = 3.plus(value = 0)).has(key = "three")
+
+// In an arm.
+variable ordered: Integer = match shop.orders() {
+    Result.Ok(orders: List<Result<Integer, OverflowError>>) -> orders.length()
+    Result.Error -> 0
+}
+
+variable numbered: Boolean = match shop.numbered() {
+    Maybe.Some(numbers: Map<Integer, Result<Integer, OverflowError>>) -> numbers.has(key = 1)
+    Maybe.None -> Boolean.False
+}
+
+return 0

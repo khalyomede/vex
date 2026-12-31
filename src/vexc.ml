@@ -6441,9 +6441,27 @@ let rec fails = function
   | T_map (k, v) | T_entry (k, v) -> fails k || fails v
   | _ -> false
 
-(* A variable whose type is to_handle, and that nothing reads. *)
-let never_read ctx name t =
+(* A list or a map used only by the functions that look at none of its items: see looks_at_none. *)
+let rec used_unread name = function
+  | T_secret t -> used_unread name t
+  | T_map _ -> sprintf "No value of \"%s\" is read" name
+  | _ -> sprintf "\"%s\" is only counted" name
+
+(* A variable whose type is to_handle, and that nothing reads. [used]: it is a list or a map, and
+   something uses it, but not what it holds. *)
+let never_read ctx ~used name t =
+  let rec how = function
+    | T_secret t -> how t
+    | T_map _ when fails t -> "length(), is_empty(), keys() and has() do not look at them. Look for one, for example with values() and find, and match it."
+    | T_map _ -> "length(), is_empty(), keys() and has() do not look at its values. Look at them, for example with get."
+    | _ when fails t -> "length() and is_empty() do not look at them. Look for one, for example with find, and match it."
+    | _ -> "length() and is_empty() do not look at its items. Look at them, for example with find."
+  in
   match t with
+  | t when used ->
+      sprintf "%s, %s.\n%s" (used_unread name t)
+        (if fails t then "so the errors it holds would be lost" else "so nothing handles what may be absent in it")
+        (how t)
   | T_result _ ->
       sprintf "\"%s\" is never read, so its error would be lost. %s\nAn arm with nothing to do gives Nothing: Result.Error -> Nothing" name
         (if is_result ctx.ret_ty then "Use 'try' to pass the error on, or 'match' to handle it." else "Handle it with 'match'.")
@@ -6757,32 +6775,56 @@ let await_first env (call : expr) given =
     (sprintf "This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:\nvariable %s: %s = await %s"
        name (show_ty given) (written_value call))
 
-(* Every name an expression or statements use, in nested functions too. *)
-let rec names_in_expr acc (e : expr) =
-  match e.desc with
-  | Int _ | Float _ | Nothing_value | Variant (_, _, None) | Empty_set _ | Static_of (_, _, None) -> acc
-  | Static_of (_, _, Some args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
-  | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
-  | Var n -> n :: acc
-  | Call (n, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (n :: acc) args
-  | Construct (_, args) | Static (_, _, args) ->
-      List.fold_left (fun acc a -> names_in_expr acc a.value) acc args
-  | Method (r, _, args) | Method_of (r, _, _, args) -> List.fold_left (fun acc a -> names_in_expr acc a.value) (names_in_expr acc r) args
-  | Field (inner, _) | Await inner | Spawn inner | Again inner | Try inner | Variant (_, _, Some inner) -> names_in_expr acc inner
-  | Match (s, arms) ->
-      List.fold_left
-        (fun acc (a : arm) ->
-          match a.body with Value b -> names_in_expr acc b | Block (stmts, _) -> names_in_stmts acc stmts)
-        (names_in_expr acc s) arms
-  | List_lit items -> List.fold_left names_in_expr acc items
-  | Map_lit entries -> List.fold_left (fun acc (_, key, value) -> names_in_expr (names_in_expr acc key) value) acc entries
-  | Lambda l -> names_in_stmts acc l.l_body
+(* Every name an expression or statements use, in nested functions too. What a function is called
+   on is left out when [but] is true of it, and of the name of this function. *)
+let names_in but =
+  let rec in_expr acc (e : expr) =
+    match e.desc with
+    | Method (r, m, args) when but r m -> in_args acc args
+    | Int _ | Float _ | Nothing_value | Variant (_, _, None) | Empty_set _ | Static_of (_, _, None) -> acc
+    | Static_of (_, _, Some args) -> in_args acc args
+    | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
+    | Var n -> n :: acc
+    | Call (n, args) -> in_args (n :: acc) args
+    | Construct (_, args) | Static (_, _, args) -> in_args acc args
+    | Method (r, _, args) | Method_of (r, _, _, args) -> in_args (in_expr acc r) args
+    | Field (inner, _) | Await inner | Spawn inner | Again inner | Try inner | Variant (_, _, Some inner) -> in_expr acc inner
+    | Match (s, arms) ->
+        List.fold_left (fun acc (a : arm) -> match a.body with Value b -> in_expr acc b | Block (stmts, _) -> in_stmts acc stmts) (in_expr acc s) arms
+    | List_lit items -> List.fold_left in_expr acc items
+    | Map_lit entries -> List.fold_left (fun acc (_, key, value) -> in_expr (in_expr acc key) value) acc entries
+    | Lambda l -> in_stmts acc l.l_body
+  and in_args acc args = List.fold_left (fun acc a -> in_expr acc a.value) acc args
+  and in_stmts acc stmts =
+    List.fold_left (fun acc -> function Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> in_expr acc e) acc stmts
+  in
+  (in_expr, in_stmts)
 
-and names_in_stmts acc stmts =
-  List.fold_left
-    (fun acc -> function
-      | Variable (_, _, _, _, e) | Return (_, e) | Yield (_, e) | Expr_stmt e -> names_in_expr acc e)
-    acc stmts
+let names_in_expr, names_in_stmts = names_in (fun _ _ -> false)
+
+(* The functions of a list or a map that look at none of its items, or of its values. *)
+let looks_at_none m = List.mem m [ "length"; "is_empty"; "keys"; "has" ]
+
+(* The same names, without those of written.is_empty() or prices.has(key = name), but name: for a
+   list or a map that may hold errors, this does not look at them. *)
+let names_read_in_expr, names_read_in_stmts =
+  let rec named (e : expr) = match e.desc with Var _ -> true | Method (x, "reveal", []) -> named x | _ -> false in
+  names_in (fun x m -> looks_at_none m && named x)
+
+(* Whether a function looked at each item of this list: the one of filter chose them. So counting
+   them is enough, like in failures.is_empty(). *)
+let rec looked_at (e : Typed.expr) =
+  match e.desc with
+  | Typed.Method ({ ty = T_list _; _ }, "filter", _) -> true
+  | Typed.Await (Async_call x) -> looked_at x
+  | _ -> false
+
+(* Whether another place can still read this value: it is in a variable, or in a field. *)
+let rec readable_later (e : Typed.expr) =
+  match e.desc with
+  | Typed.Var _ | Typed.Field _ -> true
+  | Typed.Method (({ ty = T_secret _; _ } as x), "reveal", _) -> readable_later x
+  | _ -> false
 
 (* The value of an arm like Result.Error(error: DivisionError), when the arm never uses it. *)
 let unused_value name pattern = sprintf "\"%s\" is never used in this arm. Leave it out: %s -> ..." name pattern
@@ -6796,7 +6838,7 @@ let rec to_handle = function
 
 (* What an arm like Result.Ok holds, whose type is to_handle, when the arm does not name it, or
    names it and never uses it: the arm would hide an error, or an absence. *)
-let unhandled_value name pattern t =
+let unhandled_value ?(used = false) name pattern t =
   let lost =
     match t with
     | T_result _ -> "so its error would be lost"
@@ -6818,12 +6860,25 @@ let unhandled_value name pattern t =
   let shown = Option.value ~default:"<name>" name in
   sprintf "%s:\n%s(%s: %s) -> %s"
     (match name with
-     | Some b -> sprintf "\"%s\" is never used in this arm, %s. %s" b lost (String.capitalize_ascii handle)
+     | Some b -> sprintf "%s in this arm, %s. %s" (if used then used_unread b t else sprintf "\"%s\" is never used" b) lost (String.capitalize_ascii handle)
      | None ->
          sprintf "%s holds %s here, %s. Name it, and %s" pattern
            (match t with T_result _ -> "a Result" | T_maybe _ -> "a Maybe" | t -> with_article (show_ty t))
            lost handle)
     pattern shown (show_ty t) (body shown t)
+
+(* A list or a map that may hold errors, or absences, where it is made, when only a function that
+   looks at none of them uses it: names.map(...).is_empty(). *)
+let lost_at_once env (made : expr) t m =
+  let kind = match t with T_map _ -> "map" | _ -> "list" in
+  let name = Option.value ~default:"results" (List.find_opt (fun n -> not (Scope.has n env)) [ "results"; "items"; "all" ]) in
+  sprintf "%s() does not look at %s.\nKeep this %s in a variable, and %s:\nvariable %s: %s = %s" m
+    (if fails t then sprintf "the errors that this %s may hold, so they would be lost" kind
+     else sprintf "the items of this %s, so nothing handles what may be absent in it" kind)
+    kind
+    (match t with T_list _ -> "read it, for example with find" | _ -> "read what it holds")
+    name (show_ty t)
+    (match made.desc with List_lit _ | Map_lit _ | Match _ -> "..." | _ -> written_value made)
 
 (* How messages name a function: the function "greet", or this anonymous function. *)
 let fn_label (f : func) =
@@ -8323,6 +8378,11 @@ and infer_desc ctx env e : Typed.desc * ty =
       let t = value.ty in
       (* A built-in function of the value, from its arguments, and what it gives. *)
       let on_value (args, ret) = (Typed.Method (value, m, args), ret) in
+      (* The same, for a list or a map. One used where it is made has no name to read it with later. *)
+      let unless_lost given =
+        if looks_at_none m && to_handle t && not (readable_later value || looked_at value) then fail e.pos (lost_at_once env receiver t m);
+        given
+      in
       match t with
       | T_param p ->
           fail e.pos
@@ -8380,8 +8440,8 @@ and infer_desc ctx env e : Typed.desc * ty =
               let args = check_args ~default:(built_in_defaults_for ctx e "Sender.send" params) ctx env e (target ^ ".send") params args in
               on_value (args, T_async (T_result (T_nothing, T_error "TimeoutError")))
           | _ -> fail e.pos (did_you_mean m (value_functions_of "Sender") (sprintf "A Sender has no function \"%s\". It has: send(value = ..., within = ...)." m)))
-      | T_list item -> on_value (list_method ctx env e (target ^ "." ^ m) item m args)
-      | T_map (k, v) -> on_value (map_method ctx env e (target ^ "." ^ m) k v m args)
+      | T_list item -> on_value (unless_lost (list_method ctx env e (target ^ "." ^ m) item m args))
+      | T_map (k, v) -> on_value (unless_lost (map_method ctx env e (target ^ "." ^ m) k v m args))
       | T_set t -> on_value (set_method ctx env e (target ^ "." ^ m) t m args)
       | T_secret inner -> (
           match m with
@@ -9517,9 +9577,12 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
     let add mistake = if not (List.mem mistake !unused_names) then unused_names := mistake :: !unused_names in
     match (a.binding, a.pattern) with
     | Some (b, bpos, _), P_variant (n, v) ->
-        let used = match a.body with Value e -> names_in_expr [] e | Block (stmts, _) -> names_in_stmts [] stmts in
+        let among in_expr in_stmts = List.mem b (match a.body with Value e -> in_expr [] e | Block (stmts, _) -> in_stmts [] stmts) in
+        let used = among names_in_expr names_in_stmts in
         let pattern = n ^ "." ^ v in
-        if not (List.mem b used) then add (bpos, if to_handle t then unhandled_value (Some b) pattern t else unused_value b pattern)
+        if to_handle t then (
+          if not (among names_read_in_expr names_read_in_stmts) then add (bpos, unhandled_value ~used (Some b) pattern t))
+        else if not used then add (bpos, unused_value b pattern)
     | None, P_variant (n, v) when to_handle t -> add (a.arm_pos, unhandled_value None (n ^ "." ^ v) t)
     | _ -> ()
   in
@@ -10354,7 +10417,9 @@ and steps_before ctx env stmts : (Typed.stmt list -> Typed.stmt list) * Scope.t 
           match st with
           | Variable (_, name, npos, _, _) when !errors == before -> (
               match Scope.find name env with
-              | Some t when to_handle t -> (name, npos, t, !unknown_names, rest) :: stored
+              | Some t when to_handle t ->
+                  let counting_is_enough = match step with [ Typed.Variable (_, _, value) ] -> looked_at value | _ -> false in
+                  (name, npos, t, counting_is_enough, !unknown_names, rest) :: stored
               | _ -> stored)
           | _ -> stored
         in
@@ -10364,10 +10429,12 @@ and steps_before ctx env stmts : (Typed.stmt list -> Typed.stmt list) * Scope.t 
   let env, checked, stored, end_ = go env [] [] stmts in
   let whole last =
     List.iter
-      (fun (name, npos, t, unknown, rest) ->
+      (fun (name, npos, t, counting_is_enough, unknown, rest) ->
         (* It is often read soon after, so the statements are looked at one by one. *)
-        if !unknown_names == unknown && not (List.exists (fun st -> List.mem name (names_in_stmts [] [ st ])) rest) then
-          let unread = (npos, never_read ctx name t) in
+        let among names = List.exists (fun st -> List.mem name (names [] [ st ])) rest in
+        let used = lazy (among names_in_stmts) in
+        if !unknown_names == unknown && not (among names_read_in_stmts || (counting_is_enough && Lazy.force used)) then
+          let unread = (npos, never_read ctx ~used:(Lazy.force used) name t) in
           if not (List.mem unread !unused_names) then unused_names := unread :: !unused_names)
       stored;
     List.rev_append checked last

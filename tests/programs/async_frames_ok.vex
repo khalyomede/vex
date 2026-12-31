@@ -114,7 +114,12 @@ async function (name: String) run(): Result<Nothing, AppError> {
         return sum.plus(value = number)
     })
 
-    variable count: Integer = logged.length()
+    variable count: Integer = logged.filter(with = function (result: Result<Integer, OutputError>): Boolean {
+        return match result {
+            Result.Ok -> Boolean.True
+            Result.Error -> Boolean.False
+        }
+    }).length()
 
     variable first: Integer = match found {
         Maybe.Some(value: Integer) -> value

@@ -1,0 +1,113 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Answers {
+    numbers: List<Result<Integer, ConversionError>>
+}
+
+function (answers: Answers) wrong(): List<Result<Integer, ConversionError>> {
+    return answers.numbers.filter(with = function (number: Result<Integer, ConversionError>): Boolean {
+        return match number {
+            Result.Ok -> Boolean.False
+            Result.Error -> Boolean.True
+        }
+    })
+}
+
+variable texts: List<String> = ["1", "two", "3", "four"]
+
+variable numbers: List<Result<Integer, ConversionError>> = texts.map(with = function (text: String): Result<Integer, ConversionError> {
+    return text.to_integer()
+})
+
+// The function of filter looked at each item, so counting is enough, in a variable or not.
+variable wrong: List<Result<Integer, ConversionError>> = numbers.filter(with = function (number: Result<Integer, ConversionError>): Boolean {
+    return match number {
+        Result.Ok -> Boolean.False
+        Result.Error -> Boolean.True
+    }
+})
+
+variable wrong_count: Integer = wrong.length()
+
+variable right_count: Integer = numbers.filter(with = function (number: Result<Integer, ConversionError>): Boolean {
+    return match number {
+        Result.Ok -> Boolean.True
+        Result.Error -> Boolean.False
+    }
+}).length()
+
+// An async one too.
+variable slow: List<Result<Integer, ConversionError>> = await numbers.filter(with = async function (number: Result<Integer, ConversionError>): Boolean {
+    return match number {
+        Result.Ok -> Boolean.False
+        Result.Error -> Boolean.True
+    }
+})
+
+variable none_slow: Boolean = slow.is_empty()
+
+// Read in one place, it can be counted in the others.
+variable total: Integer = numbers.length()
+
+// A field belongs to a value that can be read elsewhere.
+variable answers: Answers = Answers(numbers = numbers)
+variable asked: Integer = answers.numbers.length()
+
+variable first_wrong: String = match answers.wrong().first() {
+    Maybe.Some(number: Result<Integer, ConversionError>) -> match number {
+        Result.Ok -> "right"
+        Result.Error(error: ConversionError) -> error.message()
+    }
+    Maybe.None -> "none"
+}
+
+variable by_text: Map<String, Maybe<String>> = ["first": texts.first(), "last": texts.last()]
+variable ends: Integer = by_text.length()
+
+// The keys lead to the values: each one is read.
+variable one: String = "1"
+variable two: String = "x"
+variable by_number: Map<String, Result<Integer, ConversionError>> = ["one": one.to_integer(), "two": two.to_integer()]
+
+variable said: List<String> = by_number.keys().map(with = function (key: String): String {
+    return match by_number.get(key = key) {
+        Maybe.Some(number: Result<Integer, ConversionError>) -> match number {
+            Result.Ok(value: Integer) -> "${key}: ${value}"
+            Result.Error -> "${key}: wrong"
+        }
+        Maybe.None -> key
+    }
+})
+
+variable shown: String = said.join(separator = ", ")
+
+// What gives the key is read, though the values of the map are not looked at there.
+variable wanted: Maybe<String> = texts.last()
+
+variable has_wanted: Boolean = by_number.has(key = match wanted {
+    Maybe.Some(text: String) -> text
+    Maybe.None -> "one"
+})
+
+variable last: String = match by_text.get(key = "last") {
+    Maybe.Some(text: Maybe<String>) -> match text {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "empty"
+    }
+    Maybe.None -> "no key"
+}
+
+return match await Output.log(message = "${wrong_count} ${right_count} ${none_slow} ${total} ${asked} ${ends} ${last} ${shown} ${has_wanted} ${first_wrong}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

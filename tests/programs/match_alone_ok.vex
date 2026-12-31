@@ -88,7 +88,14 @@ variable some: Integer = await guest.greet(names = ["Bob", "Cid"])
 variable none: Integer = await guest.greet(names = List<String>())
 variable shares: String = [guest.share(count = 3), guest.share(count = 0)].join(separator = ", ")
 variable painted: List<Result<Nothing, OutputError>> = [await guest.paint(shape = Circle(name = "sun")), await guest.paint(shape = Square(name = "box"))]
-variable count: Integer = painted.length()
+
+variable count: Integer = painted.filter(with = function (result: Result<Nothing, OutputError>): Boolean {
+    return match result {
+        Result.Ok -> Boolean.True
+        Result.Error -> Boolean.False
+    }
+}).length()
+
 variable light: Light = Light.Green
 variable printed: Result<Nothing, OutputError> = await Output.log(message = "${some} ${none} ${shares} ${count}")
 

@@ -4736,7 +4736,55 @@ match await Output.log(message = "Starting") {
 }
 ```
 
-A list, a set or a map of Results is read too: [map](#map-list) handles each one, and [find](#find-list) looks for one that failed.
+A list or a map of Results is read too: [map](#map-list) handles each one, and [find](#find-list) looks for one that failed. `length()` and `is_empty()` look at none of them, so a list that is only counted does not compile:
+
+<!-- error -->
+```typescript
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+
+variable typed: List<String> = ["12", "twelve"]
+
+variable numbers: List<Result<Integer, ConversionError>> = typed.map(with = function (text: String): Result<Integer, ConversionError> {
+  return text.to_integer()
+})
+
+// Boolean.False, and nobody knows that "twelve" is not a number.
+variable nothing_typed: Boolean = numbers.is_empty()
+```
+
+It is the same for a map: `length()`, `is_empty()`, `keys()` and `has(key = ...)` look at none of its values. Read them with [get](#get-map) or [values](#values-map).
+
+To count the errors, choose them with [filter](#filter-list), whose function looks at each Result. What it gives can then be counted:
+
+```typescript
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import String
+
+variable typed: List<String> = ["12", "twelve"]
+
+variable numbers: List<Result<Integer, ConversionError>> = typed.map(with = function (text: String): Result<Integer, ConversionError> {
+  return text.to_integer()
+})
+
+variable wrong: List<Result<Integer, ConversionError>> = numbers.filter(with = function (number: Result<Integer, ConversionError>): Boolean {
+  return match number {
+    Result.Ok -> Boolean.False
+    Result.Error -> Boolean.True
+  }
+})
+
+// 1
+variable mistakes: Integer = wrong.length()
+```
 
 A Result can hold another one, like a [task awaited with a limit](#tasks): the task can be too long, or end with an error of its own. An arm then names what it holds, and matches it. With only `Result.Ok -> ...`, the second error would be lost, so it does not compile:
 
@@ -8183,6 +8231,8 @@ variable guests: List<String> = ["Ada", "Grace", "Alan"]
 variable count: Integer = guests.length()
 ```
 
+This does not look at the items, so it does not count as reading a list of [Results](#errors-result).
+
 [Back to List](#list)
 
 ##### is_empty (List)
@@ -8204,6 +8254,8 @@ variable cart: List<String> = List<String>()
 // Boolean.True
 variable nothing_to_pay: Boolean = cart.is_empty()
 ```
+
+This does not look at the items, so it does not count as reading a list of [Results](#errors-result).
 
 [Back to List](#list)
 
@@ -8636,6 +8688,8 @@ variable prices: Map<String, Decimal> = [
 variable count: Integer = prices.length()
 ```
 
+This does not look at the values, so it does not count as reading a map of [Results](#errors-result).
+
 [Back to Map](#map)
 
 ##### is_empty (Map)
@@ -8661,6 +8715,8 @@ variable prices: Map<String, Decimal> = [
 // Boolean.False
 variable empty: Boolean = prices.is_empty()
 ```
+
+This does not look at the values, so it does not count as reading a map of [Results](#errors-result).
 
 [Back to Map](#map)
 
@@ -8716,6 +8772,8 @@ variable prices: Map<String, Decimal> = [
 // Boolean.True
 variable sells_pears: Boolean = prices.has(key = "pear")
 ```
+
+This does not look at the values, so it does not count as reading a map of [Results](#errors-result).
 
 [Back to Map](#map)
 
@@ -8794,6 +8852,8 @@ variable prices: Map<String, Decimal> = [
 // ["apple", "pear"]
 variable fruits: List<String> = prices.keys()
 ```
+
+This does not look at the values, so it does not count as reading a map of [Results](#errors-result).
 
 [Back to Map](#map)
 

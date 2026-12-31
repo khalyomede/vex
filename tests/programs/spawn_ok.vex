@@ -85,8 +85,15 @@ variable ok: Boolean = match first {
     Result.Error -> Boolean.False
 }
 
+variable both_ok: Integer = both.filter(with = function (result: Result<Integer, OutputError>): Boolean {
+    return match result {
+        Result.Ok -> Boolean.True
+        Result.Error -> Boolean.False
+    }
+}).length()
+
 return match ok {
-    Boolean.True -> match both.length().equals(value = 2) {
+    Boolean.True -> match both_ok.equals(value = 2) {
         Boolean.True -> 0
         Boolean.False -> 2
     }

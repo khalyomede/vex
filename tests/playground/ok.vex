@@ -57,7 +57,14 @@ variable first: Result<Nothing, StepError> = await level.greet()
 variable second: Result<Nothing, StepError> = await level.greet()
 variable third: Result<Nothing, StepError> = await level.greet()
 
-return match [first, second, third].length().equals(value = 3) {
+variable greeted: Integer = [first, second, third].filter(with = function (result: Result<Nothing, StepError>): Boolean {
+    return match result {
+        Result.Ok -> Boolean.True
+        Result.Error -> Boolean.False
+    }
+}).length()
+
+return match greeted.equals(value = 3) {
     Boolean.True -> 0
     Boolean.False -> 1
 }
