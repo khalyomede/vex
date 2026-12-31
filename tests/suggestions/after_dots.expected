@@ -40,6 +40,15 @@ variable now: Instant = Clock.|
   now() -> Instant | now()
   sleep(duration: Duration) -> async Nothing | sleep(duration = $1)
   stopwatch() -> Stopwatch | stopwatch()
+== after a type whose values keep a text that is no field
+variable shown: String = books.|
+  equals(value: UrlPath) -> Boolean | equals(value = $1)
+  segments() -> List<String> | segments()
+  starts_with(value: UrlPath) -> Boolean | starts_with(value = $1)
+  to_string() -> String | to_string()
+== after this type itself
+variable home: UrlPath = UrlPath.|
+  root() -> UrlPath | root()
 == after Result, where the type is known
 return Result.|
   Ok(value: Integer) | Ok(value = $1)

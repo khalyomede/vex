@@ -1,0 +1,39 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Maybe
+from vex import Result
+from vex import String
+from vex import UrlPath
+
+// Checked while compiling, UrlPath.root() too: it is a path written in the code.
+type Book {
+    path: UrlPath
+    id: String
+}
+
+type NoBookError implements Error {
+    path: UrlPath
+}
+
+function (error: NoBookError) message(): String {
+    return "${error.path} is not the path of a book."
+}
+
+function Book.new(path: UrlPath): Result<Book, NoBookError> {
+    return match path.starts_with(value = UrlPath(segments = ["books"])) {
+        Boolean.True -> match path.segments().get(index = 1) {
+            Maybe.Some(id: String) -> Result.Ok(value = Book { path = path, id = id })
+            Maybe.None -> Result.Error(value = NoBookError(path = path))
+        }
+        Boolean.False -> Result.Error(value = NoBookError(path = path))
+    }
+}
+
+variable good: Book = Book(path = UrlPath(segments = ["books", "42"]))
+variable list: Book = Book(path = UrlPath(segments = ["books"]))
+variable shop: Book = Book(path = UrlPath(segments = ["bookshop", "42"]))
+variable home: Book = Book(path = UrlPath.root())
+
+return 0

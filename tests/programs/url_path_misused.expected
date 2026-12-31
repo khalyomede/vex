@@ -1,0 +1,208 @@
+url_path_misused.vex:17:17
+Functions can only be added to declared types, enumerables, Integer, Float, Decimal, Symbol, String and Boolean, and UrlPath is not one of them.
+
+url_path_misused.vex:22:12
+Expected UrlPath, but this is a String. A path is made from its segments, what is between two "/", like UrlPath(segments = ["books", id]).
+
+url_path_misused.vex:26:12
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books", text])
+
+url_path_misused.vex:30:12
+Expected String, but this is UrlPath.
+
+url_path_misused.vex:39:45
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["books", "new"])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:40:47
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["books"])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:41:46
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["books", ""])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:42:50
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["books", "new"])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:43:47
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["books", "new", ""])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:44:46
+The path "/" has no segment. Write: UrlPath.root()
+
+url_path_misused.vex:45:47
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["books", id])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:46:57
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["v1", "books", "${number}", page.name, id])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:47:47
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["books", "${id}-${number}.html"])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:48:79
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = [id, page.name, id.to_string(), "a", "b"])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:49:95
+A segment is what is between two "/", so it has none. Write each one apart.
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:52:58
+This path has nothing between two "/". Write it without the empty text: UrlPath(segments = ["books", "new"])
+An empty text only goes at the end of the list, for a path that ends with "/".
+
+url_path_misused.vex:53:47
+This path has nothing between two "/". Write it without the empty text: UrlPath(segments = ["books"])
+An empty text only goes at the end of the list, for a path that ends with "/".
+
+url_path_misused.vex:54:48
+The path "/" has no segment. Write: UrlPath.root()
+
+url_path_misused.vex:55:45
+The path "/" has no segment. Write: UrlPath.root()
+
+url_path_misused.vex:56:52
+The path "/" has no segment. Write: UrlPath.root()
+
+url_path_misused.vex:59:56
+In a UrlPath, ".." does not lead to the folder above: it would be written %2E%2E, like any other name.
+Write where the path leads.
+
+url_path_misused.vex:60:46
+In a UrlPath, "." does not lead to the same folder: it would be written %2E, like any other name.
+Write where the path leads.
+
+url_path_misused.vex:61:54
+In a UrlPath, ".." does not lead to the folder above: it would be written %2E%2E, like any other name.
+Write where the path leads.
+
+url_path_misused.vex:64:48
+A segment is the plain text, and UrlPath writes the "%" that a URL needs: this one would be written twice.
+Write the characters themselves: UrlPath(segments = ["café"])
+When the text itself has this "%", put it in a variable.
+
+url_path_misused.vex:65:47
+A segment is the plain text, and UrlPath writes the "%" that a URL needs: this one would be written twice.
+Write the characters themselves.
+When the text itself has this "%", put it in a variable.
+
+url_path_misused.vex:66:63
+A segment is the plain text, and UrlPath writes the "%" that a URL needs: this one would be written twice.
+Write the characters themselves: UrlPath(segments = ["books", "café-${id}"])
+When the text itself has this "%", put it in a variable.
+
+url_path_misused.vex:67:46
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["books", "café"])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+
+url_path_misused.vex:68:50
+A segment is the plain text, and UrlPath writes the "%" that a URL needs: this one would be written twice.
+Write the characters themselves.
+When the text itself has this "%", put it in a variable.
+
+url_path_misused.vex:69:47
+A segment is the plain text, and UrlPath writes the "%" that a URL needs: this one would be written twice.
+Write the characters themselves.
+When the text itself has this "%", put it in a variable.
+
+url_path_misused.vex:72:51
+The path "/" has no segment. Write: UrlPath.root()
+
+url_path_misused.vex:75:26
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books", "new"])
+
+url_path_misused.vex:76:35
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books"])
+
+url_path_misused.vex:77:31
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath.root()
+
+url_path_misused.vex:78:32
+Expected UrlPath, but this is a String. What comes after a "?" or a "#" is not in the path of a URL. Without it, write UrlPath(segments = ["hello"])
+
+url_path_misused.vex:79:33
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["café", ""])
+
+url_path_misused.vex:80:32
+Expected UrlPath, but this is a String. A path is made from its segments, what is between two "/", like UrlPath(segments = ["books", id]).
+
+url_path_misused.vex:81:51
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books"])
+
+url_path_misused.vex:82:26
+Expected UrlPath, but this is List<String>.
+
+url_path_misused.vex:83:25
+Expected String, but this is UrlPath.
+
+url_path_misused.vex:86:28
+A UrlPath has no function "parts". It has: segments(), starts_with(value = <UrlPath>), to_string(), equals(value = <UrlPath>).
+
+url_path_misused.vex:87:32
+segments is a function of a UrlPath, not a field. Write it with (): path.segments()
+
+url_path_misused.vex:88:25
+A UrlPath has no fields to read. segments() gives what is between its "/", and to_string() its text.
+
+url_path_misused.vex:89:32
+A UrlPath has no function "value". It has: segments(), starts_with(value = <UrlPath>), to_string(), equals(value = <UrlPath>).
+
+url_path_misused.vex:90:28
+'UrlPath.value' does not exist: UrlPath has functions, called with (...), but holds no values.
+
+url_path_misused.vex:91:28
+UrlPath has no function "from_parts". Build one with its segments, UrlPath(segments = ["books", "new"]). The path "/" is UrlPath.root().
+
+url_path_misused.vex:92:42
+segments is a function of UrlPath values, so it is called on a value: value.segments(...).
+
+url_path_misused.vex:93:32
+UrlPath.root is a function: call it with (...).
+
+url_path_misused.vex:94:45
+"UrlPath.root" takes no arguments.
+
+url_path_misused.vex:95:29
+'UrlPath.Root' does not exist: UrlPath is not an enumerable, so it has no variants. Build one with its segments, UrlPath(segments = ["books", "new"]). The path "/" is UrlPath.root().
+
+url_path_misused.vex:96:28
+UrlPath writes its segments the way a URL needs, so build it with UrlPath(...), like UrlPath(segments = ["books", "new"]).
+
+url_path_misused.vex:97:38
+"UrlPath" has no argument named "value". Its arguments are: segments.
+
+url_path_misused.vex:98:33
+The call to "UrlPath" is missing the argument "segments".
+
+url_path_misused.vex:99:51
+Expected List<String>, but this is String.
+
+url_path_misused.vex:100:63
+There is no variable named "nobody".
+
+url_path_misused.vex:101:77
+Expected List<String>, but this is UrlPath.
+
+url_path_misused.vex:104:25
+UrlPath has no JSON form: to_string() gives its text.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+url_path_misused.vex:105:30
+Page has no JSON form: the field "path" of Page is a UrlPath, and to_string() gives its text.
+JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+
+url_path_misused.vex:106:34
+Page cannot be a table: its field "path" is a UrlPath.
+A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+
+url_path_misused.vex:107:20
+The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not UrlPath.
+
+59 errors.
+(does not compile)

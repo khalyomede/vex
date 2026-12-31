@@ -30,6 +30,19 @@ variable status: HttpStatus = HttpStatus.|
 platform console
 
 variable now: Instant = Clock.|
+== after a type whose values keep a text that is no field
+platform console
+
+from vex import UrlPath
+
+variable books: UrlPath = UrlPath(segments = ["books"])
+variable shown: String = books.|
+== after this type itself
+platform console
+
+from vex import UrlPath
+
+variable home: UrlPath = UrlPath.|
 == after Result, where the type is known
 platform console
 

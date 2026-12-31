@@ -1,0 +1,33 @@
+/books/new 2 [books][new] true
+/books/AC%2FDC 2 [books][AC/DC] true
+/books/42/page-42.html 3 [books][42][page-42.html] true
+/caf%C3%A9/%E6%97%A5%E6%9C%AC/%F0%9F%91%A9%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7 3 [café][日本][👩‍👩‍👧] true
+/a-b_c.d~e/.../.a/a../100%25/%25/%254/%3F/%23/a%26b/%2A 11 [a-b_c.d~e][...][.a][a..][100%][%][%4][?][#][a&b][*] true
+/%2E/%2E%2E 2 [.][..] true
+/caf%25C3%25A9 1 [caf%C3%A9] true
+/a%0AERROR%20b 1 [a
+ERROR b] true
+/a%20b%2Fc%3Fd%23e%25f%26g%2Bh%3Ai%3Dj%3Bk%2Cl%40m%24n%21o%27p%28q%29r%2As%7Ct 1 [a b/c?d#e%f&g+h:i=j;k,l@m$n!o'p(q)r*s|t] true
+/%22%3Ca%3E%22 1 ["<a>"] true
+/ 0  true
+/ 0  true
+/ 0  true
+// 2 [][] true
+//books 2 [][books] true
+/books/ 2 [books][] true
+/books//new 3 [books][][new] true
+0 wrong
+/ starts: yes no no no no no no no equals: /
+/books starts: yes yes no no no no no no equals: /books
+/books/ starts: yes yes yes no no no no no equals: /books/
+/books/42 starts: yes yes no yes no no no no equals: /books/42
+/bookshop starts: yes no no no yes no no no equals: /bookshop
+// starts: yes no no no no yes no no equals: //
+/a/b starts: yes no no no no no yes no equals: /a/b
+/a%2Fb starts: yes no no no no no no yes equals: /a%2Fb
+<a href='/'>Home</a><a href='/books'>Books</a>
+/logo.png
+/books/new
+/reset/AC%2FDC
+/a%0AERROR%20b
+exit 0

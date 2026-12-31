@@ -96,6 +96,24 @@ variable port: Port = Po|rt(value = 80)
   Where a program listens or connects on a computer: a number from 1 to 65535. An [HttpServer](https://github.com/khalyomede/vex/blob/main/README.md#httpserver), a [Tcp](https://github.com/khalyomede/vex/blob/main/README.md#tcp-1) and a [PostgreSqlConnection](https://github.com/khalyomede/vex/blob/main/README.md#postgresqlconnection) take one.
 
   [Read more](https://github.com/khalyomede/vex/blob/main/README.md#port)
+== a type made from what it does not keep as a field
+variable books: UrlPath = Url|Path(segments = ["books"])
+  ```vex
+  UrlPath(segments: List<String>)
+  ```
+
+  The path of a URL, like `/books/new`: what comes after the host, and before the `?`. It is made from its segments, which are what is between two `/`. A segment always stays one: its spaces, its accents and its `/` are written with `%`.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#urlpath)
+== a function of its values
+variable is_book: Boolean = UrlPath(segments = ["books", "42"]).starts|_with(value = UrlPath(segments = ["books"]))
+  ```vex
+  function (path: UrlPath) starts_with(value: UrlPath): Boolean
+  ```
+
+  Gives `Boolean.True` when the first segments are those of the other path. It compares whole segments: `/books/42` starts with `/books`, but `/bookshop` does not. Every path starts with `/`.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#starts_with-urlpath)
 == a variant
 variable is_long: Boolean = Boolean.Tr|ue
   ```vex

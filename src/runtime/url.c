@@ -1,5 +1,5 @@
-/* Url, and what else reads a URL or its parts: HTTP, WebSockets and their origins. Its type is
-   written by generate: a record like those of a program, whose only field is its text.
+/* Url, UrlPath, and what else reads a URL or its parts: HTTP, WebSockets and their origins. Their
+   types are written by generate: records like those of a program, whose only field is their text.
    vexc.ml reads them in the same way (see url_parts), to check those written in the code.
    Needs: port.c, maps.c, bytes.c, texts.c, concat.c, memory.c. */
 #include "port.c"
@@ -270,6 +270,50 @@ static size_t vex_url_put_path(char *p, vex_List_String segments) {
     n += 1 + vex_url_put(p ? p + n + 1 : 0, ((const char **)segments.items)[i]);
   }
   return n;
+}
+/* A UrlPath: the text of a path as a URL has it, always written by vex_url_put_path. It is "/" when
+   there is no segment, or only an empty one. */
+static vex_T_UrlPath vex_UrlPath_of(vex_List_String segments) {
+  size_t n = vex_url_put_path(0, segments);
+  if (n <= 1) return (vex_T_UrlPath){ VEX_TEXT("/") };
+  char *path = vex_alloc(n + 1);
+  vex_url_put_path(path, segments);
+  path[n] = '\0';
+  return (vex_T_UrlPath){ path };
+}
+static vex_List_String vex_UrlPath_segments(vex_T_UrlPath path) {
+  const char *s = path.f_value;
+  if (!s[1]) return (vex_List_String){ 0, 0 };
+  int64_t length = 0, i = 0;
+  for (const char *c = s; *c; c++) length += *c == '/';
+  const char **items = vex_alloc((size_t)length * sizeof *items);
+  while (*s) {
+    size_t n = strcspn(++s, "/");
+    items[i++] = vex_url_decode(s, n, 0);
+    s += n;
+  }
+  return (vex_List_String){ length, items };
+}
+/* Whether the segments of a path start with those of value: every path starts with "/", which has
+   none. */
+static int vex_UrlPath_starts_with(vex_T_UrlPath path, vex_T_UrlPath value) {
+  size_t n = strlen(value.f_value);
+  return n == 1 || (strncmp(path.f_value, value.f_value, n) == 0 && (path.f_value[n] == '\0' || path.f_value[n] == '/'));
+}
+static const char *vex_UrlPath_to_string(vex_T_UrlPath path) { return vex_apart_share(path.f_value); }
+/* As it is written in a program, for Assert.equal. */
+__attribute__((cold)) static const char *vex_UrlPath_shown(vex_T_UrlPath path) {
+  const char *s = path.f_value, *shown = VEX_TEXT("UrlPath(segments = [");
+  if (!s[1]) return VEX_TEXT("UrlPath.root()");
+  while (*s) {
+    size_t n = strcspn(++s, "/");
+    const char *segment = vex_url_decode(s, n, 0), *before = shown;
+    s += n;
+    shown = vex_concat(4, before, "\"", segment, *s ? "\", " : "\"])");
+    vex_apart_release_text(before);
+    vex_apart_release_text(segment);
+  }
+  return shown;
 }
 static size_t vex_url_put_query(char *p, vex_Map values) {
   size_t n = 0;

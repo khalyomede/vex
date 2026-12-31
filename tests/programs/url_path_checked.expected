@@ -1,0 +1,14 @@
+url_path_checked.vex:35:23
+Book(...) always fails with these values, with NoBookError:
+/books is not the path of a book.
+
+url_path_checked.vex:36:23
+Book(...) always fails with these values, with NoBookError:
+/bookshop/42 is not the path of a book.
+
+url_path_checked.vex:37:23
+Book(...) always fails with these values, with NoBookError:
+/ is not the path of a book.
+
+3 errors.
+(does not compile)

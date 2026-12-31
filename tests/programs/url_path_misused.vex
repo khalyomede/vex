@@ -1,0 +1,109 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import SqlTable
+from vex import String
+from vex import Url
+from vex import UrlPath
+
+type Page {
+    name: String
+    path: UrlPath
+}
+
+function (path: UrlPath) is_book(): Boolean {
+    return path.starts_with(value = "/books")
+}
+
+function (text: String) path(): UrlPath {
+    return text
+}
+
+function (text: String) inside(): UrlPath {
+    return "/books/${text}"
+}
+
+function (text: String) given(): String {
+    return UrlPath(segments = [text])
+}
+
+variable id: String = "42"
+variable number: Integer = 42
+variable books: UrlPath = UrlPath(segments = ["books"])
+variable page: Page = Page(name = "home", path = books)
+
+// A "/" in a segment.
+variable two: UrlPath = UrlPath(segments = ["books/new"])
+variable first: UrlPath = UrlPath(segments = ["/books"])
+variable last: UrlPath = UrlPath(segments = ["books/"])
+variable not_last: UrlPath = UrlPath(segments = ["books/", "new"])
+variable whole: UrlPath = UrlPath(segments = ["/books/new/"])
+variable alone: UrlPath = UrlPath(segments = ["/"])
+variable of_id: UrlPath = UrlPath(segments = ["books/${id}"])
+variable of_number: UrlPath = UrlPath(segments = ["v1", "books/${number}/${page.name}", id])
+variable mixed: UrlPath = UrlPath(segments = ["books/${id}-${number}.html"])
+variable others: UrlPath = UrlPath(segments = [id, page.name, id.to_string(), "a/b"])
+variable long: UrlPath = UrlPath(segments = [id.split(separator = "-").join(separator = "_"), "a/b"])
+
+// Nothing in a segment.
+variable between: UrlPath = UrlPath(segments = ["books", "", "new"])
+variable start: UrlPath = UrlPath(segments = ["", "books"])
+variable nothing: UrlPath = UrlPath(segments = [""])
+variable none: UrlPath = UrlPath(segments = [])
+variable none_either: UrlPath = UrlPath(segments = List<String>())
+
+// Folders.
+variable above: UrlPath = UrlPath(segments = ["books", ".."])
+variable same: UrlPath = UrlPath(segments = ["."])
+variable above_inside: UrlPath = UrlPath(segments = ["books/../${id}"])
+
+// Written twice.
+variable accent: UrlPath = UrlPath(segments = ["caf%C3%A9"])
+variable slash: UrlPath = UrlPath(segments = ["AC%2FDC"])
+variable accent_of_id: UrlPath = UrlPath(segments = ["books", "caf%C3%A9-${id}"])
+variable both: UrlPath = UrlPath(segments = ["books/caf%C3%A9"])
+variable not_text: UrlPath = UrlPath(segments = ["%FF"])
+variable quote: UrlPath = UrlPath(segments = ["say%22hi"])
+
+// A path with no segment.
+variable root_twice: UrlPath = UrlPath(segments = ["", "/"])
+
+// A text is never converted.
+variable text: UrlPath = "/books/new"
+variable text_no_slash: UrlPath = "books"
+variable text_root: UrlPath = "/"
+variable text_query: UrlPath = "/hello?name=ada"
+variable text_accent: UrlPath = "/caf%C3%A9/"
+variable text_above: UrlPath = "/../books"
+variable compared: Boolean = books.equals(value = "/books")
+variable list: UrlPath = ["books"]
+variable back: String = books
+
+// Its functions.
+variable unknown: String = books.parts()
+variable field: List<String> = books.segments
+variable kept: String = books.value
+variable kept_called: String = books.value()
+variable of_type: String = UrlPath.value
+variable static: UrlPath = UrlPath.from_parts(parts = ["books"])
+variable static_segments: List<String> = UrlPath.segments()
+variable root_field: UrlPath = UrlPath.root
+variable root_value: UrlPath = UrlPath.root(segments = ["books"])
+variable variant: UrlPath = UrlPath.Root
+variable braces: UrlPath = UrlPath { segments = ["books"] }
+variable of_value: UrlPath = UrlPath(value = "/books")
+variable no_argument: UrlPath = UrlPath()
+variable not_a_list: UrlPath = UrlPath(segments = "books")
+variable unknown_name: UrlPath = UrlPath(segments = ["books/${nobody}"])
+variable url: Url = Url(value = "https://example.com").with_path(segments = books)
+
+// Where it does not go.
+variable json: String = books.to_json()
+variable json_page: String = page.to_json()
+variable pages: SqlTable<Page> = SqlTable(name = "pages")
+variable keys: Map<UrlPath, String> = Map<UrlPath, String>()
+
+return 0

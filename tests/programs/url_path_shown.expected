@@ -1,0 +1,6 @@
+✓ the same path
+✗ a wrong path: Expected UrlPath(segments = ["books", "AC", "DC"]), but got UrlPath(segments = ["books", "AC/DC", ""]).
+✗ the root: Expected UrlPath.root(), but got UrlPath(segments = ["café"]).
+✗ a wrong link: Expected [Link { text = "Book", path = UrlPath.root() }], but got [Link { text = "Book", path = UrlPath(segments = ["books", "AC/DC", ""]) }].
+1 passed, 3 failed
+exit 1

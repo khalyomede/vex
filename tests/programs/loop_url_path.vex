@@ -1,0 +1,48 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlPath
+
+// Paths made, read, compared and shown round after round, whose memory is freed.
+type Counter {
+    base: UrlPath
+    name: String
+}
+
+function (counter: Counter) round(left: Integer): String {
+    variable path: UrlPath = UrlPath(segments = ["books", "${left}", counter.name, ""])
+    variable same: Boolean = UrlPath(segments = path.segments()).equals(value = path)
+    variable inside: Boolean = path.starts_with(value = counter.base)
+    variable outside: Boolean = counter.base.starts_with(value = path)
+    variable last: String = path.segments().join(separator = "|")
+    variable root: UrlPath = UrlPath.root()
+    variable url: Url = Url(value = "https://example.com").with_path(segments = path.segments())
+    variable text: String = path.to_string()
+
+    return "${path} ${same} ${inside} ${outside} ${last} ${root} ${url} ${text}"
+}
+
+function (counter: Counter) count(left: Integer, last: String): Result<String, OverflowError> {
+    return match left.is_greater_than(value = 0) {
+        Boolean.True -> {
+            variable next: Integer = try left.minus(value = 1)
+
+            return again counter.count(left = next, last = counter.round(left = left))
+        }
+        Boolean.False -> Result.Ok(value = last)
+    }
+}
+
+return match Counter(base = UrlPath(segments = ["books"]), name = "é/è").count(left = 100000, last = "") {
+    Result.Ok(last: String) -> match await Output.log(message = last) {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

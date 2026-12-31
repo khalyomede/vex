@@ -3335,7 +3335,7 @@ These values are written directly in the code:
 - an empty list, map or set, like `List<String>()`;
 - a list, a map, an `Entry`, a `Maybe`, a `Result` or a value of a type, like `Book(title = "Dune")`, when all that it holds is written directly in the code too.
 
-A variable, a function, and what a function gives are not, even `String.tab()`. Neither is a `Test`, [which holds one](#testing). A [default value](#default-values) that the call leaves out counts as if it was written.
+A variable, a function, and what a function gives are not, even `String.tab()`. Only `UrlPath.root()` is, since it is how the path `/` is written. Neither is a `Test`, [which holds one](#testing). A [default value](#default-values) that the call leaves out counts as if it was written.
 
 ```typescript
 from vex import Boolean
@@ -3577,7 +3577,7 @@ variable only: List<String> = library.find(text = "Dune", exact = Boolean.True)
 ```
 
 - **Any of them can have one**, the first or the last: arguments are named, so their place does not matter. Fields, `new`, static functions, and the types and functions with [type parameters](#generics), like `items: List<T> = List<T>()`, can all have some.
-- **It is written in the code**, like `20`, `"new"`, `["a", "b"]` or `Duration(value = 5, unit = DurationUnit.Seconds)`: see [what counts](#check-at-instantiation-new). It cannot use a variable or another parameter, nor call a function like `Clock.now()`. The functions that always give the same value are the only exception: [Duration.forever()](#forever-duration), [Tls.system()](#tls), [String.line_break()](#line_break-string), [String.tab()](#tab-string) and [String.carriage_return()](#carriage_return-string).
+- **It is written in the code**, like `20`, `"new"`, `["a", "b"]` or `Duration(value = 5, unit = DurationUnit.Seconds)`: see [what counts](#check-at-instantiation-new). It cannot use a variable or another parameter, nor call a function like `Clock.now()`. The functions that always give the same value are the only exception: [Duration.forever()](#forever-duration), [Tls.system()](#tls), [String.line_break()](#line_break-string), [String.tab()](#tab-string), [String.carriage_return()](#carriage_return-string) and [UrlPath.root()](#root-urlpath-static).
 - **It is checked while compiling**, where it is declared, even when no call takes it. A wrong one, like `Port(value = 0)`, does not compile.
 - **Leaving it out and writing it are the same.** `vexc --format` never removes an argument for being equal to its default: it can be there to be seen.
 - **With `new`**, its parameters are what a call can leave out. The defaults of the fields then only serve inside the type, for `Page { ... }`.
@@ -5914,6 +5914,7 @@ The functions of every built-in type.
 - [Tls](#tls-1)
 - [Port](#port)
 - [Url](#url)
+- [UrlPath](#urlpath)
 - [UrlScheme](#urlscheme)
 - [Tcp](#tcp-1)
 - [TcpConnection](#tcpconnection)
@@ -12915,6 +12916,138 @@ variable line: String = "Read ${books}"
 
 [Back to API](#api)
 
+#### UrlPath
+
+The path of a URL, like `/books/new`: what comes after the host, and before the `?`. It is made from its segments, which are what is between two `/`. A segment always stays one: its spaces, its accents and its `/` are written with `%`.
+
+<!-- skip -->
+```typescript
+type UrlPath {
+  segments: List<String>
+}
+```
+
+So a link made with a value leads where the code says, whatever the value is:
+
+```typescript
+from vex import String
+from vex import UrlPath
+
+function (title: String) link(): String {
+  variable path: UrlPath = UrlPath(segments = ["books", title])
+
+  return "<a href='${path}'>Read it</a>"
+}
+
+// <a href='/books/AC%2FDC'>Read it</a>
+variable link: String = "AC/DC".link()
+```
+
+- **Making one never fails**, so there is no [Result](#results) to handle. The path `/` is [UrlPath.root()](#root-urlpath-static).
+- **A mistake written in the code does not compile**, and the message says what to write:
+  - `["books/new"]`, since a segment has no `/`: write `["books", "new"]`;
+  - `["books", "", "new"]`, which has nothing between two `/`;
+  - `["books", ".."]`, which would not lead to the folder above;
+  - `["caf%C3%A9"]`, which would be written twice: write `["café"]`.
+- **The same text in a variable compiles**, and is written with `%`. This is how to write a name that has a `/`, like `AC/DC`.
+- **An empty text at the end of the list** gives a path that ends with `/`: `["books", ""]` is `/books/`, which is not the same path as `/books`. So look at an id that comes from a user: when it is empty, `["books", id]` gives `/books/`.
+- **`..` can still lead to the folder above.** In a value, it is written `%2E%2E`, but many servers read that as `..` too.
+- **Two paths are equal when their segments are.** `/a%2Fb` has one segment and `/a/b` has two, so they are not equal.
+- **It is not a [Path](#path)**, which is for files.
+- **It has no form in JSON, and is not the type of a column** in a database: write its `to_string()`.
+- **For now, a request and a [Url](#url) do not use it.** [request.path()](#path-httprequest) gives a String, and [with_path](#with_path-url) takes a list of segments.
+
+- [root (UrlPath, static)](#root-urlpath-static)
+- [segments (UrlPath)](#segments-urlpath)
+- [starts_with (UrlPath)](#starts_with-urlpath)
+- [to_string (UrlPath)](#to_string-urlpath)
+
+##### root (UrlPath, static)
+
+Gives the path `/`, which has no segment. An empty list written in the code does not compile, since nobody sees `/` in it. A list that is empty while running gives this path too.
+
+<!-- skip -->
+```typescript
+function UrlPath.root(): UrlPath
+```
+
+```typescript
+from vex import UrlPath
+
+// /
+variable home: UrlPath = UrlPath.root()
+```
+
+[Back to UrlPath](#urlpath)
+
+##### segments (UrlPath)
+
+Gives what is between the `/`, as plain texts: a space is a space, and no longer `%20`. The path `/` gives an empty list, and a path that ends with `/` gives an empty text at the end.
+
+<!-- skip -->
+```typescript
+function (path: UrlPath) segments(): List<String>
+```
+
+```typescript
+from vex import List
+from vex import String
+from vex import UrlPath
+
+variable title: String = "AC/DC"
+variable path: UrlPath = UrlPath(segments = ["books", title])
+
+// ["books", "AC/DC"]
+variable segments: List<String> = path.segments()
+```
+
+[Back to UrlPath](#urlpath)
+
+##### starts_with (UrlPath)
+
+Gives `Boolean.True` when the first segments are those of the other path. It compares whole segments: `/books/42` starts with `/books`, but `/bookshop` does not. Every path starts with `/`.
+
+<!-- skip -->
+```typescript
+function (path: UrlPath) starts_with(value: UrlPath): Boolean
+```
+
+```typescript
+from vex import Boolean
+from vex import UrlPath
+
+variable books: UrlPath = UrlPath(segments = ["books"])
+
+// Boolean.True
+variable is_below: Boolean = UrlPath(segments = ["books", "42"]).starts_with(value = books)
+
+// Boolean.False
+variable is_shop: Boolean = UrlPath(segments = ["bookshop"]).starts_with(value = books)
+```
+
+[Back to UrlPath](#urlpath)
+
+##### to_string (UrlPath)
+
+Gives the path as it is in a URL, with what is written with `%`. It has no space, no line break and no quote, so it goes in a link, in a header or in a log as it is. Inside `"${...}"`, it is called for you.
+
+<!-- skip -->
+```typescript
+function (path: UrlPath) to_string(): String
+```
+
+```typescript
+from vex import String
+from vex import UrlPath
+
+// "/books/Dune%20Messiah"
+variable text: String = UrlPath(segments = ["books", "Dune Messiah"]).to_string()
+```
+
+[Back to UrlPath](#urlpath)
+
+[Back to API](#api)
+
 #### UrlScheme
 
 How a [Url](#url) starts.
@@ -14438,12 +14571,13 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
-2. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-3. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-4. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-5. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
-6. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
+1. [ ] [`UrlPath` where a path goes](spec/0077-url-path.md): in a `Url`, in `request.path()` and in the paths open to every site
+2. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
+3. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+4. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+5. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+6. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+7. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
 
 ### Later
 

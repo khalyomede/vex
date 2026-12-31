@@ -50,6 +50,19 @@ platform console
 from vex import Port
 
 variable port: Port = Po|rt(value = 80)
+== a type made from what it does not keep as a field
+platform console
+
+from vex import UrlPath
+
+variable books: UrlPath = Url|Path(segments = ["books"])
+== a function of its values
+platform console
+
+from vex import Boolean
+from vex import UrlPath
+
+variable is_book: Boolean = UrlPath(segments = ["books", "42"]).starts|_with(value = UrlPath(segments = ["books"]))
 == a variant
 platform console
 

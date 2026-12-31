@@ -1,8 +1,8 @@
 # 0073: `Url` from its parts, and written texts read while compiling
 
-- **Version**: 0.4, after [0013](0013-default-values.md)
+- **Version**: 0.4, after [0077](0077-url-path.md)
 - **Status**: accepted
-- **Needs**: [0070](0070-url.md), [0069](0069-port.md), [0013](0013-default-values.md)
+- **Needs**: [0077](0077-url-path.md), [0070](0070-url.md), [0069](0069-port.md), [0013](0013-default-values.md)
 
 ## Why
 
@@ -46,7 +46,7 @@ variable books: Url = Url(
   base = "api.example",
   domain = Maybe.Some(value = Domain.Com),
   port = Maybe.Some(value = Port(value = 8080)),
-  path = Maybe.Some(value = "/books"),
+  path = UrlPath(segments = ["books"]),
   query = ["page": "2"]
 )
 
@@ -93,7 +93,7 @@ A host known only while running goes in `base`, and gives a `Result`:
 ```typescript
 // For "db.example.com": https://db.example.com/status
 function (host: String) status_page(): Result<Url, InvalidUrlError> {
-  return Url(scheme = UrlScheme.Https, base = host, path = Maybe.Some(value = "/status"))
+  return Url(scheme = UrlScheme.Https, base = host, path = UrlPath(segments = ["status"]))
 }
 ```
 
@@ -111,7 +111,7 @@ type Url {
   base: String
   domain: Maybe<Domain> = Maybe.None
   port: Maybe<Port> = Maybe.None
-  path: Maybe<String> = Maybe.None
+  path: UrlPath = UrlPath.root()
   query: Map<String, String> = Map<String, String>()
 }
 
@@ -149,7 +149,7 @@ For `Url`:
 - **It follows the rule of every constructor**: a `Url` when all its arguments are written in the code, and a `Result<Url, InvalidUrlError>` otherwise.
 - **These are arguments, not fields.** A `Url` keeps its text, and its functions read it, however it was made. `host()` gives the base and the domain together, as a `String`.
 - **What the program wrote is never changed**, as today: `to_string()` gives the text that `to_url()` read.
-- **A text with a value inside still does not compile**, in `"https://example.com/${id}".to_url()` and in `path = Maybe.Some(value = "/books/${id}")`. An `id` like `7/delete` would lead to another page. The message says to use `with_path(segments = ["books", id])`, which writes it `7%2Fdelete`.
+- **A text with a value inside still does not compile**, in `"https://example.com/${id}".to_url()`. An `id` like `7/delete` would lead to another page. The message says to use `with_path(path = UrlPath(segments = ["books", id]))`, which writes it `7%2Fdelete`.
 - **A wrong scheme or a wrong origin written in the code still does not compile**, in an `HttpRequest`, a `WebSocketRequest` and `origins`, for both ways to make a `Url`.
 
 For `base` and `domain`:
@@ -170,8 +170,8 @@ For `Domain`:
 
 For `path` and `query`:
 
-- **`path` starts with `/`**, like what `path()` gives. Without it, it is an `InvalidUrlError`.
-- **`path` is a plain text, encoded like the segments of `with_path`**: `/my books` is written `/my%20books`, and a `?` is written `%3F`. Only `/` keeps its meaning.
+- **`path` is a [`UrlPath`](0077-url-path.md)**, like what `path()` gives, so it cannot be wrong. Left out, it is `UrlPath.root()`, which writes no path: `https://example.com`.
+- **A path with a value inside makes the call a `Result`**, as any argument that is not written in the code, though a path never fails. `with_path` on a URL written in the code gives the `Url`.
 - **`query` has the name of the function that reads it**, and is encoded like by `with_query`.
 
 For `Tcp` and `PostgreSqlConnection`:
@@ -212,15 +212,16 @@ The compiler already runs constructors with the interpreter of `--run`. It will 
 - Each of the twelve functions, with a right text, a wrong one, one with `${...}`, and one in a variable.
 - A `base` with a port, a path, a scheme, a space, brackets, a letter with an accent, an IPv4 and an IPv6 address, and an empty one. Each written in the code and known only while running.
 - A `base` that ends with a domain, with `domain` left out, given, and known only while running.
-- A `path` with no `/` at its start, a space, `?`, `#`, `%`, `..`, a letter with an accent, and `${...}`.
+- A `path` left out, `UrlPath.root()`, one written in the code, and one with a value inside.
 - A `Url` with each argument left out, sent to an `HttpServer` that gives back what it got.
 - A wrong scheme and a wrong origin, with both ways to make a `Url`.
 - `Tcp` and `PostgreSqlConnection` with each scheme, no port, a path and a query, written in the code and known only while running.
 
 ## Refused
 
-All of 2026-12-29.
+All of 2026-12-29, but the first one.
 
+- **`path` as a text**, `Maybe.Some(value = "/books")` (2026-12-31). This spec had it until [`UrlPath`](0077-url-path.md), which cannot miss its first `/`. It is no `Maybe`, since a URL with no path leads to `/`.
 - **`Url.parse(value = text)`.** Reading a text starts from the text, like `to_date()`, `to_path()` and `parse_hex()`. `Bytes.from_hex(text = ...)` was replaced for this reason.
 - **The host of a `Url` as one text**, like `Host(value = "example.com")`. Nothing would see a misspelled domain.
 - **A type `Host` for `Tcp` and `PostgreSqlConnection`**, made of a `base` and a `domain`. They take a whole `Url`.

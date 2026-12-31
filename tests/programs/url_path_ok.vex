@@ -1,0 +1,170 @@
+platform console
+
+from vex import Boolean
+from vex import HttpHeader
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Integer
+from vex import InvalidHeaderError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import Secret
+from vex import String
+from vex import Url
+from vex import UrlPath
+
+// Paths made from any segments, read back, compared, and put where other values go.
+type Link {
+    text: String
+    path: UrlPath = UrlPath.root()
+}
+
+type Menu {
+    links: List<Link>
+    logo: Maybe<UrlPath>
+    by_name: Map<String, UrlPath>
+}
+
+type Check {}
+
+function (check: Check) segments(path: UrlPath): String {
+    variable segments: List<String> = path.segments()
+
+    variable quoted: List<String> = segments.map(with = function (segment: String): String {
+        return "[${segment}]"
+    })
+
+    variable shown: String = quoted.join(separator = "")
+    variable count: Integer = segments.length()
+    variable again_same: Boolean = UrlPath(segments = segments).equals(value = path)
+
+    return "${path} ${count} ${shown} ${again_same}"
+}
+
+// The same path as the one that a Url writes.
+function (check: Check) in_url(segments: List<String>): Boolean {
+    variable url: Url = Url(value = "https://example.com").with_path(segments = segments)
+    variable path: UrlPath = UrlPath(segments = segments)
+
+    return url.to_string().equals(value = "https://example.com${path}")
+}
+
+function (check: Check) with_others(path: UrlPath, others: List<UrlPath>): String {
+    variable starts: String = others.map(with = function (other: UrlPath): String {
+        return match path.starts_with(value = other) {
+            Boolean.True -> "yes"
+            Boolean.False -> "no"
+        }
+    }).join(separator = " ")
+
+    variable same: String = others.filter(with = function (other: UrlPath): Boolean {
+        return path.equals(value = other)
+    }).map(with = function (other: UrlPath): String {
+        return other.to_string()
+    }).join(separator = " ")
+
+    return "${path} starts: ${starts} equals: ${same}"
+}
+
+variable check: Check = Check()
+variable line: String = String.line_break()
+variable title: String = "AC/DC"
+variable dot: String = "."
+variable dots: String = ".."
+variable written: String = "caf%C3%A9"
+variable breaks: String = "a${line}ERROR b"
+variable nothing: List<String> = List<String>()
+variable empty: String = ""
+variable symbols: String = "a b/c?d#e%f&g+h:i=j;k,l@m$n!o'p(q)r*s|t"
+
+variable quote: String = """
+    "<a>"
+    """
+
+variable one: String = "a/b"
+variable id: Integer = 42
+
+variable paths: List<UrlPath> = [
+    UrlPath(segments = ["books", "new"]),
+    UrlPath(segments = ["books", title]),
+    UrlPath(segments = ["books", "${id}", "page-${id}.html"]),
+    UrlPath(segments = ["café", "日本", "👩‍👩‍👧"]),
+    UrlPath(segments = ["a-b_c.d~e", "...", ".a", "a..", "100%", "%", "%4", "?", "#", "a&b", "*"]),
+    UrlPath(segments = [dot, dots]),
+    UrlPath(segments = [written]),
+    UrlPath(segments = [breaks]),
+    UrlPath(segments = [symbols]),
+    UrlPath(segments = [quote]),
+    UrlPath.root(),
+    UrlPath(segments = nothing),
+    UrlPath(segments = [empty]),
+    UrlPath(segments = [empty, empty]),
+    UrlPath(segments = [empty, "books"]),
+    UrlPath(segments = ["books", ""]),
+    UrlPath(segments = ["books", empty, "new"])
+]
+
+variable shown: String = paths.map(with = function (path: UrlPath): String {
+    return check.segments(path = path)
+}).join(separator = line)
+
+variable in_urls: List<Boolean> = [["books", title], [dots, dot, breaks], ["books", ""], [symbols, written]].map(with = function (segments: List<String>): Boolean {
+    return check.in_url(segments = segments)
+})
+
+variable wrong: Integer = in_urls.filter(with = function (same: Boolean): Boolean {
+    return same.equals(value = Boolean.False)
+}).length()
+
+variable others: List<UrlPath> = [
+    UrlPath.root(),
+    UrlPath(segments = ["books"]),
+    UrlPath(segments = ["books", ""]),
+    UrlPath(segments = ["books", "42"]),
+    UrlPath(segments = ["bookshop"]),
+    UrlPath(segments = [empty, empty]),
+    UrlPath(segments = ["a", "b"]),
+    UrlPath(segments = [one])
+]
+
+variable compared: String = others.map(with = function (path: UrlPath): String {
+    return check.with_others(path = path, others = others)
+}).join(separator = line)
+
+variable menu: Menu = Menu(links = [Link(text = "Home"), Link(text = "Books", path = UrlPath(segments = ["books"]))], logo = Maybe.Some(value = UrlPath(segments = ["logo.png"])), by_name = ["new": UrlPath(segments = ["books", "new"])])
+
+variable links: String = menu.links.map(with = function (link: Link): String {
+    return "<a href='${link.path}'>${link.text}</a>"
+}).join(separator = "")
+
+variable logo: String = match menu.logo {
+    Maybe.Some(path: UrlPath) -> path.to_string()
+    Maybe.None -> "none"
+}
+
+variable by_name: String = match menu.by_name.get(key = "new") {
+    Maybe.Some(path: UrlPath) -> "${path}"
+    Maybe.None -> "none"
+}
+
+variable hidden: Secret<UrlPath> = Secret(value = UrlPath(segments = ["reset", title]))
+variable revealed: UrlPath = hidden.reveal()
+
+// A header takes it as it is: no line break is left in it.
+variable moved: UrlPath = UrlPath(segments = [breaks])
+
+variable redirect: String = match HttpResponse.text(status = HttpStatus.SeeOther, content = "").with_header(name = HttpHeader.Location, value = moved.to_string()) {
+    Result.Ok(response: HttpResponse) -> match response.headers().get(key = "location") {
+        Maybe.Some(value: String) -> value
+        Maybe.None -> "none"
+    }
+    Result.Error(error: InvalidHeaderError) -> error.message()
+}
+
+return match await Output.log(message = [shown, "${wrong} wrong", compared, links, logo, by_name, "${revealed}", redirect].join(separator = line)) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -91,6 +91,7 @@ typedef struct { vex_T_Date f_date; vex_T_Time f_time; } vex_T_DateTime;
 typedef struct { int64_t f_value; vex_E_PeriodUnit f_unit; } vex_T_Period;
 typedef struct { int64_t f_value; } vex_T_Port;
 typedef struct { const char *f_value; } vex_T_Url;
+typedef struct { const char *f_value; } vex_T_UrlPath;
 typedef struct { vex_T_Date f_last_of_month, f_first_of_next_month; } vex_P_MissingDayError;
 typedef struct { int64_t f_clock_change; } vex_P_SkippedTimeError;
 typedef struct { int64_t f_first, f_second; } vex_P_RepeatedTimeError;

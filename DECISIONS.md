@@ -316,7 +316,13 @@ How they work is in the [README](README.md#urls), and why in [their spec](spec/0
   - only the scheme and the host, with the rest given by `with_port`, `with_path` and `with_query`.
 - **The domain will be an enumerable, `Domain.Com`** (2026-12-29), from the list of IANA, like `Timezone`. So a misspelled one, like `.con`, does not compile. Refused: the host as one text, `Host(value = "example.com")`. The costs are known: `localhost`, an IP address and a private name have no domain, so it can be left out, and a new domain needs a new `vexc`, or `to_url()`.
 - **`Tcp` and `PostgreSqlConnection` will take a whole `Url`** (2026-12-29), so one type says where to connect everywhere. It starts with `tcp://` or `postgresql://`, two new schemes, and holds the port. A path or a query is an error, since neither type can use one. Refused: a type `Host`, with only a `base` and a `domain`, and a `port` next to the URL, since the two could differ. Replaced: the host as a `String`, where `"exa mple.com/evil"` compiles.
-- **A path with a value inside will not compile**, like `path = Maybe.Some(value = "/books/${id}")`, for the same reason as in the text of a URL: `with_path` keeps the value in one segment.
+- **The path of a URL is a type, `UrlPath(segments = ["books", id])`** (2026-12-31), in [its spec](spec/0077-url-path.md). It will be used in a `Url`, in `with_path`, in `request.path()` and in `open_to_every_site`. So a wrong path no longer compiles, and a server lets in what its handler sees. The costs are known: comparing a path is longer, and servers written for 0.3 have to change. Replaced: a text that starts with `/`, like `path = Maybe.Some(value = "/books")`. Refused:
+  - `Path`: it is for files, and accepts `../../books` or `/payments?id=42`;
+  - one text, `UrlPath(value = "/books")`, where a missing `/` or a `//` is one more mistake to look for;
+  - the name `parts`: a URL has segments, and a `Path` of files has parts;
+  - keeping `request.path()` a `String`.
+- **Making a `UrlPath` never fails** (2026-12-31). A `/` in a value is written `%2F`, as `with_path` does. A `/` in a text written in the code does not compile, since it is a mistake there: the message gives the right list. Refused: a `Result`, with an error to handle for each path with an id.
+- **The path `/` is `UrlPath.root()`** (2026-12-31), and an empty list written in the code does not compile. In `open_to_every_site`, it will open the whole server, so a review must see it.
 
 **Forms** (2026-12-29)
 

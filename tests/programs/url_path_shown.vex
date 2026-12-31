@@ -1,0 +1,35 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import List
+from vex import Nothing
+from vex import Result
+from vex import String
+from vex import Test
+from vex import UrlPath
+
+type Link {
+    text: String
+    path: UrlPath
+}
+
+variable title: String = "AC/DC"
+variable link: Link = Link(text = "Book", path = UrlPath(segments = ["books", title, ""]))
+
+variable tests: List<Test> = [
+    Test(name = "the same path", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = UrlPath(segments = ["books", title, ""]), actual = link.path)
+    }),
+    Test(name = "a wrong path", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = UrlPath(segments = ["books", "AC", "DC"]), actual = link.path)
+    }),
+    Test(name = "the root", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = UrlPath.root(), actual = UrlPath(segments = ["café"]))
+    }),
+    Test(name = "a wrong link", run = function (): Result<Nothing, AssertionError> {
+        return Assert.equal(expected = [Link(text = "Book", path = UrlPath.root())], actual = [link])
+    })
+]
+
+return await Test.run(tests = tests)
