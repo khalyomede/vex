@@ -69,6 +69,7 @@ What was decided for Vex, and why. The [README](README.md) says how Vex works, a
 
 Refused:
 
+- **Another way for a program to make its own compile errors**, like `compile_error(...)` or `static_assert` (2026-12-31): no example needs it. `new` already does it for values written in the code, with the message of the program's own error, and the same check runs for the values known only while running. Following the value of a variable is refused too: changing how a variable gets its value would change the type of a call further down. To look at again with an example that `new` does not cover.
 - **Overloading by the type of an argument**, like `Integer.add(value: Float)` (2026-12-13): it hides a conversion. Write `to_float()`.
 - **Giving a function parameter straight to a list**, like `prices.map(with = discount)` (2026-12-15): it hides where `discount` comes from. Write the function around it.
 
