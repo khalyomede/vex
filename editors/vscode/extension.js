@@ -1,6 +1,7 @@
 // The Vex extension's client for the language server: it starts `vexc --lsp`, sends it
 // the .vex files as they are typed, shows the errors it finds and, in gray while Ctrl+Alt is held, the
-// arguments that calls leave out, and asks it what can be written at the cursor, and to format.
+// arguments that calls leave out, and asks it what can be written at the cursor, what the name under
+// the mouse is, and to format.
 // When the server cannot start or stops, it says so and starts it again by itself.
 // It speaks the Language Server Protocol by hand, so the extension needs no npm package
 // and VS Code runs it from its folder as it is.
@@ -101,7 +102,10 @@ function askLeftOutAgain() {
 // What this extension does with what can be written at the cursor: places to fill, and the
 // signature of a function next to its name.
 const CAPABILITIES = {
-  textDocument: { completion: { completionItem: { snippetSupport: true, labelDetailsSupport: true } } },
+  textDocument: {
+    completion: { completionItem: { snippetSupport: true, labelDetailsSupport: true } },
+    hover: { contentFormat: ["markdown"] },
+  },
 };
 
 const rangeOf = ({ start, end }) => new vscode.Range(start.line, start.character, end.line, end.character);
@@ -359,6 +363,16 @@ function activate(context) {
       ",",
       "{",
     ),
+    vscode.languages.registerHoverProvider("vex", {
+      provideHover(document, position) {
+        if (!server || !server.ready || !isVex(document)) return null;
+        if (timers.has(document.uri.toString())) change(document);
+        return request("textDocument/hover", {
+          textDocument: { uri: document.uri.toString() },
+          position: { line: position.line, character: position.character },
+        }).then((found) => found && new vscode.Hover(new vscode.MarkdownString(found.contents.value), rangeOf(found.range)));
+      },
+    }),
     vscode.languages.registerInlayHintsProvider("vex", {
       onDidChangeInlayHints: leftOutChanged.event,
       provideInlayHints(document, range) {

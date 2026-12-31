@@ -1,0 +1,56 @@
+== a function that says nothing has the text of its contract
+variable area: Integer = Square(side = 3).ar|ea(scale = 1)
+  ```vex
+  function (square: Square) area(scale: Integer): Integer
+  ```
+
+  In square meters.
+
+  - `scale`: How much larger.
+
+  From the contract `Shape`.
+== and so does its parameter
+variable area: Integer = Square(side = 3).area(sc|ale = 1)
+  ```vex
+  scale: Integer
+  ```
+
+  How much larger.
+
+  From the contract `Shape`.
+== a function that has its own text
+variable area: Integer = Square(side = 3).ar|ea(scale = 1)
+  ```vex
+  function (square: Square) area(scale: Integer): Integer
+  ```
+
+  Its side, twice.
+== a function called through its contract
+return drawing.shape.ar|ea(scale = 2)
+  ```vex
+  function (shape: Shape) area(scale: Integer): Integer
+  ```
+
+  In square meters.
+
+  - `scale`: How much larger.
+== the name of the contract
+type Square implements Sha|pe {
+  ```vex
+  contract Shape {
+      area(): Integer
+  }
+  ```
+
+  Something with an area.
+== a function that a built-in contract asks for
+function (error: NegativeError) mess|age(): String {
+  ```vex
+  function (error: NegativeError) message(): String
+  ```
+
+  Says what went wrong, in a sentence for whoever reads it.
+
+  From the contract `Error`.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#message-error)

@@ -1,0 +1,133 @@
+== a type
+type LostBookE|rror implements Error doc "The book is not on its shelf." {
+  ```vex
+  type LostBookError implements Error {
+      title: String json "bookTitle"
+      pages: Integer = 100 json "pageCount" sql "page_count"
+  }
+  ```
+
+  The book is not on its shelf.
+
+  - `pages`: Without the cover.
+== a generic type
+variable page: Pa|ge<Integer> = Page(items = [1])
+  ```vex
+  type Page<T> {
+      items: List<T>
+  }
+  ```
+
+  A part of a list.
+
+  - `items`: What it holds.
+== a field
+pag|es: Integer = 100 sql "page_count" doc "Without the cover."
+  ```vex
+  pages: Integer = 100 sql "page_count"
+  ```
+
+  Without the cover.
+== an enumerable
+enumerable She|lf doc "Where a book is kept." {
+  ```vex
+  enumerable Shelf {
+      Front
+      Back
+  }
+  ```
+
+  Where a book is kept.
+
+  - `Front`: Next to the door.
+== a variant
+variable shelf: Shelf = Shelf.Fr|ont
+  ```vex
+  Shelf.Front
+  ```
+
+  Next to the door.
+== a union
+union It|em doc "What a reader brings back." {
+  ```vex
+  union Item {
+      Book
+      Record
+  }
+  ```
+
+  What a reader brings back.
+
+  - `Book`: After a month.
+== a contract
+contract Print|able doc "What can be printed." {
+  ```vex
+  contract Printable {
+      label(max: Integer): String
+      async send(): Integer
+  }
+  ```
+
+  What can be printed.
+
+  - `label`: One line.
+== a function
+function (book: Book) is_lo|ng(than: Integer = 300 doc "In pages."): Boolean doc "Whether it takes a week." {
+  ```vex
+  function (book: Book) is_long(than: Integer = 300): Boolean
+  ```
+
+  Whether it takes a week.
+
+  - `than`: In pages.
+== a long one, with a parameter on each line
+async function (book: Book) is_lo|ng(more_pages_than: Integer = 300, less_pages_than: Integer = 900 doc "In pages."): Boolean {
+  ```vex
+  async function (book: Book) is_long(
+      more_pages_than: Integer = 300,
+      less_pages_than: Integer = 900
+  ): Boolean
+  ```
+
+  - `less_pages_than`: In pages.
+== a variable
+variable pag|es: Integer = 1
+  ```vex
+  variable pages: Integer
+  ```
+== many variants
+enumerable Lett|er {
+  ```vex
+  enumerable Letter {
+      A
+      B
+      C
+      D
+      E
+      F
+      G
+      H
+      I
+      J
+      K
+      L
+      M
+      N
+      O
+      P
+      Q
+      R
+      S
+      T
+      // and 2 more
+  }
+  ```
+== a doc is shown as it is written
+type Bo|ok doc "With *signs*, <b>, [a](b), `code`, 1. and a \ or $x." {
+  ```vex
+  type Book {
+      pages: Integer
+  }
+  ```
+
+  With \*signs\*, \<b\>, \[a\](b), \`code\`, 1. and a \\ or \$x.

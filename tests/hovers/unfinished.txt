@@ -1,0 +1,54 @@
+== with a mistake in another function
+platform console
+
+from vex import Integer
+
+type Book {
+    pages: Integer doc "Without the cover."
+}
+
+function (book: Book) wrong(): Integer {
+    return book.nothing
+}
+
+function (book: Book) length(): Integer {
+    return book.pag|es
+}
+== with a mistake just before
+platform console
+
+from vex import Integer
+
+type Book {
+    pages: Integer doc "Without the cover."
+}
+
+function (book: Book) length(): Integer {
+    variable twice: Integer = book.nothing
+    return book.pag|es
+}
+== with a syntax error after it
+platform console
+
+from vex import Integer
+
+type Book {
+    pages: Integer doc "Without the cover."
+}
+
+variable book: Book = Book(pag|es = 1)
+variable = 2
+== a type that is not imported
+platform console
+
+variable numbers: Li|st<Integer> = [1]
+== an argument that the function does not have
+platform console
+
+from vex import Boolean
+
+variable is_long: Boolean = 412.is_greater_than(tha|n = 300)
+== a function that the value does not have
+platform console
+
+return 412.pag|es()

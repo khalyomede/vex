@@ -1,0 +1,97 @@
+== a variable
+return pag|es
+  ```vex
+  variable pages: Integer
+  ```
+== a parameter, with its default and its text
+return pages|_a_day
+  ```vex
+  pages_a_day: Integer = 40
+  ```
+
+  How many you read.
+== the value that a function is called on
+return bo|ok.pages
+  ```vex
+  book: Book
+  ```
+
+  What a library lends.
+== a name in an arm
+Result.Ok(total: Integer) -> tot|al
+  ```vex
+  total: Integer
+  ```
+== a value matched, in the arm of one of its types
+DivisionByZeroError -> err|or.message()
+  ```vex
+  error: DivisionByZeroError
+  ```
+== a variable in a text
+variable shown: String = "${ti|tle}!"
+  ```vex
+  variable title: String
+  ```
+== a field in a text
+variable shown: String = "${book.ti|tle}!"
+  ```vex
+  title: String
+  ```
+
+  The one on its cover.
+== a parameter of an anonymous function
+return it|em.is_greater_than(value = 1)
+  ```vex
+  item: Integer
+  ```
+== the same name in two functions
+return it|em
+  ```vex
+  item: String
+  ```
+== a function that a parameter holds
+return wi|th(pages = book.pages)
+  ```vex
+  with: function (pages: Integer): String
+  ```
+
+  Writes them.
+
+  - `pages`: Those of the book.
+== an argument of it
+return with(pa|ges = book.pages)
+  ```vex
+  pages: Integer
+  ```
+
+  Those of the book.
+== a keyword
+return mat|ch 1 {
+  (nothing)
+== a function named like a keyword
+variable tags: Set<String> = Set<String>().uni|on(value = Set<String>())
+  ```vex
+  function (set: Set<String>) union(value: Set<String>): Set<String>
+  ```
+
+  Gives a new set with the values of both: its own, then the new ones of the other.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#union-set)
+== a number
+return 1|2
+  (nothing)
+== a comment
+// The bo|ok.
+  (nothing)
+== a text
+variable title: String = "Du|ne"
+  (nothing)
+== a type parameter
+item: T|
+  (nothing)
+== no name
+| return 0
+  (nothing)
+== a name that nothing has
+return pag|es
+  (nothing)

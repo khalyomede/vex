@@ -12,6 +12,7 @@
 
    Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py).
    Runtime.library has the types written in Vex, the files of src/library, each with its name.
+   Runtime.documentation has what the README says of each built-in, for editors.
    src/clock.c, src/tls.c and src/sqlite.c are no part of the programs: they are C that vexc
    itself calls. *)
 
@@ -43,6 +44,87 @@ let library () =
   Printf.sprintf "let library = [ %s ]\n"
     (String.concat "; " (List.map (fun file -> Printf.sprintf "(%S, %S)" (Filename.remove_extension file) (read (folder / file))) files))
 
+(* What the README says of each built-in, for an editor to show it: the first paragraph of its section, by the
+   title of this section, like "List" or "map (List)", with the anchor of its link. An error has a line of a
+   table instead, and the anchor of the section around it. A section of the API comes before another one with
+   the same title. *)
+let documentation () =
+  let lines = String.split_on_char '\n' (read (source / Filename.parent_dir_name / "README.md")) in
+  let found = Hashtbl.create 1024 and order = ref [] in
+  let add ~replaces title anchor text =
+    if not (Hashtbl.mem found title) then order := title :: !order;
+    if replaces || not (Hashtbl.mem found title) then Hashtbl.replace found title (anchor, text)
+  in
+  (* As GitHub writes them: "map (List)" is map-list, and the second Tcp is tcp-1. *)
+  let anchors = Hashtbl.create 1024 in
+  let anchor_of title =
+    let one = function
+      | ('a' .. 'z' | '0' .. '9' | '_' | '-') as c -> String.make 1 c
+      | 'A' .. 'Z' as c -> String.make 1 (Char.lowercase_ascii c)
+      | ' ' -> "-"
+      | _ -> ""
+    in
+    let anchor = String.concat "" (List.map one (List.of_seq (String.to_seq title))) in
+    let before = Option.value ~default:0 (Hashtbl.find_opt anchors anchor) in
+    Hashtbl.replace anchors anchor (before + 1);
+    if before = 0 then anchor else Printf.sprintf "%s-%d" anchor before
+  in
+  let rec paragraph kept = function
+    | "" :: rest when kept = [] -> paragraph [] rest
+    | "" :: _ | [] ->
+        (* What it announces, like a sample, is not there. *)
+        let text = String.concat "\n" (List.rev kept) in
+        if String.ends_with ~suffix:":" text then String.sub text 0 (String.length text - 1) ^ "." else text
+    | line :: rest -> paragraph (line :: kept) rest
+  in
+  let is_word c = match c with 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' -> true | _ -> false in
+  (* The names that a cell of a table holds: `TcpConnectError`, `TcpError`. *)
+  let names cell =
+    let name part =
+      let part = String.trim part in
+      let n = String.length part in
+      if n > 2 && part.[0] = '`' && part.[n - 1] = '`' && String.for_all is_word (String.sub part 1 (n - 2)) then Some (String.sub part 1 (n - 2)) else None
+    in
+    let parts = List.map name (String.split_on_char ',' cell) in
+    if List.mem None parts then [] else List.filter_map Fun.id parts
+  in
+  let cells line = List.map String.trim (String.split_on_char '|' line) in
+  let rec column i title = function [] -> None | c :: _ when c = title -> Some i | _ :: rest -> column (i + 1) title rest in
+  (* [table]: where the text of its lines is, and the names it told already. *)
+  let rec go ~in_code ~in_api ~anchor table = function
+    | [] -> ()
+    | line :: rest when String.starts_with ~prefix:"```" line -> go ~in_code:(not in_code) ~in_api ~anchor None rest
+    | _ :: rest when in_code -> go ~in_code ~in_api ~anchor None rest
+    | line :: rest when String.starts_with ~prefix:"#" line ->
+        let level = Option.value ~default:0 (String.index_opt line ' ') in
+        let title = String.sub line (level + 1) (String.length line - level - 1) in
+        let anchor = anchor_of title in
+        let in_api = if level <= 3 then title = "API" else in_api in
+        let is_name = match String.split_on_char ' ' title with name :: ([] | "(" :: _) -> String.for_all is_word name | name :: more :: _ -> String.for_all is_word name && more.[0] = '(' | [] -> false in
+        if level >= 4 && is_name then add ~replaces:in_api title anchor (paragraph [] rest);
+        go ~in_code ~in_api ~anchor None rest
+    | line :: rest when String.starts_with ~prefix:"|" line -> (
+        let cells = cells line in
+        match (table, cells) with
+        | None, _ :: ("Error" | "Union") :: _ ->
+            let at = match column 0 "When" cells with None -> column 0 "What it is" cells | at -> at in
+            go ~in_code ~in_api ~anchor (Option.map (fun at -> (at, [])) at) rest
+        | Some (at, told), _ :: name :: _ ->
+            let names = names name and text = List.nth cells at in
+            List.iter
+              (fun name ->
+                match Hashtbl.find_opt found name with
+                | Some (anchor, before) when List.mem name told -> add ~replaces:true name anchor (before ^ "\n\n" ^ text)
+                | _ -> add ~replaces:false name anchor text)
+              names;
+            go ~in_code ~in_api ~anchor (Some (at, List.filter (fun n -> List.mem n told || fst (Hashtbl.find found n) = anchor) names @ told)) rest
+        | _ -> go ~in_code ~in_api ~anchor table rest)
+    | _ :: rest -> go ~in_code ~in_api ~anchor None rest
+  in
+  go ~in_code:false ~in_api:false ~anchor:"" None lines;
+  let one title = let anchor, text = Hashtbl.find found title in Printf.sprintf "(%S, (%S, %S))" title anchor text in
+  Printf.sprintf "let documentation = [ %s ]\n" (String.concat ";\n" (List.rev_map one !order))
+
 let runtime () =
   let folder = source / "runtime" in
   let is_c file = Filename.check_suffix file ".c" || Filename.check_suffix file ".h" in
@@ -51,6 +133,7 @@ let runtime () =
   String.concat "" (List.map (fun file -> text (Filename.remove_extension file) (after_head file (read (folder / file)) 0)) files)
   ^ text "timezone_clocks" (read (source / "timezones.txt"))
   ^ library ()
+  ^ documentation ()
 
 (* What finds OpenSSL: on a Mac, Homebrew keeps it apart from what C compilers read by
    themselves. *)

@@ -501,7 +501,15 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - A function writes its call with the arguments it needs. Those with a default are left out, as the editor can show them in gray. Inside the call, they are suggested with their default, like `size = 20`, so anyone can choose to change them or to leave them.
   - A name that is not imported is suggested too, and choosing it adds its import. The import is in the code, so nothing is hidden.
   - All the arms missing in a `match` are one suggestion. Each one is also suggested alone.
-  - A function shows its signature only. Its text comes with hover, which is next, then going to a declaration.
+  - A function shows its signature only. Its text comes with hover.
+- **What a hover shows** (2026-12-30), in [its spec](spec/0060-language-server.md): the declaration, its `doc`, then each parameter or field that has one.
+  - A function that is called shows the types of this call: `List<String>`, not `List<U>`.
+  - A built-in shows the first paragraph of its section in the README, or its line in a table of errors, then a link to the section. The build puts these texts in `vexc`, so they are written once. A test refuses a built-in that has none.
+  - The name of an argument of a built-in only has the link: the text is about the function, not about this argument.
+  - A function that a contract asks for, with no `doc`, shows the one of the contract, and says it: "From the contract Shape". Refused: showing nothing, when the text is one line away.
+  - `match`, `try` and the other words of the language show nothing, and neither does a type parameter.
+  - A `doc` is shown as it is written, and not read as Markdown.
+  - 20 fields, variants or types are shown at most, then how many more there are: `HttpStatus` has 58.
 - **Only OCaml 5.5 and newer** (2026-12-25). Vex 1.0 will come ready built, so only the project itself builds the source.
 
 - **Built-in types can be written in Vex** (2026-12-29), in `src/library`, a file for each one. A program that imports one is checked with them, as if they were its own, so C, `--run` and the playground do the same with nothing more to write. The compiler only adds what needs the fields of a type. The types that only the library uses have a name with a `_`, which no program can declare: `SqlPart` stays free for yours. Refused: writing them in C and in OCaml, twice the work for each function.

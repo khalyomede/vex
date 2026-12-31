@@ -1,0 +1,145 @@
+== a function, with the types of this call
+platform console
+
+from vex import Integer
+from vex import List
+from vex import String
+
+type Page<T> {
+    items: List<T>
+}
+
+function (page: Page<T>) map<U>(with: function (item: T): U doc "Called for each item."): Page<U> doc "Another page." {
+    return Page(items = [])
+}
+
+variable page: Page<Integer> = Page(items = [1])
+variable shown: Page<String> = page.ma|p(with = function (item: Integer): String { return "${item}" })
+== its argument
+platform console
+
+from vex import Integer
+from vex import List
+from vex import String
+
+type Page<T> {
+    items: List<T>
+}
+
+function (page: Page<T>) map<U>(with: function (item: T): U doc "Called for each item."): Page<U> doc "Another page." {
+    return Page(items = [])
+}
+
+variable page: Page<Integer> = Page(items = [1])
+variable shown: Page<String> = page.map(wi|th = function (item: Integer): String { return "${item}" })
+== when the call is not finished
+platform console
+
+from vex import Integer
+from vex import List
+from vex import String
+
+type Page<T> {
+    items: List<T>
+}
+
+function (page: Page<T>) map<U>(with: function (item: T): U doc "Called for each item."): Page<U> doc "Another page." {
+    return Page(items = [])
+}
+
+variable page: Page<Integer> = Page(items = [1])
+variable shown: Page<String> = page.ma|p()
+== a function of a type
+platform console
+
+from vex import Integer
+
+type Book {
+    pages: Integer
+}
+
+function Book.sh|ort(pages: Integer = 10 doc "At most 20."): Book doc "One to read tonight." {
+    return Book(pages = pages)
+}
+
+variable book: Book = Book.short()
+== a function of a type, called
+platform console
+
+from vex import Integer
+
+type Book {
+    pages: Integer
+}
+
+function Book.short(pages: Integer = 10 doc "At most 20."): Book doc "One to read tonight." {
+    return Book(pages = pages)
+}
+
+variable book: Book = Book.sh|ort()
+== a type made with its fields
+platform console
+
+from vex import Integer
+
+type Book doc "What a library lends." {
+    pages: Integer doc "Without the cover."
+}
+
+variable book: Book = Bo|ok(pages = 1)
+== a field given
+platform console
+
+from vex import Integer
+
+type Book doc "What a library lends." {
+    pages: Integer = 100 doc "Without the cover."
+}
+
+variable book: Book = Book(pag|es = 1)
+== a type made by its new
+platform console
+
+from vex import Boolean
+from vex import EmptyRangeError
+from vex import Integer
+from vex import Result
+
+type Age doc "In years." {
+    value: Integer
+}
+
+function Age.new(value: Integer doc "From 0."): Result<Age, EmptyRangeError> {
+    return match value.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = EmptyRangeError())
+        Boolean.False -> Result.Ok(value = Age { value = value })
+    }
+}
+
+variable age: Age = Ag|e(value = 12)
+== a function that a field holds
+platform console
+
+from vex import Integer
+
+type Button {
+    on_click: function (clicks: Integer): Integer doc "Called at each click."
+}
+
+function (button: Button) press(): Integer {
+    return button.on_cl|ick(clicks = 1)
+}
+== what Result.Ok holds
+platform console
+
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+type Book {
+    pages: Integer
+}
+
+function (book: Book) length(): Result<Integer, OverflowError> {
+    return Result.Ok(val|ue = book.pages)
+}

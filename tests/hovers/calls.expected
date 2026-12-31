@@ -1,0 +1,84 @@
+== a function, with the types of this call
+variable shown: Page<String> = page.ma|p(with = function (item: Integer): String { return "${item}" })
+  ```vex
+  function (page: Page<Integer>) map(with: function (item: Integer): String): Page<String>
+  ```
+
+  Another page.
+
+  - `with`: Called for each item.
+== its argument
+variable shown: Page<String> = page.map(wi|th = function (item: Integer): String { return "${item}" })
+  ```vex
+  with: function (item: Integer): String
+  ```
+
+  Called for each item.
+== when the call is not finished
+variable shown: Page<String> = page.ma|p()
+  ```vex
+  function (page: Page<Integer>) map<U>(with: function (item: Integer): U): Page<U>
+  ```
+
+  Another page.
+
+  - `with`: Called for each item.
+== a function of a type
+function Book.sh|ort(pages: Integer = 10 doc "At most 20."): Book doc "One to read tonight." {
+  ```vex
+  function Book.short(pages: Integer = 10): Book
+  ```
+
+  One to read tonight.
+
+  - `pages`: At most 20.
+== a function of a type, called
+variable book: Book = Book.sh|ort()
+  ```vex
+  function Book.short(pages: Integer = 10): Book
+  ```
+
+  One to read tonight.
+
+  - `pages`: At most 20.
+== a type made with its fields
+variable book: Book = Bo|ok(pages = 1)
+  ```vex
+  type Book {
+      pages: Integer
+  }
+  ```
+
+  What a library lends.
+
+  - `pages`: Without the cover.
+== a field given
+variable book: Book = Book(pag|es = 1)
+  ```vex
+  pages: Integer = 100
+  ```
+
+  Without the cover.
+== a type made by its new
+variable age: Age = Ag|e(value = 12)
+  ```vex
+  function Age.new(value: Integer): Result<Age, EmptyRangeError>
+  ```
+
+  In years.
+
+  - `value`: From 0.
+== a function that a field holds
+return button.on_cl|ick(clicks = 1)
+  ```vex
+  on_click: function (clicks: Integer): Integer
+  ```
+
+  Called at each click.
+== what Result.Ok holds
+return Result.Ok(val|ue = book.pages)
+  ```vex
+  value: Integer
+  ```
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#result)

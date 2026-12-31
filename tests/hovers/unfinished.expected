@@ -1,0 +1,36 @@
+== with a mistake in another function
+return book.pag|es
+  ```vex
+  pages: Integer
+  ```
+
+  Without the cover.
+== with a mistake just before
+return book.pag|es
+  ```vex
+  pages: Integer
+  ```
+
+  Without the cover.
+== with a syntax error after it
+variable book: Book = Book(pag|es = 1)
+  ```vex
+  pages: Integer
+  ```
+
+  Without the cover.
+== a type that is not imported
+variable numbers: Li|st<Integer> = [1]
+  ```vex
+  type List<T>
+  ```
+
+  A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](https://github.com/khalyomede/vex/blob/main/README.md#functions), which they call on each item.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#list)
+== an argument that the function does not have
+variable is_long: Boolean = 412.is_greater_than(tha|n = 300)
+  (nothing)
+== a function that the value does not have
+return 412.pag|es()
+  (nothing)

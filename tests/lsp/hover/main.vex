@@ -1,0 +1,14 @@
+platform console
+module app
+
+from vex import Float
+from vex import String
+
+from app import Longitude
+
+variable title: String = "été 😇"
+variable paris: Longitude = Longitude(degrees = 2.35)
+variable shown: String = "😇 ${title}"
+variable east: Float = paris.is_east(of = 1.0)
+
+return 0

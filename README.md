@@ -354,6 +354,7 @@ While you work on it, `vexc --quick main.vex` [compiles it sooner](#compile-a-pr
 
 - [Visual Studio Code](#visual-studio-code)
 - [Autocomplete](#autocomplete)
+- [Hover](#hover)
 - [Other editors](#other-editors)
 
 #### Visual Studio Code
@@ -363,10 +364,11 @@ The extension in [editors/vscode](editors/vscode) brings:
 - highlighting;
 - every error as you type, underlined in the code and listed in the Problems panel, even before saving;
 - [autocomplete](#autocomplete): what can come next, and the import it needs;
+- [hover](#hover): what a name is, with its documentation, when the mouse is over it;
 - the [default values](#default-values) that a call leaves out, in gray at its end, while you hold `Ctrl+Option` on macOS, or `Ctrl+Alt` elsewhere;
 - formatting each file when it is saved, once it has no syntax error.
 
-These errors, suggestions, values and formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
+These errors, suggestions, texts, values and formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
 
 Then, in VS Code:
 
@@ -408,9 +410,21 @@ Choosing a function writes its call with the arguments it needs, and the cursor 
 
 A file does not have to be finished: a line that stops in the middle, or an error in another function, hides nothing.
 
+#### Hover
+
+With the mouse over a name, the editor shows how it is declared, then what it is for:
+
+- **For your own code**: its [`doc`](#documenting-your-code), then the one of each parameter or field that has one.
+- **For what is built in**: the start of its section in this documentation, and a link to the rest.
+- **For a function that is called**: the types of this call. On `numbers.map(...)`, `map` gives a `List<String>` when the function given makes texts.
+- **For a function that a [contract](#contracts) asks for**, and that has no `doc`: the one of the contract, which is named.
+- **For a variable**: its type. In an arm of a `match`, it is the type of this arm.
+
+Words like `match` and `try`, and type parameters like `T`, show nothing. As for suggestions, a file does not have to be finished.
+
 #### Other editors
 
-`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, autocomplete, default values and formatting. Setups for Neovim, Zed and Helix are planned.
+`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, autocomplete, hover, default values and formatting. Setups for Neovim, Zed and Helix are planned.
 
 [Back to Installation](#installation)
 
@@ -4869,7 +4883,21 @@ Each function of [File](#file) and [Directory](#directory) that can fail gives a
 | `UnknownFileSystemError` | Any other failure the system reports. |
 | `InvalidPathError` | A text or parts do not make a valid [Path](#path). |
 
-The unions: `FileReadError` ([bytes](#bytes-file), [size](#size-file)), `FileContentError` ([content](#content-file), [next (LineReader)](#next-linereader)), `FileCreateError` ([create](#create-file), [create_from_bytes](#create_from_bytes-file)), `FileOpenError` ([writer](#writer-file)), `FileWriteError` ([overwrite](#overwrite-file), [overwrite_from_bytes](#overwrite_from_bytes-file), [append](#append-file), [append_bytes](#append_bytes-file), [append_line](#append_line-filewriter), [append_bytes (FileWriter)](#append_bytes-filewriter)), `FileCopyError` ([copy](#copy-file)), `FileMoveError` ([move](#move-file)), `FileDeleteError` ([delete](#delete-file)), `DirectoryReadError` ([files](#files-directory)), `DirectoryCreateError` ([create](#create-directory)) and `DirectoryDeleteError` ([delete](#delete-directory)).
+Each function gives one of these unions:
+
+| Union | What it is |
+|---|---|
+| `FileReadError` | What can happen in [bytes](#bytes-file) and [size](#size-file). |
+| `FileContentError` | What can happen in [content](#content-file) and [next (LineReader)](#next-linereader). |
+| `FileCreateError` | What can happen in [create](#create-file) and [create_from_bytes](#create_from_bytes-file). |
+| `FileOpenError` | What can happen in [writer](#writer-file). |
+| `FileWriteError` | What can happen in [overwrite](#overwrite-file), [overwrite_from_bytes](#overwrite_from_bytes-file), [append](#append-file), [append_bytes](#append_bytes-file), [append_line](#append_line-filewriter) and [append_bytes (FileWriter)](#append_bytes-filewriter). |
+| `FileCopyError` | What can happen in [copy](#copy-file). |
+| `FileMoveError` | What can happen in [move](#move-file). |
+| `FileDeleteError` | What can happen in [delete](#delete-file). |
+| `DirectoryReadError` | What can happen in [files](#files-directory). |
+| `DirectoryCreateError` | What can happen in [create](#create-directory). |
+| `DirectoryDeleteError` | What can happen in [delete](#delete-directory). |
 
 In the playground, files and folders are kept in memory: each run starts with an empty folder.
 
@@ -5023,7 +5051,15 @@ A `TlsError` says why a connection cannot be made safe with [TLS](#tls). [send (
 
 #### PostgreSQL errors
 
-[execute](#execute-postgresqlconnection) gives a `PostgreSqlExecuteError`, which is one of these. [query](#query-postgresqlconnection) gives a `PostgreSqlQueryError`, which can be a `SqlRowError` too. In a [transaction](#transactions), everything gives a `PostgreSqlTransactionError`, which can also be a `SqlTransactionEndedError`.
+Each function gives one of these unions:
+
+| Union | What it is |
+|---|---|
+| `PostgreSqlExecuteError` | What can happen in [execute](#execute-postgresqlconnection). |
+| `PostgreSqlQueryError` | What can happen in [query](#query-postgresqlconnection): the same, or a `SqlRowError`. |
+| `PostgreSqlTransactionError` | What can happen in a [transaction](#transactions): the same as in a query, or a `SqlTransactionEndedError`. |
+
+They are made of these errors:
 
 | Error | When | Message, like |
 |---|---|---|
@@ -5096,7 +5132,16 @@ The messages are those of the server, without its details: PostgreSQL writes val
 | `NotADatabaseError` | From `open`: the file holds something else. |
 | `ParentDirectoryNotFoundError`, `NotAFileError`, `AccessDeniedError`, `DiskFullError`, `UnknownFileSystemError` | See [File and folder errors](#file-and-folder-errors). |
 
-[execute](#execute-sqlite) gives a `SqliteExecuteError`, which is one of these. [query](#query-sqlite) gives a `SqliteQueryError`, which can be a `SqlRowError` too. In a [transaction](#transactions-in-sqlite), everything gives a `SqliteTransactionError`, which can also be a `SqlTransactionEndedError`.
+Each function gives one of these unions:
+
+| Union | What it is |
+|---|---|
+| `SqliteOpenError` | What can happen in [create](#create-sqlite) and [open](#open-sqlite). |
+| `SqliteExecuteError` | What can happen in [execute](#execute-sqlite). |
+| `SqliteQueryError` | What can happen in [query](#query-sqlite): the same, or a `SqlRowError`. |
+| `SqliteTransactionError` | What can happen in a [transaction](#transactions-in-sqlite): the same as in a query, or a `SqlTransactionEndedError`. |
+
+The last three are made of these errors:
 
 | Error | When | Message, like |
 |---|---|---|
@@ -5216,8 +5261,7 @@ contract Printable doc "What can be printed." {
 - **The parameters in the type of a function can have one**: `allows: function (age: Integer doc "In years."): Boolean`.
 - **Three things have none.** The receiver of a function has the one of its type. A function without a name has the one of the parameter or of the field that holds it. For a variable, a [comment](#comments) above it is enough.
 
-> [!NOTE]
-> For now, a `doc` is only read in the code. Editors will show it when the mouse is over a name: see the [Roadmap](#roadmap).
+Editors show it when the mouse is over a name: see [Hover](#hover). It is shown as you wrote it: a `*` stays a `*`.
 
 [Back to Documentation](#documentation)
 
@@ -5730,6 +5774,7 @@ The functions of every built-in type.
 - [Integer](#integer)
 - [Float](#float)
 - [Decimal](#decimal)
+- [Rounding](#rounding)
 - [String](#string)
 - [Symbol](#symbol)
 - [Bytes](#bytes)
@@ -5738,9 +5783,11 @@ The functions of every built-in type.
 - [Base64Format](#base64format)
 - [List](#list)
 - [Map](#map)
+- [Entry](#entry)
 - [Set](#set)
 - [Maybe](#maybe)
 - [Result](#result)
+- [Error](#error)
 - [Secret](#secret)
 - [Random](#random)
 - [Duration](#duration)
@@ -5756,6 +5803,7 @@ The functions of every built-in type.
 - [Month](#month)
 - [Weekday](#weekday)
 - [Timezone](#timezone)
+- [Task](#task)
 - [Channel](#channel)
 - [Sender](#sender)
 - [Path](#path)
@@ -5779,6 +5827,8 @@ The functions of every built-in type.
 - [FormFile](#formfile)
 - [WebSocket](#websocket)
 - [WebSocketMessage](#websocketmessage)
+- [WebSocketText](#websockettext)
+- [WebSocketBytes](#websocketbytes)
 - [WebSocketClose](#websocketclose)
 - [WebSocketRequest](#websocketrequest)
 - [WebSocketRoom](#websocketroom)
@@ -5806,6 +5856,10 @@ The functions of every built-in type.
 - [Sqlite](#sqlite-1)
 - [SqliteTransaction](#sqlitetransaction)
 - [SqlTransactionOutcome](#sqltransactionoutcome)
+- [SqlCommit](#sqlcommit)
+- [SqlRollback](#sqlrollback)
+- [Test](#test)
+- [Assert](#assert)
 
 Each function is shown with its signature: the value it is called on comes first, in parentheses, then the function's name, its parameters, and the type it gives back. In `List<T>`, `T` stands for the type of the items.
 
@@ -6823,6 +6877,12 @@ variable amount: Float = price.to_float()
 ```
 
 [Back to Decimal](#decimal)
+
+[Back to API](#api)
+
+#### Rounding
+
+An [enumerable](#enumerables) of the ways to round a [Decimal](#decimal): `Rounding.HalfEven`, `HalfUp`, `Up`, `Down`, `Ceiling` and `Floor`. What each one gives is in [Decimal](#decimal).
 
 [Back to API](#api)
 
@@ -8553,6 +8613,12 @@ variable equal: Boolean = prices.equals(value = same)
 
 [Back to API](#api)
 
+#### Entry
+
+A key of a [Map](#map) with its value, like `Entry(key = "apple", value = 1.20)`. [entries](#entries-map) gives those of a map, and [to_map](#to_map-list) makes a map from a list of them.
+
+[Back to API](#api)
+
 #### Set
 
 A set holds values without duplicates, like the tags of a product. It starts empty, with what it will hold, or is made from a list with [to_set](#to_set-list), which fails when a value is there twice:
@@ -8806,13 +8872,46 @@ variable same: Boolean = tags.equals(value = Set<String>().with(value = "sale").
 
 #### Maybe
 
-A Maybe has no functions of its own: you read it with [match](#conditions). See [Absent values](#absent-values-maybe).
+A value that can be missing: `Maybe.Some` holds it, and `Maybe.None` says that there is none. A Maybe has no functions: you read it with [match](#conditions). See [Absent values](#absent-values-maybe).
 
 [Back to API](#api)
 
 #### Result
 
-A Result has no functions: you read it with [match](#conditions), or pass its error on with [try](#error-bubbling-try). See [Errors](#errors-result).
+What comes of something that can fail: `Result.Ok` holds the value, and `Result.Error` says why there is none. A Result has no functions: you read it with [match](#conditions), or pass its error on with [try](#error-bubbling-try). See [Errors](#errors-result).
+
+#### Error
+
+The [contract](#contracts) of every error: a type that writes `implements Error` can be the error of a [Result](#result). See [Custom errors](#custom-errors).
+
+- [message (Error)](#message-error)
+
+##### message (Error)
+
+Says what went wrong, in a sentence for whoever reads it.
+
+<!-- skip -->
+```typescript
+message(): String
+```
+
+```typescript
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+variable largest: Integer = 9223372036854775807
+
+variable said: String = match largest.plus(value = 1) {
+  Result.Ok -> "It fits."
+  Result.Error(error: OverflowError) -> error.message()
+}
+```
+
+[Back to Error](#error)
+
+[Back to API](#api)
 
 #### Secret
 
@@ -10226,6 +10325,25 @@ variable timezone: Result<Timezone, ConversionError> = "Europe/Paris".to_timezon
 ```
 
 [Back to Timezone](#timezone)
+
+[Back to API](#api)
+
+#### Task
+
+A function that runs while the program goes on, started with `spawn`. `await` gives what the function gave: see [Tasks](#tasks).
+
+- [all (Task)](#all-task)
+
+##### all (Task)
+
+Waits for every task of a list, and gives what each one gave, in the order of the list.
+
+<!-- skip -->
+```typescript
+async function (tasks: List<Task<T>>) all(): List<T>
+```
+
+[Back to Task](#task)
 
 [Back to API](#api)
 
@@ -12192,6 +12310,18 @@ variable size: Integer = match message {
 
 [Back to API](#api)
 
+#### WebSocketText
+
+A text that came through a [WebSocket](#websocket), in its field `text`. It is one of the two types of [WebSocketMessage](#websocketmessage).
+
+[Back to API](#api)
+
+#### WebSocketBytes
+
+Raw data that came through a [WebSocket](#websocket), in its field `bytes`. It is one of the two types of [WebSocketMessage](#websocketmessage).
+
+[Back to API](#api)
+
 #### WebSocketClose
 
 What the handler of a [WebSocket](#websockets) returns: `WebSocketClose(code =, reason =)`, the code and the reason sent to the other side. The code is written in the code of the program, and checked when compiling:
@@ -14130,6 +14260,92 @@ type SqlRollback<RolledBack> {
 
 [Back to API](#api)
 
+#### SqlCommit
+
+The end of a transaction whose changes are kept, with a value of yours: see [SqlTransactionOutcome](#sqltransactionoutcome).
+
+[Back to API](#api)
+
+#### SqlRollback
+
+The end of a transaction whose changes are all undone, with a value of yours: see [SqlTransactionOutcome](#sqltransactionoutcome).
+
+[Back to API](#api)
+
+#### Test
+
+A test of a program: `Test(name = "keeps a valid longitude", run = function ...)`. The function gives an error when the test fails. See [Testing](#testing).
+
+- [run (Test)](#run-test)
+
+##### run (Test)
+
+Runs a list of tests, prints what each one gave, and gives the exit code of the program: 0 when they all passed.
+
+<!-- skip -->
+```typescript
+async function Test.run(tests: List<Test>): Integer
+```
+
+[Back to Test](#test)
+
+[Back to API](#api)
+
+#### Assert
+
+Checks values inside a [test](#test). Each function gives an `AssertionError` when the check fails, to pass on with [try](#error-bubbling-try). See [Testing](#testing).
+
+- [true (Assert)](#true-assert)
+- [false (Assert)](#false-assert)
+- [equal (Assert)](#equal-assert)
+- [fail (Assert)](#fail-assert)
+
+##### true (Assert)
+
+Checks that a value is `Boolean.True`.
+
+<!-- skip -->
+```typescript
+function Assert.true(value: Boolean): Result<Nothing, AssertionError>
+```
+
+[Back to Assert](#assert)
+
+##### false (Assert)
+
+Checks that a value is `Boolean.False`.
+
+<!-- skip -->
+```typescript
+function Assert.false(value: Boolean): Result<Nothing, AssertionError>
+```
+
+[Back to Assert](#assert)
+
+##### equal (Assert)
+
+Checks that two values of the same type are [equal](#equality). Its error shows both.
+
+<!-- skip -->
+```typescript
+function Assert.equal(actual: T, expected: T): Result<Nothing, AssertionError>
+```
+
+[Back to Assert](#assert)
+
+##### fail (Assert)
+
+Always fails, with a message of yours: for a line that the test must never reach.
+
+<!-- skip -->
+```typescript
+function Assert.fail(message: String): Result<Nothing, AssertionError>
+```
+
+[Back to Assert](#assert)
+
+[Back to API](#api)
+
 ## Follow us
 
 - [Discord](https://discord.gg/Sudcxunwp): Community discussion with the team
@@ -14147,49 +14363,49 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 4. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
 5. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
 6. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+7. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
 
 ### Later
 
-7. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-8. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-9. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-10. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-11. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-12. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-13. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-14. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-15. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-16. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-17. [ ] [Indented JSON](spec/0028-indented-json.md)
-18. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-19. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-20. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-21. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-22. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-23. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-24. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-25. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-26. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-27. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-28. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-29. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-30. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-31. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-32. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-33. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-34. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-35. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-36. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-37. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-38. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
-39. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
-40. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-41. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-42. [ ] [JSON Lines](spec/0055-json-lines.md)
-43. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-44. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-45. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-46. [ ] [The rest of the language server](spec/0060-language-server.md): hover, and going to a declaration
+8. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+9. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+10. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+11. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+12. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+13. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+14. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+15. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+16. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+17. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+18. [ ] [Indented JSON](spec/0028-indented-json.md)
+19. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+20. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+21. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+22. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+23. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+24. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+25. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+26. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+27. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+28. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+29. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+30. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+31. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+32. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+33. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+34. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+35. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+36. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+37. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+38. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+39. [ ] [Modules with one level](spec/0050-one-level-modules.md): `module app` everywhere, whatever the folder
+40. [ ] [Packages](spec/0051-packages.md): `vex package install`, `remove`, `tree` and `why`
+41. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+42. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+43. [ ] [JSON Lines](spec/0055-json-lines.md)
+44. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+45. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+46. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
 47. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
 48. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
 49. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)

@@ -81,6 +81,10 @@
 #   tests/suggestions/name.txt     programs, each after a line like "== after a dot", with a |
 #                                  where the cursor is: what vexc --lsp suggests there, as an
 #                                  editor shows it, what it writes, and the imports it adds
+#   tests/hovers/name.txt          the same programs, with the | in a name: what vexc --lsp says
+#                                  of it, in Markdown
+#   tests/hovers/texts.ml          every built-in, and every function of one: those that the README
+#                                  has no text for, which a hover needs
 #   tests/playground/name.vex      a program given to the playground's Check and Run, without
 #                                  a browser: page.ml calls them as the page does, and shows
 #                                  their errors, what the program prints, and what each
@@ -305,6 +309,12 @@ lsp() {
 suggestions() {
   awk -f "$root/tests/suggestions/ask.awk" "$1/$2" > "$1/session.jsonl"
   lsp "$1" session.jsonl | awk -f "$root/tests/suggestions/show.awk" "$1/$2" -
+}
+
+# hovers <folder> <file>: what vexc --lsp says of the name at the | of each program of the file.
+hovers() {
+  awk -v method=hover -f "$root/tests/suggestions/ask.awk" "$1/$2" > "$1/session.jsonl"
+  lsp "$1" session.jsonl | awk -f "$root/tests/hovers/show.awk" "$1/$2" -
 }
 
 # quick <folder> <file>: the same, compiled with vexc --quick.
@@ -628,6 +638,13 @@ for file in "$root"/tests/suggestions/*.txt; do
   check "suggestions $name" "$root/tests/suggestions/$name.expected" "$work/s_$name" "$name.txt" suggestions
 done
 
+# What it says of the name under the mouse.
+for file in "$root"/tests/hovers/*.txt; do
+  name=$(basename "$file" .txt)
+  mkdir "$work/h_$name" && cp "$file" "$work/h_$name/"
+  check "hovers $name" "$root/tests/hovers/$name.expected" "$work/h_$name" "$name.txt" hovers
+done
+
 # vexc_module: vexc as a module, in $work/module, for the tests that call its functions. It is
 # built once, without its last line, which starts vexc when it is not in a browser.
 vexc_module() {
@@ -652,6 +669,13 @@ page() {
   fi
   (cd "$1" && "$work/page/page" "$2" 2>&1)
 }
+
+# The built-ins that a hover has nothing to say of.
+texts() {
+  (cd "$1" && with_vexc "$2" texts && ./texts 2>&1)
+}
+mkdir "$work/texts" && cp "$root/tests/hovers/texts.ml" "$work/texts/"
+check "hovers texts" "$root/tests/hovers/texts.expected" "$work/texts" texts.ml texts
 
 for file in "$root"/tests/playground/*.vex; do
   name=$(basename "$file" .vex)

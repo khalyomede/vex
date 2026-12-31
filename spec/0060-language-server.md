@@ -1,28 +1,46 @@
-# 0060: The rest of the language server
+# 0060: What a name is, and where it is declared
 
-- **Version**: later
-- **Status**: to review
+- **Version**: 0.4
+- **Status**: accepted
 - **Needs**: [0075](0075-documentation.md)
 
 ## Why
 
-The editor shows errors and formats. It does not answer the question asked most: what is this?
+The editor shows errors, formats and suggests. It did not answer the question asked most: what is this?
 
 ## The idea
 
-- The type and the documentation of a value or a function, on hover.
-- Going to where a name is declared.
-- How to set it up in Neovim, Zed and Helix.
+- **Hover**: how a name is declared, with its documentation. Done on 2026-12-30.
+- **Going to a declaration**: from a name to the line that declares it.
 
-The documentation of your own code is written with `doc`, in [0075](0075-documentation.md), which comes first. That of a built-in is the one of the README, so it is written once.
+The documentation of your own code is written with `doc`, in [0075](0075-documentation.md). That of a built-in is the one of the README, so it is written once.
 
-[Autocomplete](0074-autocomplete.md) came first, on 2026-12-30: it finds the type of any value, which hover needs too. Hover is next, then going to a declaration.
+## Hover
 
-## Questions
+- **The declaration comes first**, then its `doc`, then each parameter or field that has one, with its text.
+- **A function that is called shows the types of this call**: `List<String>`, not `List<U>`. When the call has a mistake, it shows what is known.
+- **A built-in shows the first paragraph of its section** in the README, then a link to the section. An error without a section shows its line in the table of errors. The build puts these texts inside `vexc`, about 100 KB, and a test refuses a built-in with no text.
+- **The name of an argument** shows its type and its default value, and its `doc`. For a built-in, only the link follows: the text is about the function.
+- **A function that a contract asks for, with no `doc`**, shows the one of the contract, and says "From the contract Shape". Its parameters do too.
+- **The value that a function is called on** has the `doc` of its type.
+- **A variable** shows its type. In an arm of a `match`, it is the one of this arm.
+- **Words like `try` and `match` show nothing**, and neither does a type parameter.
+- **A `doc` is shown as it is written**, not as Markdown. An editor that does not read Markdown gets plain text.
+- **20 fields, variants or types are shown at most**, then how many more there are.
+- **Code that is not finished is not a problem**, as for [autocomplete](0074-autocomplete.md).
 
-1. **What does a hover show?** Suggestion: the declaration first, then its `doc`, then each parameter or field that has one, with its text. A generic function shows the types of this call: `List<String>`, not `List<U>`. Words like `try` and `match` show nothing.
-2. **How much of the README for a built-in?** Suggestion: the first paragraph of its section, then a link to the section. The build puts these paragraphs inside `vexc`, about 50 KB. The built-ins with no section, like `Assert`, `Test` and `Task`, get one, and a test refuses a built-in with no text.
-3. **What about a function that a contract asks for, when it has no `doc`?** Suggestion: show the one of the contract, and say where it comes from: "From the contract Shape".
-4. **Where does going to a declaration lead, for a function called through a contract?** Suggestion: to its line in the contract. Going to the types that implement it is another command, for later.
-5. **And for a built-in, which has no file in the project?** Suggestion: nowhere, since the hover links to the README. The other choice is a file made by `vexc`, which can only be read.
-6. **What goes in this spec?** Suggestion: hover first, then going to a declaration, both in 0.4. Neovim, Zed and Helix get a spec of their own: Zed and Helix color code with a Tree-sitter grammar, which Vex does not have. Renaming, and finding every use of a name, stay out for now.
+### How
+
+`module Hover`, in `src/vexc.ml`, uses what autocomplete found: the name under the mouse is replaced by one that the file does not have, and the checker says what is expected there. The real name is then looked for among the fields, the functions, the variables or the types that can be there. A declaration is found by its place. `documentation`, in `src/build.ml`, takes the texts out of the README.
+
+## Going to a declaration
+
+- **Through a contract**, it goes to the line of the contract. Going to the types that implement it is another command, for later.
+- **For a built-in**, it goes nowhere: it has no file in the project, and the hover links to the README.
+- `Hover` already knows where each name is declared: this is what finds its `doc`.
+
+## Refused
+
+- A file made by `vexc` for each built-in, which can only be read: the README says more.
+- Renaming, and finding every use of a name: not for now.
+- Neovim, Zed and Helix, which will have a spec of their own. Zed and Helix color code with a Tree-sitter grammar, which Vex does not have.

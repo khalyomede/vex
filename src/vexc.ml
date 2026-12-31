@@ -6154,6 +6154,9 @@ module Scope = struct
     |> List.map snd
 end
 
+(* The expression that has the name at the cursor, once it is met, and the type wanted there. *)
+let reached_by : (expr * ty option) option ref = ref None
+
 (* What the checker says of the name at the cursor: see [cursor_name]. *)
 type expected_there =
   | Member of ty  (* a function or a field of a value of this type *)
@@ -6843,8 +6846,11 @@ and say_expected_name ctx env (e : expr) =
 
 (* When the name of e is the one at the cursor, says what is expected there. *)
 and say_expected ctx env (e : expr) =
-  let reached what = raise (Reached (ctx, env, !type_params, what)) in
   let wanted () = match !place with Some p when p.placed == e -> Some p.wants | _ -> None in
+  let reached what =
+    reached_by := Some (e, wanted ());
+    raise (Reached (ctx, env, !type_params, what))
+  in
   let of_value (x : expr) =
     let t =
       match x.desc with
@@ -9856,6 +9862,9 @@ let values_in (e : expr) : expr list =
 
 (* What a call takes and gives. *)
 module Signature = struct
+  (* A value where this type is wanted. After this module, check is the one of a whole program. *)
+  let value_of = check
+
   (* What a function takes, with the default of what can be left out, what it gives when it is known, and
      whether it is async. *)
   type signature_there = { params : (string * ty option * string option) list; result : ty option; is_async : bool }
@@ -10455,12 +10464,56 @@ module Suggest = struct
   let visible (f : Typed.func) = (not (List.mem_assoc f.of_type extensible)) || quietly (fun () -> check_extension_visible !cursor_pos f.decl "") <> None
   let is_own (f : Typed.func) = not (built_in_pos f.decl.fpos)
 
+  (* List for a List<Integer>. *)
+  let general_name t = match String.index_opt (show_ty t) '<' with Some i -> String.sub (show_ty t) 0 i | None -> show_ty t
+
+  (* The function m of a value of type t that is written in Vex, in the program or in a built-in type. *)
+  let declared_function ctx t m : Typed.func option =
+    let owner = match declared ctx.unions t with Some n -> Some n | None -> extended_name t in
+    Option.bind owner (fun n -> Hashtbl.find_opt ctx.methods_tbl (n, m))
+
+  (* What the function m of a value of type t takes and gives. *)
+  let member_signature ctx env t m : signature_there option =
+    let env = Scope.add "it " t env in
+    let it = { desc = Var "it "; pos = no_pos; range = no_pos } in
+    let found = declared_function ctx t m in
+    match t with
+    | T_list (T_task held) when m = "all" -> Some { params = []; result = Some (T_list held); is_async = true }
+    | _ -> (
+        let declared =
+          Option.map
+            (fun (f : Typed.func) ->
+              let args = match t with T_user (_, args) -> args | _ -> [] in
+              declared_signature f (List.combine (List.filteri (fun i _ -> i < List.length args) f.type_params) args))
+            found
+        in
+        match (found, declared) with
+        | Some f, Some s when is_own f -> if visible f then Some s else None
+        | _ ->
+            let gives =
+              match (found, declared) with
+              | Some { decl = { tparams = _ :: _; _ }; _ }, Some { result = Some t; is_async; _ } -> Some (if is_async then T_async t else t)
+              | _ -> List.find_map (fun (on, name, _, ret) -> if on = t && name = m then Some ret else None) methods
+            in
+            signature_of ?declared:gives ctx env (fun args -> Method (it, m, args)))
+
+  (* The fields that can be read on a value of type t, with their types. *)
+  let value_fields ctx t : (string * ty) list =
+    let u = ctx.unions in
+    let names =
+      match t with
+      | T_entry _ -> [ "key"; "value" ]
+      | T_duration | T_file_size -> [ "value"; "unit" ]
+      | T_user ("SqlTable", [ row ]) -> ( match columns_of u "a table" row with Ok (_, columns) -> List.map fst columns | Error _ -> [])
+      | T_user (n, _) when is_library_type n -> []
+      | _ -> ( match declared u t with Some n -> List.map fst (Option.value ~default:[] (Hashtbl.find_opt u.fields_of n)) | None -> [])
+    in
+    List.filter_map (fun f -> Option.map (fun t -> (f, t)) (quietly (fun () -> field_type u !cursor_pos t f))) names
+
   (* The functions and the fields of a value of type t. *)
   let members ctx env t : suggestion list =
     let u = ctx.unions in
-    let env = Scope.add "it " t env in
-    let it = { desc = Var "it "; pos = no_pos; range = no_pos } in
-    let general = match String.index_opt (show_ty t) '<' with Some i -> String.sub (show_ty t) 0 i | None -> show_ty t in
+    let general = general_name t in
     let promised cs = List.concat_map (fun c -> List.map fst (Option.value ~default:[] (Hashtbl.find_opt u.sigs_of c))) cs in
     let functions =
       match t with
@@ -10472,46 +10525,16 @@ module Suggest = struct
       | T_user (n, _) when is_library_type n -> functions_of ctx.methods_tbl n
       | _ -> value_functions ctx t @ value_functions_of general @ if t = websocket_request then [ "open" ] else []
     in
-    let owner = match declared u t with Some n -> Some n | None -> extended_name t in
     let of_function m =
-      match (t, m, Option.bind owner (fun n -> Hashtbl.find_opt ctx.methods_tbl (n, m))) with
-      | T_list (T_task held), "all", _ -> Some (callable m { params = []; result = Some (T_list held); is_async = true })
-      | (T_string, "parse_json", _ | (T_http_request | T_http_response), "json", _ | T_http_request, "form", _) ->
+      match (t, m) with
+      | T_string, "parse_json" | (T_http_request | T_http_response), "json" | T_http_request, "form" ->
           let error = match m with "json" -> "JsonBodyError" | "form" -> "FormError" | _ -> "JsonError" in
           let written = [ As_is (m ^ "<"); To_name "Type"; As_is ">()" ] in
           Some { name = m; takes = "<Type>()"; gives = sprintf "Result<Type, %s>" error; kind = kind_function; rank = 1; written }
-      | _, _, found ->
-          let declared =
-            Option.map
-              (fun (f : Typed.func) ->
-                let args = match t with T_user (_, args) -> args | _ -> [] in
-                declared_signature f (List.combine (List.filteri (fun i _ -> i < List.length args) f.type_params) args))
-              found
-          in
-          match (found, declared) with
-          | Some f, Some s when is_own f -> if visible f then Some (callable m s) else None
-          | _ ->
-              let gives =
-                match (found, declared) with
-                | Some { decl = { tparams = _ :: _; _ }; _ }, Some { result = Some t; is_async; _ } -> Some (if is_async then T_async t else t)
-                | _ -> List.find_map (fun (on, name, _, ret) -> if on = t && name = m then Some ret else None) methods
-              in
-              Option.map (callable m) (signature_of ?declared:gives ctx env (fun args -> Method (it, m, args)))
+      | _ -> Option.map (callable m) (member_signature ctx env t m)
     in
-    let fields =
-      match t with
-      | T_entry _ -> [ "key"; "value" ]
-      | T_duration | T_file_size -> [ "value"; "unit" ]
-      | T_user ("SqlTable", [ row ]) -> ( match columns_of u "a table" row with Ok (_, columns) -> List.map fst columns | Error _ -> [])
-      | T_user (n, _) when is_library_type n -> []
-      | _ -> ( match declared u t with Some n -> List.map fst (Option.value ~default:[] (Hashtbl.find_opt u.fields_of n)) | None -> [])
-    in
-    let of_field f =
-      match quietly (fun () -> field_type u !cursor_pos t f) with
-      | None | Some (T_func _) -> None
-      | Some t -> Some (simple ~gives:(show_ty t) ~rank:0 kind_field f)
-    in
-    List.filter_map of_field fields @ List.filter_map of_function (List.sort_uniq compare functions)
+    let of_field (f, t) = match t with T_func _ -> None | t -> Some (simple ~gives:(show_ty t) ~rank:0 kind_field f) in
+    List.filter_map of_field (value_fields ctx t) @ List.filter_map of_function (List.sort_uniq compare functions)
 
   (* A name that nothing has yet at this place. *)
   let new_name env name =
@@ -11402,6 +11425,7 @@ module At_cursor = struct
             types = every (fun p -> p.types);
             contracts = every (fun p -> p.contracts);
             funcs = every (fun p -> p.funcs);
+            docs = every (fun p -> p.docs);
           };
     }
 
@@ -11833,6 +11857,719 @@ module At_cursor = struct
         | _ ->
             let around, found = usual () in
             (t, around, at_word found))
+end
+
+(* What an editor says of the name under the mouse: how it is declared, then what it is for. The compiler
+   reads the file as it does to suggest what can be written (see [At_cursor]), then finds which of these
+   names is the one that is there. *)
+module Hover = struct
+  open Signature
+  open Suggest
+  open At_cursor
+
+  (* A declaration of the program: how its name is shown, and what it holds. *)
+  type declaration =
+    | A_type of type_decl
+    | A_union of union_decl
+    | A_contract of contract_decl
+    | A_function of func
+    | A_promise of contract_decl * signature  (* a function that a contract asks for *)
+    | A_field of type_decl * string * type_expr
+    | A_variant of union_decl * string
+    | A_parameter of string * type_expr * expr option  (* and its default *)
+    | A_variable of string * type_expr
+    | A_binding of string * type_expr option  (* Result.Ok(total: Integer) *)
+
+  type hovered = {
+    code : string;
+    at : (pos * declaration) option;  (* where it is declared, when the project does it *)
+    titles : string list;  (* what is built in: the sections of the README that may tell of it, the best first *)
+    is_part : bool;  (* these sections are about what it is a part of, as for an argument: only their link is shown *)
+  }
+
+  (* ---------- What the project declares ---------- *)
+
+  (* Calls [add] with each name that a type, an expression or a step gives, and where it is. The parameters
+     of a type, as in function (pages: Integer): Boolean, are told apart: no code can read them. *)
+  let rec in_type add (t : type_expr) =
+    List.iter (in_type add) t.targs;
+    Option.iter
+      (fun (_, params, ret) ->
+        List.iter (fun (n, pos, t) -> add ~in_type:true pos (A_parameter (n, t, None)); in_type add t) params;
+        in_type add ret)
+      t.tfunc
+
+  let in_params ?(defaults = []) add params =
+    List.iter (fun (n, pos, t) -> add ~in_type:false pos (A_parameter (n, t, List.assoc_opt n defaults)); in_type add t) params
+
+  let rec in_expr add (e : expr) =
+    let args = List.iter (fun a -> in_expr add a.value) in
+    match e.desc with
+    | Int _ | Float _ | Text _ | Var _ | Nothing_value | Variant (_, _, None) | Static_of (_, _, None) -> ()
+    | Call (_, given) | Construct (_, given) | Static (_, _, given) -> args given
+    | Method (x, _, given) -> in_expr add x; args given
+    | Method_of (x, _, types, given) -> in_expr add x; List.iter (in_type add) types; args given
+    | Static_of (t, _, Some given) -> in_type add t; args given
+    | Field (x, _) | Variant (_, _, Some x) | Await x | Spawn x | Again x | Try x -> in_expr add x
+    | List_lit items -> List.iter (in_expr add) items
+    | Map_lit entries -> List.iter (fun (_, key, value) -> in_expr add key; in_expr add value) entries
+    | Empty_set t -> in_type add t
+    | Lambda l -> in_params add l.l_params; in_type add l.l_ret; in_steps add l.l_body
+    | Match (x, arms) ->
+        in_expr add x;
+        List.iter
+          (fun (a : arm) ->
+            Option.iter (fun (n, pos, t) -> add ~in_type:false pos (A_binding (n, t)); Option.iter (in_type add) t) a.binding;
+            match a.body with Value x -> in_expr add x | Block (steps, _) -> in_steps add steps)
+          arms
+
+  and in_steps add =
+    List.iter (function
+      | Variable (_, n, pos, t, e) -> add ~in_type:false pos (A_variable (n, t)); in_type add t; in_expr add e
+      | Return (_, e) | Yield (_, e) | Expr_stmt e -> in_expr add e)
+
+  let in_function add (f : func) =
+    (match f.owner with
+     | Receiver (n, pos, t) -> add ~in_type:false pos (A_parameter (n, t, None))
+     | Constructor _ | Free -> ());
+    in_params ~defaults:f.defaults add f.params;
+    in_type add f.ret;
+    in_steps add f.body
+
+  (* Every declaration of a file. *)
+  let each_declaration add (p : program) =
+    let add_one pos d = add ~in_type:false pos d in
+    List.iter
+      (fun (d : type_decl) ->
+        add_one d.tdpos (A_type d);
+        List.iter (fun (n, pos, t) -> add_one pos (A_field (d, n, t)); in_type add t) d.fields)
+      p.types;
+    List.iter
+      (fun (d : union_decl) ->
+        add_one d.upos (A_union d);
+        List.iter (fun (v, pos) -> add_one pos (A_variant (d, v))) d.variants)
+      p.unions;
+    List.iter
+      (fun c ->
+        add_one c.cpos (A_contract c);
+        List.iter (fun s -> add_one s.s_pos (A_promise (c, s)); in_params add s.s_params; in_type add s.s_ret) c.sigs)
+      p.contracts;
+    List.iter (fun (f : func) -> add_one f.fpos (A_function f); in_function add f) p.funcs;
+    in_steps add p.main
+
+  (* The declaration whose name is there. *)
+  let declared_at (p : program) (there : pos) : (pos * declaration) option =
+    let found = ref None in
+    let add ~in_type:_ (pos : pos) d = if pos.file = there.file && pos.line = there.line && pos.col = there.col then found := Some (pos, d) in
+    each_declaration add p;
+    !found
+
+  (* Where a name read at the cursor was given: the last time before it, in the same function. Another one
+     can only be in a block that has ended, since no name is given twice where it can be read. *)
+  let given_name (p : program) name : (pos * declaration) option =
+    let found = ref None in
+    let add ~in_type (pos : pos) d =
+      let is_it = match d with A_parameter (n, _, _) | A_variable (n, _) | A_binding (n, _) -> n = name | _ -> false in
+      if is_it && (not in_type) && pos.file = !cursor_pos.file && (pos.line, pos.col) < (!cursor_pos.line, !cursor_pos.col) then
+        match !found with
+        | Some ((before : pos), _) when (before.line, before.col) > (pos.line, pos.col) -> ()
+        | _ -> found := Some (pos, d)
+    in
+    (match List.find_opt (fun (f : func) -> holds_cursor (up_to f.fpos f.fend) || (match f.owner with Receiver (_, pos, _) -> holds_cursor (up_to pos f.fend) | _ -> false)) p.funcs with
+     | Some f -> in_function add f
+     | None -> in_steps add p.main);
+    !found
+
+  let own (pos : pos) = not (built_in_pos pos)
+  let own_type (p : program) n = List.find_opt (fun (d : type_decl) -> d.tdname = n && own d.tdpos) p.types
+  let own_union (p : program) n = List.find_opt (fun (d : union_decl) -> d.uname = n && own d.upos) p.unions
+  let own_type_at (p : program) n =
+    match (own_type p n, own_union p n) with Some d, _ -> Some (d.tdpos, A_type d) | None, Some d -> Some (d.upos, A_union d) | None, None -> None
+  let own_contract (p : program) n = List.find_opt (fun c -> c.cname = n && own c.cpos) p.contracts
+  let own_field (d : type_decl) n = List.find_map (fun (f, pos, t) -> if f = n then Some (pos, A_field (d, f, t)) else None) d.fields
+
+  (* The function m that one of these contracts asks for. *)
+  let promise (p : program) contracts m =
+    List.find_map
+      (fun n -> Option.bind (own_contract p n) (fun c -> Option.map (fun s -> (s.s_pos, A_promise (c, s))) (List.find_opt (fun s -> s.s_name = m) c.sigs)))
+      contracts
+
+  (* The contracts that a type of the program keeps. *)
+  let kept_by (p : program) n =
+    match (own_type p n, own_union p n) with
+    | Some d, _ -> List.map fst d.implements
+    | None, Some d -> List.map fst d.uimplements
+    | None, None -> []
+
+  (* ---------- How a declaration is shown ---------- *)
+
+  (* A function on one line, or with a parameter on each when it is too long. *)
+  let shown_function start params result =
+    let line = sprintf "%s(%s): %s" start (String.concat ", " params) result in
+    if String.length line <= 90 || params = [] then line else sprintf "%s(\n    %s\n): %s" start (String.concat ",\n    " params) result
+
+  (* What is between { and }, up to what a small window can hold. *)
+  let shown_block start lines =
+    let most = 20 in
+    let kept = if List.length lines <= most then lines else List.filteri (fun i _ -> i < most) lines @ [ sprintf "// and %d more" (List.length lines - most) ] in
+    if lines = [] then start else sprintf "%s {\n    %s\n}" start (String.concat "\n    " kept)
+
+  let shown_implements = function [] -> "" | cs -> " implements " ^ String.concat ", " (List.map fst cs)
+  let shown_type_params = function [] -> "" | ps -> sprintf "<%s>" (String.concat ", " ps)
+  let shown_default = function Some e -> " = " ^ written_default e | None -> ""
+  let written_param defaults (n, _, t) = sprintf "%s: %s%s" n (written_type t) (shown_default (List.assoc_opt n defaults))
+
+  (* The names of a field outside of the program, in the order they are written. *)
+  let other_names (d : type_decl) n =
+    let name word given = List.find_map (fun (f, name, _) -> if f = n then Some (sprintf " %s \"%s\"" word name) else None) given in
+    String.concat "" (List.filter_map Fun.id [ name "json" d.json_keys; name "sql" d.sql_names; name "form" d.form_names ])
+
+  let written_field (d : type_decl) n t = sprintf "%s: %s%s%s" n t (shown_default (List.assoc_opt n d.field_defaults)) (other_names d n)
+
+  (* The name of the value that a function of a type is called on, as in the README. *)
+  let receiver_name n =
+    match n with
+    | "Integer" | "Float" | "Decimal" -> "number"
+    | "String" -> "text"
+    | "Sqlite" -> "database"
+    | "DateTime" -> "date_time"
+    | n -> ( match List.rev (String.split_on_char '_' (snake_of n)) with last :: _ -> last | [] -> "value")
+
+  let promised_function (c : contract_decl) (s : signature) =
+    shown_function
+      (sprintf "%sfunction (%s: %s) %s" (if s.s_async then "async " else "") (receiver_name c.cname) c.cname s.s_name)
+      (List.map (written_param []) s.s_params) (written_type s.s_ret)
+
+  (* As it is written, for a name that is declared at the cursor. *)
+  let written_declaration = function
+    | A_type d ->
+        shown_block
+          (sprintf "type %s%s%s" d.tdname (shown_type_params (List.map fst d.tparams_decl)) (shown_implements d.implements))
+          (List.map (fun (n, _, t) -> written_field d n (written_type t)) d.fields)
+    | A_union d ->
+        shown_block
+          (sprintf "%s %s%s%s" (union_kind d) d.uname (shown_type_params (List.map fst d.uparams)) (shown_implements d.uimplements))
+          (if d.variants <> [] then List.map fst d.variants else List.map written_type d.members)
+    | A_contract c ->
+        shown_block ("contract " ^ c.cname)
+          (List.map (fun s -> sprintf "%s%s(%s): %s" (if s.s_async then "async " else "") s.s_name (String.concat ", " (List.map (written_param []) s.s_params)) (written_type s.s_ret)) c.sigs)
+    | A_function f ->
+        shown_function (written_start f.is_async f.owner f.owner_params f.fname f.tparams) (List.map (written_param f.defaults) f.params) (written_type f.ret)
+    | A_promise (c, s) -> promised_function c s
+    | A_field (d, n, t) -> written_field d n (written_type t)
+    | A_variant (d, v) -> sprintf "%s.%s" d.uname v
+    | A_parameter (n, t, default) -> sprintf "%s: %s%s" n (written_type t) (shown_default default)
+    | A_variable (n, t) -> sprintf "variable %s: %s" n (written_type t)
+    | A_binding (n, t) -> n ^ Option.fold ~none:"" ~some:(fun t -> ": " ^ written_type t) t
+
+  let of_declaration (pos, d) = { code = written_declaration d; at = Some (pos, d); titles = []; is_part = false }
+
+  (* The type parameters left in a type: nothing in the call says what they stand for. *)
+  let rec open_in t = match t with T_param "..." -> [] | T_param p -> if List.mem p !type_params then [] else [ p ] | t -> List.concat_map open_in (types_inside t)
+
+  (* A function that is called, with the types of this call. *)
+  let called_function ?receiver ?owner name (s : signature_there) =
+    let types = List.filter_map (fun (_, t, _) -> t) s.params @ Option.to_list s.result in
+    let left = List.fold_left (fun found p -> if List.mem p found then found else found @ [ p ]) [] (List.concat_map open_in types) in
+    let start =
+      match (receiver, owner) with
+      | Some (n, t), _ -> sprintf "function (%s: %s) %s" n (show_ty t) name
+      | None, Some n -> sprintf "function %s.%s" n name
+      | None, None -> name
+    in
+    let param (n, t, default) =
+      n ^ (match t with Some t -> ": " ^ show_ty t | None -> "") ^ match default with Some d -> " = " ^ d | None -> ""
+    in
+    shown_function
+      ((if s.is_async then "async " else "") ^ start ^ shown_type_params left)
+      (List.map param s.params)
+      (match s.result with Some t -> show_ty t | None -> "...")
+
+  (* ---------- The types of a call ---------- *)
+
+  (* A type whose parameters are filled by those of the value given there: List<U> and List<String> give
+     List<String>. The names of what a function takes stay the declared ones. *)
+  let rec filled t given =
+    let shape t = match map_inside (fun _ -> T_nothing) t with T_func (a, ps, r) -> T_func (a, List.map (fun (_, t) -> ("", t)) ps, r) | t -> t in
+    match t with
+    | T_param p -> if List.mem p !type_params then t else given
+    | t when types_inside t <> [] && shape t = shape given ->
+        let left = ref (types_inside given) in
+        map_inside (fun t -> match !left with g :: rest -> left := rest; filled t g | [] -> t) t
+    | t -> t
+
+  let rec given_to (x : Typed.expr) : Typed.arg list =
+    match x.desc with
+    | Boxed (x, _) | Widened (x, _) -> given_to x
+    | Record (_, args) | Make (_, args) | Call_variable (_, _, args) | Static (_, _, args) | Call_field (_, _, _, args) | Call_contract (_, _, _, args)
+    | Method (_, _, args) ->
+        args
+    | Call c | New c -> c.args
+    | _ -> []
+
+  (* What this call takes and gives: nothing more is known when it has a mistake. The type wanted there can be
+     what tells it, as for select(). *)
+  let with_types_of ctx env (call : expr) (s : signature_there) : signature_there =
+    let read =
+      match (quietly (fun () -> infer ctx env call), !reached_by) with
+      | (Some _ as x), _ -> x
+      | None, Some (_, Some wanted) -> quietly (fun () -> value_of ctx env call wanted)
+      | None, _ -> None
+    in
+    match read with
+    | None -> s
+    | Some x ->
+        let args = given_to x in
+        let param (n, t, default) =
+          let given = List.find_map (fun (a : Typed.arg) -> if a.arg_name = n then Some a.value.ty else None) args in
+          (n, (match (t, given) with Some t, Some given -> Some (filled t given) | None, given -> given | t, None -> t), default)
+        in
+        let gives = match x.ty with T_async t -> t | t -> t in
+        { s with params = List.map param s.params; result = (match s.result with Some t -> Some (filled t gives) | None -> Some gives) }
+
+  (* ---------- What is called ---------- *)
+
+  (* What a call names, for its name and for those of its arguments: what it takes, how it is shown,
+     where it is declared, and the sections of the README about it. *)
+  type called = { s : signature_there; shown : signature_there -> string; from : (pos * declaration) option; about : string list }
+
+  (* The sections of the README about the function m of a value of type t. *)
+  let titles general m = sprintf "%s (%s)" m general :: (match m with "equals" -> [ "Equality" ] | "message" -> [ "message (Error)" ] | m -> [ m ])
+  let titles_of t m = titles (match t with T_task _ | T_list (T_task _) -> "Task" | t -> general_name t) m
+
+  let method_called ctx env p t m : called option =
+    let of_signature from s =
+      let n = match from with Some (_, A_function { owner = Receiver (n, _, _); _ }) -> n | _ -> receiver_name (general_name t) in
+      { s; shown = called_function ~receiver:(n, t) m; from; about = (if from = None then titles_of t m else []) }
+    in
+    let from =
+      match declared_function ctx t m with
+      | Some f when is_own f -> Some (f.decl.fpos, A_function f.decl)
+      | _ -> (
+          match t with
+          | T_contract c -> promise p [ c ] m
+          | T_oneof (n, _) -> promise p (kept_by p n) m
+          | _ -> None)
+    in
+    match quietly (fun () -> field_type ctx.unions !cursor_pos t m) with
+    (* A function that a field holds. *)
+    | Some (T_func (is_async, params, ret) as held) ->
+        let from = Option.bind (declared ctx.unions t) (fun n -> Option.bind (own_type p n) (fun d -> own_field d m)) in
+        let s = { params = List.map (fun (n, t) -> (n, Some t, None)) params; result = Some ret; is_async } in
+        Some { s; shown = (fun _ -> sprintf "%s: %s" m (show_ty held)); from; about = [] }
+    | _ -> Option.map (of_signature from) (member_signature ctx env t m)
+
+  let static_called ctx env n m : called option =
+    let shown = called_function ~owner:n m in
+    match Hashtbl.find_opt ctx.statics (n, m) with
+    | Some f when is_own f ->
+        if visible f then Some { s = declared_signature f []; shown; from = Some (f.decl.fpos, A_function f.decl); about = [] } else None
+    | found ->
+        let declared = Option.map (fun (f : Typed.func) -> f.ret) found in
+        Option.map
+          (fun s -> { s; shown; from = None; about = [ sprintf "%s (%s, static)" m n; sprintf "%s (%s)" m n ] })
+          (signature_of ?declared ctx env (fun args -> Static (n, m, args)))
+
+  (* What T(...) or f(...) calls, f being a parameter that holds a function. *)
+  let name_called ctx env p n : called option =
+    match (Scope.find n env, Hashtbl.find_opt ctx.ctors n) with
+    | Some (T_func (is_async, params, ret) as t), _ ->
+        let s = { params = List.map (fun (n, t) -> (n, Some t, None)) params; result = Some ret; is_async } in
+        Some { s; shown = (fun _ -> sprintf "%s: %s" n (show_ty t)); from = given_name p n; about = [] }
+    | Some _, _ -> None
+    | None, Some f when is_own f ->
+        Some { s = declared_signature f []; shown = called_function ~owner:n f.decl.fname; from = Some (f.decl.fpos, A_function f.decl); about = [] }
+    | None, _ -> (
+        let made call = signature_of ~declared:not_known ctx env call in
+        match own_type p n with
+        | Some d ->
+            let s = match made (fun args -> Construct (n, args)) with Some s -> Some s | None -> made (fun args -> Call (n, args)) in
+            Option.map (fun s -> { s; shown = (fun _ -> written_declaration (A_type d)); from = Some (d.tdpos, A_type d); about = [] }) s
+        | None ->
+            let shown (s : signature_there) =
+              let whole = called_function n s in
+              (* What it makes is its name. *)
+              match s.result with Some t when general_name t = n -> String.sub whole 0 (String.rindex whole ')' + 1) | _ -> whole
+            in
+            Option.map (fun s -> { s; shown; from = None; about = [ n ] }) (made (fun args -> Call (n, args))))
+
+  (* What the expression calls, whatever its arguments are. *)
+  let called_by ctx env p (e : expr) : called option =
+    match e.desc with
+    | Call (n, _) -> name_called ctx env p n
+    | Construct (n, _) ->
+        Option.map
+          (fun (d : type_decl) ->
+            let field (n, _, t) = (n, quietly (fun () -> resolve ctx.unions t), Option.map written_default (List.assoc_opt n d.field_defaults)) in
+            { s = { params = List.map field d.fields; result = None; is_async = false }; shown = (fun _ -> written_declaration (A_type d)); from = Some (d.tdpos, A_type d); about = [] })
+          (own_type p n)
+    | Static (n, m, _) -> static_called ctx env n m
+    | Static_of (t, m, _) -> static_called ctx env t.tname m
+    | Method (x, m, _) | Method_of (x, m, _, _) -> Option.bind (type_of ctx env x) (fun t -> method_called ctx env p t m)
+    | _ -> None
+
+  (* Where the argument n of what is called is declared. *)
+  let parameter_of (from : (pos * declaration) option) n =
+    let among params defaults = List.find_map (fun (m, pos, t) -> if m = n then Some (pos, A_parameter (m, t, List.assoc_opt m defaults)) else None) params in
+    let of_function (t : type_expr) = Option.bind t.tfunc (fun (_, params, _) -> among params []) in
+    match from with
+    | Some (_, A_function f) -> among f.params f.defaults
+    | Some (_, A_promise (_, s)) -> among s.s_params []
+    | Some (_, A_type d) -> own_field d n
+    | Some (_, (A_field (_, _, t) | A_parameter (_, t, _) | A_variable (_, t))) -> of_function t
+    | _ -> None
+
+  (* ---------- What a name is ---------- *)
+
+  (* A type that is built in, with what a program can read of it. *)
+  let built_in_type ctx n : string option =
+    let u = ctx.unions in
+    let params =
+      match (params_of u n, n) with
+      | (_ :: _ as ps), _ -> ps
+      | [], ("List" | "Set" | "Maybe" | "Secret" | "Task" | "Channel" | "Sender") -> [ "T" ]
+      | [], ("Map" | "Entry") -> [ "K"; "V" ]
+      | [], "Result" -> [ "T"; "E" ]
+      | _ -> []
+    in
+    let named kind = sprintf "%s %s%s" kind n (shown_type_params params) in
+    if n = "Boolean" then Some (shown_block (named "enumerable") [ "True"; "False" ])
+    else if n = "Error" then Some (shown_block (named "contract") [ "message(): String" ])
+    else if Hashtbl.mem u.enums n then Some (shown_block (named "enumerable") (variants_of u n))
+    else if Hashtbl.mem u.contracts n then Some (written_declaration (A_contract (Hashtbl.find u.contracts n)))
+    else
+      match Hashtbl.find_opt u.decls n with
+      | Some d -> Some (shown_block (named "union") (List.map written_type d.members))
+      | None ->
+          if not (List.mem n (type_names u)) then
+            (* Output has functions, and no value. *)
+            if List.mem n importable then Some n else None
+          else
+            let of_type name = { tname = name; targs = []; tpos = no_pos; tfunc = None } in
+            let t =
+              with_type_params params (fun () -> quietly (fun () -> allowing_channel (fun () -> resolve u { (of_type n) with targs = List.map of_type params })))
+            in
+            let fields = match t with Some t when n <> "SqlTable" -> value_fields ctx t | _ -> [] in
+            let shown t =
+              shown_block
+                (named "type" ^ match t with T_error _ -> " implements Error" | _ -> "")
+                (List.map (fun (n, t) -> sprintf "%s: %s" n (show_ty t)) fields)
+            in
+            Some (Option.fold ~none:n ~some:shown t)
+
+  (* A type, a union, an enumerable or a contract, by its name. *)
+  let named_type ctx (p : program) n : hovered option =
+    match (own_type_at p n, own_contract p n) with
+    | Some found, _ -> Some (of_declaration found)
+    | None, Some c -> Some (of_declaration (c.cpos, A_contract c))
+    | None, None -> Option.map (fun code -> { code; at = None; titles = [ n ]; is_part = false }) (built_in_type ctx n)
+
+  let variant_of ctx (p : program) n v (wanted : ty option) : hovered option =
+    match own_union p n with
+    | Some d -> Option.map (fun (_, pos) -> of_declaration (pos, A_variant (d, v))) (List.find_opt (fun (m, _) -> m = v) d.variants)
+    | None ->
+        Option.map
+          (fun (s : suggestion) -> { code = sprintf "%s.%s%s" n v s.takes; at = None; titles = [ n ]; is_part = false })
+          (List.find_opt (fun (s : suggestion) -> s.name = v) (variants ctx n wanted))
+
+  let variable ctx_env p name : hovered option =
+    let shown at t =
+      match at with
+      | Some (_, A_variable _) -> sprintf "variable %s: %s" name t
+      | Some (_, A_parameter (_, _, default)) -> sprintf "%s: %s%s" name t (shown_default default)
+      | _ -> sprintf "%s: %s" name t
+    in
+    let at = given_name p name in
+    match (Scope.find name ctx_env, at) with
+    | Some t, _ -> Some { code = shown at (show_ty t); at; titles = []; is_part = false }
+    | None, Some found -> Some (of_declaration found)
+    | None, None -> None
+
+  let field_of ctx (p : program) t n : hovered option =
+    let from owner = Option.bind (declared ctx.unions owner) (fun d -> Option.bind (own_type p d) (fun d -> own_field d n)) in
+    match quietly (fun () -> field_type ctx.unions !cursor_pos t n) with
+    | None -> None
+    | Some held ->
+        let at = match t with T_user ("SqlTable", [ row ]) -> from row | t -> from t in
+        let code =
+          match at with
+          | Some (_, A_field (d, _, _)) -> written_field d n (show_ty held)
+          | _ -> sprintf "%s: %s" n (show_ty held)
+        in
+        Some { code; at; titles = (if at = None then [ general_name t ] else []); is_part = true }
+
+  let call_named ctx env (c : called) (e : expr) : hovered = { code = c.shown (with_types_of ctx env e c.s); at = c.from; titles = c.about; is_part = false }
+
+  (* The expression with its real name, and not the one of the cursor. *)
+  let with_word word (e : expr) =
+    let name n = if is_cursor n then word else n in
+    let args = List.map (fun a -> { a with arg_name = name a.arg_name }) in
+    let desc =
+      match e.desc with
+      | Var n -> Var (name n)
+      | Call (n, given) -> Call (name n, args given)
+      | Construct (n, given) -> Construct (name n, args given)
+      | Variant (n, v, held) -> Variant (name n, name v, held)
+      | Static (n, m, given) -> Static (name n, name m, args given)
+      | Static_of (t, m, given) -> Static_of (t, name m, Option.map args given)
+      | Field (x, m) -> Field (x, name m)
+      | Method (x, m, given) -> Method (x, name m, args given)
+      | Method_of (x, m, types, given) -> Method_of (x, name m, types, args given)
+      | desc -> desc
+    in
+    { e with desc }
+
+  (* What the checker met at the cursor, whose name is word. *)
+  let of_expected (p : program) word ctx env there : hovered option =
+    let e = Option.map (fun (e, _) -> with_word word e) !reached_by in
+    let of_member t =
+      let of_function () = Option.map (fun c -> match e with Some e -> call_named ctx env c e | None -> { code = c.shown c.s; at = c.from; titles = c.about; is_part = false }) (method_called ctx env p t word) in
+      match e with
+      | Some { desc = Method_of (_, _, types, _); _ } when member_signature ctx env t word = None ->
+          (* text.parse_json<Book>(), which nothing can be asked without its type. *)
+          let gives = match Option.bind e (fun e -> quietly (fun () -> infer ctx env e)) with Some x -> show_ty x.ty | None -> "..." in
+          let general = general_name t in
+          let types = String.concat ", " (List.map written_type types) in
+          Some { code = sprintf "function (%s: %s) %s<%s>(): %s" (receiver_name general) (show_ty t) word types gives; at = None; titles = titles_of t word; is_part = false }
+      | Some { desc = Field _; _ } -> ( match field_of ctx p t word with Some f -> Some f | None -> of_function ())
+      | _ -> ( match of_function () with Some f -> Some f | None -> field_of ctx p t word)
+    in
+    let of_value () =
+      let is_call = match e with Some { desc = Call _; _ } -> true | _ -> false in
+      match variable env p word with
+      | Some v when Scope.has word env -> Some v
+      | found when not (is_upper word.[0]) -> found
+      | _ -> (
+          match if is_call then name_called ctx env p word else None with
+          | Some c -> Some (call_named ctx env c (Option.get e))
+          | None -> named_type ctx p word)
+    in
+    match there with
+    | Member t -> of_member t
+    | A_shown_field t -> field_of ctx p t word
+    | A_shown_value -> variable env p word
+    | Of_type (n, wanted) -> (
+        match variant_of ctx p n word wanted with
+        | Some v -> Some v
+        | None -> Option.bind e (fun e -> Option.map (fun c -> call_named ctx env c e) (static_called ctx env n word)))
+    | A_value _ | A_step | A_result _ -> of_value ()
+    | An_arm (t, arms) -> (
+        match List.find_map (fun (a : arm) -> match a.pattern with P_variant (n, v) when is_cursor v -> Some n | _ -> None) arms with
+        | Some n -> variant_of ctx p n word (Some t)
+        | None -> named_type ctx p word)
+    | An_argument _ ->
+        Option.bind e (fun e ->
+            Option.bind (called_by ctx env p e) (fun c ->
+                let s = with_types_of ctx env e c.s in
+                let at = parameter_of c.from word in
+                let shown (_, t, default) =
+                  word ^ (match t with Some t -> ": " ^ show_ty t | None -> "") ^ match default with Some d -> " = " ^ d | None -> ""
+                in
+                Option.map (fun param -> { code = shown param; at; titles = c.about; is_part = true }) (List.find_opt (fun (n, _, _) -> n = word) s.params)))
+
+  (* What Result.Ok(value = ...) takes: the cursor is put on Ok, which says the type that is wanted. *)
+  let held_value (t : typing) word tokens : (hovered * program) option =
+    let rec find i = if i >= Array.length tokens then None else match fst tokens.(i) with Ident n when is_cursor n -> Some i | _ -> find (i + 1) in
+    match find 0 with
+    | Some i when i >= 4 -> (
+        let before = !cursor_pos in
+        let moved = Array.mapi (fun j (token, pos) -> if j = i then (Ident word, pos) else if j = i - 2 then (Ident !cursor_name, pos) else (token, pos)) tokens in
+        cursor_pos := snd tokens.(i - 2);
+        Fun.protect ~finally:(fun () -> cursor_pos := before) @@ fun () ->
+        match (fst tokens.(i - 2), Option.map (gather t.path) (parse_around moved)) with
+        | Ident v, Some { program = p; _ } -> (
+            match reach p 20 with
+            | exception Reached (_, _, tparams, Of_type (n, wanted)) ->
+                with_type_params tparams @@ fun () ->
+                let held = match (wanted, v) with Some (T_result (t, _)), "Ok" | Some (T_result (_, t)), "Error" | Some (T_maybe t), "Some" -> Some t | _ -> None in
+                Option.map (fun t -> ({ code = sprintf "%s: %s" word (show_ty t); at = None; titles = [ n ]; is_part = true }, p)) held
+            | () | (exception (Reached _ | Reached_argument _ | Not_reached _ | Cursor_on _)) -> None)
+        | _ -> None)
+    | _ -> None
+
+  (* What the name at a place of a file is, with its project. *)
+  let name_at (t : typing) word tokens : (hovered * program) option =
+    let with_program p = Option.map (fun found -> (found, p)) in
+    match parse_with word tokens with
+    | None -> None
+    | Some whole -> (
+        match declared_at whole !cursor_pos with
+        | Some found -> Some (of_declaration found, (gather t.path whole).program)
+        | None -> (
+            (* A name in the file as it is: a type, or a variable that no value can be asked for. *)
+            let by_name ctx =
+              let p = (gather t.path whole).program in
+              with_program p (if is_upper word.[0] then named_type ctx p word else variable Scope.empty p word)
+            in
+            let as_it_is () = Option.bind (context_with word t.path tokens) by_name in
+            match parse_around tokens with
+            | exception Cursor_on (Module_name _ | Declaration) -> None
+            | exception Cursor_on Held_value -> held_value t word tokens
+            | exception Cursor_on _ -> if is_upper word.[0] then as_it_is () else None
+            | None -> None
+            | Some p -> (
+                let p = (gather t.path p).program in
+                reached_by := None;
+                match reach p 20 with
+                | exception Reached (ctx, env, tparams, there) -> with_program p (with_type_params tparams (fun () -> of_expected p word ctx env there))
+                | exception Reached_argument (params, defaults, _) ->
+                    let param (n, t) =
+                      if n <> word then None
+                      else
+                        let code = n ^ Option.fold ~none:"" ~some:(fun t -> ": " ^ show_ty t) t ^ Option.fold ~none:"" ~some:(( ^ ) " = ") (List.assoc_opt n defaults) in
+                        Some { code; at = None; titles = []; is_part = true }
+                    in
+                    with_program p (List.find_map param params)
+                | () | (exception (Not_reached _ | Cursor_on _)) -> as_it_is ())))
+
+  (* ---------- What is said of it ---------- *)
+
+  let documentation = lazy (let found = Hashtbl.create 1024 in List.iter (fun (title, text) -> Hashtbl.replace found title text) Runtime.documentation; found)
+  let documented titles = List.find_map (fun title -> Hashtbl.find_opt (Lazy.force documentation) title) titles
+
+  type said = {
+    declared : string;
+    written : string option;  (* its doc "..." *)
+    parts : (string * string) list;  (* its parameters or its fields that have one *)
+    contract : string option;  (* the one these come from, when what keeps it says nothing *)
+    read : (string * string) option;  (* the anchor of a section of the README, and its text, when it is about the name itself *)
+  }
+
+  let said_of (p : program) (found : hovered) : said =
+    let doc (pos : pos) = List.assoc_opt pos p.docs in
+    let docs_of parts = List.filter_map (fun (n, pos) -> Option.map (fun text -> (n, text)) (doc pos)) parts in
+    let named params = List.map (fun (n, pos, _) -> (n, pos)) params in
+    let owner (f : func) = match f.owner with Receiver (_, _, t) -> t.tname | Constructor (n, _) -> n | Free -> "" in
+    (* What the contract of a function that says nothing itself says of a parameter. *)
+    let contract_parameter n (f : func) =
+      match (doc f.fpos, promise p (kept_by p (owner f)) f.fname) with
+      | None, Some (_, A_promise (c, s)) -> Option.map (fun text -> (text, c.cname)) (List.assoc_opt n (docs_of (named s.s_params)))
+      | _ -> None
+    in
+    let written, parts, contract =
+      match found.at with
+      | None -> (None, [], None)
+      | Some (pos, A_function f) -> (
+          let own = docs_of (named f.params) in
+          (* A type is made by its new, which can leave to it what it is. *)
+          let made = if f.fname = "new" then Option.bind (own_type p (owner f)) (fun d -> doc d.tdpos) else None in
+          match (doc pos, made, promise p (kept_by p (owner f)) f.fname) with
+          | (Some _ as text), _, _ | None, (Some _ as text), _ -> (text, own, None)
+          | None, None, Some (asked, A_promise (c, s)) ->
+              (* Parameters go by their names, which the contract chose. *)
+              let others = List.filter (fun (n, _) -> not (List.mem_assoc n own)) (docs_of (named s.s_params)) in
+              let from = doc asked in
+              (from, own @ others, if from = None && others = [] then None else Some c.cname)
+          | _ -> (None, own, None))
+      | Some (pos, d) -> (
+          let parts =
+            match d with
+            | A_type d -> named d.fields
+            | A_union d -> if d.variants <> [] then d.variants else List.map (fun (m : type_expr) -> (written_type m, m.tpos)) d.members
+            | A_contract c -> List.map (fun s -> (s.s_name, s.s_pos)) c.sigs
+            | A_promise (_, s) -> named s.s_params
+            | A_field (_, _, t) | A_parameter (_, t, _) -> ( match t.tfunc with Some (_, params, _) -> named params | None -> [])
+            | A_function _ | A_variant _ | A_variable _ | A_binding _ -> []
+          in
+          let parts_said = docs_of parts in
+          let text = doc pos in
+          let of_contract =
+            match d with
+            | A_parameter (n, _, _) when text = None && parts_said = [] -> Option.bind (List.find_opt (fun (f : func) -> List.exists (fun (_, at, _) -> at = pos) f.params) p.funcs) (contract_parameter n)
+            | _ -> None
+          in
+          (* The value that a function is called on has the text of its type. *)
+          let of_type () =
+            let of_receiver (f : func) =
+              match f.owner with
+              | Receiver (_, at, t) when at = pos -> Option.bind (own_type_at p t.tname) (fun (at, _) -> doc at)
+              | _ -> None
+            in
+            match d with A_parameter _ when text = None -> List.find_map of_receiver p.funcs | _ -> text
+          in
+          match of_contract with Some (text, contract) -> (Some text, [], Some contract) | None -> (of_type (), parts_said, None))
+    in
+    (* A function that keeps a built-in contract, like message of Error. *)
+    let promised =
+      match found.at with
+      | Some (_, A_function f) when written = None && contract = None ->
+          List.find_map
+            (fun c -> if own_contract p c = None then Option.map (fun (anchor, text) -> (c, (anchor, text))) (documented [ sprintf "%s (%s)" f.fname c; c ]) else None)
+            (kept_by p (owner f))
+      | _ -> None
+    in
+    match promised with
+    | Some (c, read) -> { declared = found.code; written; parts; contract = Some c; read = Some read }
+    | None ->
+        let read = Option.map (fun (anchor, text) -> (anchor, if found.is_part then "" else text)) (documented found.titles) in
+        { declared = found.code; written; parts; contract; read }
+
+  let site = "https://github.com/khalyomede/vex/blob/main/"
+
+  (* The links of a text of the README: to a full address, or only their words. *)
+  let with_links ~markdown text =
+    let b = Buffer.create (String.length text) in
+    let n = String.length text in
+    let rec go i start =
+      (* [start]: where the last [ is in the buffer. *)
+      if i < n then
+        match text.[i] with
+        | '[' -> let at = Buffer.length b in if markdown then Buffer.add_char b '['; go (i + 1) (Some at)
+        | ']' when start <> None && i + 1 < n && text.[i + 1] = '(' -> (
+            match String.index_from_opt text i ')' with
+            | Some stop ->
+                let target = String.sub text (i + 2) (stop - i - 2) in
+                if markdown then
+                  Buffer.add_string b
+                    (sprintf "](%s)"
+                       (if String.starts_with ~prefix:"http" target then target else if String.starts_with ~prefix:"#" target then site ^ "README.md" ^ target else site ^ target));
+                go (stop + 1) None
+            | None -> Buffer.add_char b ']'; go (i + 1) None)
+        | c -> Buffer.add_char b c; go (i + 1) start
+    in
+    go 0 None;
+    Buffer.contents b
+
+  (* A text of one line shown as it is written, by an editor that reads Markdown. Some signs only mean
+     something at its start: # a title, - an item, and 1. too. *)
+  let as_written text =
+    let text = String.trim text in
+    let b = Buffer.create (String.length text) in
+    let rec digits i = if i < String.length text && text.[i] >= '0' && text.[i] <= '9' then digits (i + 1) else i in
+    let first = digits 0 in
+    String.iteri
+      (fun i c ->
+        if String.contains "\\`*_[]<>&~$" c || (i = first && String.contains (if i = 0 then "#+-=" else ".)") c) then Buffer.add_char b '\\';
+        Buffer.add_char b c)
+      text;
+    Buffer.contents b
+
+  let shown ~markdown (s : said) : string =
+    let text = if markdown then as_written else Fun.id in
+    let code = if markdown then sprintf "```vex\n%s\n```" s.declared else s.declared in
+    let part (n, said) = if markdown then sprintf "- `%s`: %s" n (text said) else sprintf "- %s: %s" n said in
+    let list = String.concat "\n" (List.map part s.parts) in
+    let from n = if markdown then sprintf "From the contract `%s`." n else sprintf "From the contract %s." n in
+    let from_contract = Option.fold ~none:"" ~some:from s.contract in
+    let words, link =
+      match s.read with
+      | None -> ("", "")
+      | Some (anchor, words) ->
+          let section = sprintf "%sREADME.md#%s" site anchor in
+          (with_links ~markdown words, if markdown then sprintf "[Read more](%s)" section else section)
+    in
+    [ code; Option.fold ~none:"" ~some:text s.written; list; words; from_contract; link ] |> List.filter (fun s -> s <> "") |> String.concat "\n\n"
+
+  (* What to show of the word at a place of a file, and where this word is. *)
+  let hover path src at : (typing * said) option =
+    let t = typing_at path src at in
+    let word = String.sub src t.first (t.after - t.first) in
+    let after_dot = t.first > 0 && src.[t.first - 1] = '.' in
+    if word = "" || (word.[0] >= '0' && word.[0] <= '9') || (List.mem word keywords && not after_dot) then None
+    else
+      let saved = !todos in
+      Fun.protect ~finally:(fun () -> cursor_name := ""; reached_by := None; todos := saved; errors := []; forget ()) @@ fun () ->
+      Option.bind (tokens_there t) (name_at t word) |> Option.map (fun (found, p) -> (t, said_of p found))
 end
 
 (* ---------- Formatting ---------- *)
@@ -22843,6 +23580,13 @@ let inserted (written : Suggest.piece list) =
     in
     (String.concat "" (List.map one written), true)
 
+(* The place in the editor of the byte at this offset of a file. *)
+let place_at (src : string) at =
+  let before = String.sub src 0 at in
+  let line = List.length (String.split_on_char '\n' before) in
+  let start = match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0 in
+  place_in (String.split_on_char '\n' src) line (at - start + 1)
+
 (* The answer to textDocument/completion. *)
 let lsp_suggest (path : string) (params : json) =
   let open Suggest in
@@ -22855,13 +23599,7 @@ let lsp_suggest (path : string) (params : json) =
     | Cursor_on _ | Reached _ | Reached_argument _ | Not_reached _ ->
         ({ path; src; first = 0; after = 0 }, None, [])
   in
-  let lines = String.split_on_char '\n' src in
-  let place at =
-    let before = String.sub src 0 at in
-    let line = List.length (String.split_on_char '\n' before) in
-    let start = match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0 in
-    place_in lines line (at - start + 1)
-  in
+  let lines = String.split_on_char '\n' src and place = place_at src in
   let range_of first after = J_obj [ ("start", place first); ("end", place after) ] in
   let range = range_of first after in
   let next = next_character src after 1 in
@@ -22905,6 +23643,27 @@ let lsp_suggest (path : string) (params : json) =
   (* When what is written changes, the editor sorts these by itself, and asks again after a dot. *)
   J_obj [ ("isIncomplete", J_bool false); ("items", J_arr (List.mapi one found)) ]
 
+(* Whether the editor shows Markdown in what a hover says. *)
+let reads_markdown = ref false
+
+(* The answer to textDocument/hover. *)
+let lsp_hover (path : string) (params : json) =
+  let src = try read_file path with Sys_error _ -> "" in
+  match Hover.hover path src (offset_of src (member "position" params)) with
+  | None -> J_null
+  (* Like for what is suggested: a mistake of the compiler must not close it. *)
+  | exception
+      ( Stack_overflow | Not_found | Failure _ | Invalid_argument _ | Assert_failure _ | Match_failure _ | Sys_error _ | Compile_error _ | Compile_errors _ | Already_reported
+      | Cursor_on _ | Reached _ | Reached_argument _ | Not_reached _ ) ->
+      J_null
+  | Some ({ first; after; _ }, said) ->
+      let place = place_at src in
+      J_obj
+        [
+          ("contents", J_obj [ ("kind", J_str (if !reads_markdown then "markdown" else "plaintext")); ("value", J_str (Hover.shown ~markdown:!reads_markdown said)) ]);
+          ("range", J_obj [ ("start", place first); ("end", place after) ]);
+        ]
+
 let lsp () =
   set_binary_mode_in stdin true;
   set_binary_mode_out stdout true;
@@ -22926,6 +23685,8 @@ let lsp () =
              let item = List.fold_left (fun j k -> member k j) params [ "capabilities"; "textDocument"; "completion"; "completionItem" ] in
              has_snippets := member "snippetSupport" item = J_bool true;
              has_label_details := member "labelDetailsSupport" item = J_bool true;
+             let formats = List.fold_left (fun j k -> member k j) params [ "capabilities"; "textDocument"; "hover"; "contentFormat" ] in
+             reads_markdown := (match formats with J_arr formats -> List.mem (J_str "markdown") formats | _ -> false);
              reply id
                (J_obj
                   [
@@ -22935,6 +23696,7 @@ let lsp () =
                           ("textDocumentSync", J_obj [ ("openClose", J_bool true); ("change", num 1); ("save", J_bool true) ]);
                           ("documentFormattingProvider", J_bool true);
                           ("inlayHintProvider", J_bool true);
+                          ("hoverProvider", J_bool true);
                           ("completionProvider", J_obj [ ("triggerCharacters", J_arr (List.map (fun c -> J_str c) [ "."; "("; ","; "{" ])) ]);
                         ] );
                     ("serverInfo", J_obj [ ("name", J_str "vexc") ]);
@@ -22959,6 +23721,7 @@ let lsp () =
              lsp_check path
          | "textDocument/formatting" -> reply id (lsp_format (document params))
          | "textDocument/completion" -> reply id (lsp_suggest (document params) params)
+         | "textDocument/hover" -> reply id (lsp_hover (document params) params)
          | "textDocument/inlayHint" -> reply id (lsp_left_out (document params) (member "range" params))
          | _ when id <> J_null ->
              lsp_send

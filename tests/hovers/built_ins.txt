@@ -1,0 +1,125 @@
+== a type
+platform console
+
+from vex import Li|st
+== a type with fields
+platform console
+
+from vex import Dura|tion
+== an error
+platform console
+
+from vex import Overflow|Error
+== a union of errors
+platform console
+
+from vex import FileOpen|Error
+== a contract
+platform console
+
+from vex import Err|or
+== what has only functions
+platform console
+
+from vex import Out|put
+== a function of a value, with the types of this call
+platform console
+
+from vex import Integer
+from vex import List
+from vex import String
+
+variable shown: List<String> = [1].ma|p(with = function (item: Integer): String { return "${item}" })
+== an argument
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+variable is_long: Boolean = 412.is_greater_than(val|ue = 300)
+== a function of a type
+platform console
+
+from vex import Instant
+from vex import Clock
+
+variable now: Instant = Clock.no|w()
+== a type that is made
+platform console
+
+from vex import Port
+
+variable port: Port = Po|rt(value = 80)
+== a variant
+platform console
+
+from vex import Boolean
+
+variable is_long: Boolean = Boolean.Tr|ue
+== a variant that holds a value
+platform console
+
+from vex import Integer
+from vex import Maybe
+
+return match [1].first() {
+    Maybe.So|me(first: Integer) -> first
+    Maybe.None -> 0
+}
+== a field
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+
+variable pause: Duration = Duration(value = 2, unit = DurationUnit.Seconds)
+variable value: Integer = pause.val|ue
+== a function with its type
+platform console
+
+from vex import JsonError
+from vex import Result
+
+type Book {
+    pages: Integer
+}
+
+variable book: Result<Book, JsonError> = "{}".parse_js|on<Book>()
+== a function that every type has
+platform console
+
+from vex import Integer
+from vex import String
+
+type Book {
+    pages: Integer
+}
+
+variable text: String = Book(pages = 1).to_js|on()
+== a column of a table
+platform console
+
+from vex import Integer
+from vex import SqlQuery
+from vex import SqlTable
+
+type Book {
+    pages: Integer sql "page_count" doc "Without the cover."
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable long: SqlQuery<Book> = books.where(condition = books.pag|es.is_greater_than(value = 1)).select()
+== a function whose types are those wanted there
+platform console
+
+from vex import Integer
+from vex import SqlQuery
+from vex import SqlTable
+
+type Book {
+    pages: Integer
+}
+
+variable books: SqlTable<Book> = SqlTable(name = "books")
+variable all: SqlQuery<Book> = books.sel|ect()

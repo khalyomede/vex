@@ -1,0 +1,168 @@
+== a variable
+platform console
+
+from vex import Integer
+
+variable pages: Integer = 412
+
+return pag|es
+== a parameter, with its default and its text
+platform console
+
+from vex import Integer
+
+type Book {
+    pages: Integer
+}
+
+function (book: Book) days(pages_a_day: Integer = 40 doc "How many you read.", left: Integer): Integer {
+    return pages|_a_day
+}
+== the value that a function is called on
+platform console
+
+from vex import Integer
+
+type Book doc "What a library lends." {
+    pages: Integer
+}
+
+function (book: Book) length(): Integer {
+    return bo|ok.pages
+}
+== a name in an arm
+platform console
+
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+
+return match 1.plus(value = 2) {
+    Result.Ok(total: Integer) -> tot|al
+    Result.Error -> 1
+}
+== a value matched, in the arm of one of its types
+platform console
+
+from vex import DivisionByZeroError
+from vex import DivisionError
+from vex import Integer
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+variable shown: String = match 1.divided_by(value = 2) {
+    Result.Ok -> ""
+    Result.Error(error: DivisionError) -> match error {
+        DivisionByZeroError -> err|or.message()
+        OverflowError -> ""
+    }
+}
+== a variable in a text
+platform console
+
+from vex import String
+
+variable title: String = "Dune"
+variable shown: String = "${ti|tle}!"
+== a field in a text
+platform console
+
+from vex import String
+
+type Book {
+    title: String doc "The one on its cover."
+}
+
+variable book: Book = Book(title = "Dune")
+variable shown: String = "${book.ti|tle}!"
+== a parameter of an anonymous function
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+
+variable long: List<Integer> = [1, 2].filter(where = function (item: Integer): Boolean {
+    return it|em.is_greater_than(value = 1)
+})
+== the same name in two functions
+platform console
+
+from vex import Integer
+from vex import List
+from vex import String
+
+variable shown: List<String> = [1].map(with = function (item: Integer): String {
+    return "${item}"
+})
+variable longer: List<String> = shown.map(with = function (item: String): String {
+    return it|em
+})
+== a function that a parameter holds
+platform console
+
+from vex import Integer
+from vex import String
+
+type Book {
+    pages: Integer
+}
+
+function (book: Book) shown(with: function (pages: Integer doc "Those of the book."): String doc "Writes them."): String {
+    return wi|th(pages = book.pages)
+}
+== an argument of it
+platform console
+
+from vex import Integer
+from vex import String
+
+type Book {
+    pages: Integer
+}
+
+function (book: Book) shown(with: function (pages: Integer doc "Those of the book."): String doc "Writes them."): String {
+    return with(pa|ges = book.pages)
+}
+== a keyword
+platform console
+
+return mat|ch 1 {
+}
+== a function named like a keyword
+platform console
+
+from vex import Set
+from vex import String
+
+variable tags: Set<String> = Set<String>().uni|on(value = Set<String>())
+== a number
+platform console
+
+return 1|2
+== a comment
+platform console
+
+// The bo|ok.
+return 0
+== a text
+platform console
+
+from vex import String
+
+variable title: String = "Du|ne"
+== a type parameter
+platform console
+
+type Page<T> {
+    item: T|
+}
+== no name
+platform console
+
+| return 0
+== a name that nothing has
+platform console
+
+return pag|es

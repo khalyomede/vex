@@ -1,0 +1,100 @@
+== a function that says nothing has the text of its contract
+platform console
+
+from vex import Integer
+
+contract Shape {
+    area(scale: Integer doc "How much larger."): Integer doc "In square meters."
+}
+
+type Square implements Shape {
+    side: Integer
+}
+
+function (square: Square) area(scale: Integer): Integer {
+    return square.side
+}
+
+variable area: Integer = Square(side = 3).ar|ea(scale = 1)
+== and so does its parameter
+platform console
+
+from vex import Integer
+
+contract Shape {
+    area(scale: Integer doc "How much larger."): Integer doc "In square meters."
+}
+
+type Square implements Shape {
+    side: Integer
+}
+
+function (square: Square) area(scale: Integer): Integer {
+    return square.side
+}
+
+variable area: Integer = Square(side = 3).area(sc|ale = 1)
+== a function that has its own text
+platform console
+
+from vex import Integer
+
+contract Shape {
+    area(scale: Integer doc "How much larger."): Integer doc "In square meters."
+}
+
+type Square implements Shape {
+    side: Integer
+}
+
+function (square: Square) area(scale: Integer): Integer doc "Its side, twice." {
+    return square.side
+}
+
+variable area: Integer = Square(side = 3).ar|ea(scale = 1)
+== a function called through its contract
+platform console
+
+from vex import Integer
+
+contract Shape {
+    area(scale: Integer doc "How much larger."): Integer doc "In square meters."
+}
+
+type Drawing {
+    shape: Shape
+}
+
+function (drawing: Drawing) area(): Integer {
+    return drawing.shape.ar|ea(scale = 2)
+}
+== the name of the contract
+platform console
+
+from vex import Integer
+
+contract Shape doc "Something with an area." {
+    area(): Integer
+}
+
+type Square implements Sha|pe {
+    side: Integer
+}
+
+function (square: Square) area(): Integer {
+    return square.side
+}
+== a function that a built-in contract asks for
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import String
+
+type NegativeError implements Error {
+    found: Integer
+}
+
+function (error: NegativeError) mess|age(): String {
+    return "${error.found} is negative."
+}

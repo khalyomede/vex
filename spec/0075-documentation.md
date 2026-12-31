@@ -6,7 +6,7 @@
 
 ## Why
 
-The editor will soon show what a name is, on hover: see [0060](0060-language-server.md). For a built-in, the text comes from the README. For your own code, nothing says which text is documentation, and which one is a note for whoever changes the code: both are written with `//`.
+The editor shows what a name is, on hover: see [0060](0060-language-server.md). For a built-in, the text comes from the README. For your own code, nothing says which text is documentation, and which one is a note for whoever changes the code: both are written with `//`.
 
 ## What it looks like
 

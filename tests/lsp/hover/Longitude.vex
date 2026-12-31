@@ -1,0 +1,11 @@
+module app
+
+from vex import Float
+
+type Longitude doc "How far to the east." {
+    degrees: Float doc "From -180 to 180."
+}
+
+function (longitude: Longitude) is_east(of: Float = 0.0 doc "In degrees."): Float doc "Whether it is on the right." {
+    return longitude.degrees
+}

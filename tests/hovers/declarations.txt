@@ -1,0 +1,139 @@
+== a type
+platform console
+
+from vex import Error
+from vex import Integer
+from vex import String
+
+type LostBookE|rror implements Error doc "The book is not on its shelf." {
+    title: String json "bookTitle"
+    pages: Integer = 100 json "pageCount" sql "page_count" doc "Without the cover."
+}
+== a generic type
+platform console
+
+from vex import List
+
+variable page: Pa|ge<Integer> = Page(items = [1])
+
+type Page<T> doc "A part of a list." {
+    items: List<T> doc "What it holds."
+}
+== a field
+platform console
+
+from vex import Integer
+
+type Book {
+    pag|es: Integer = 100 sql "page_count" doc "Without the cover."
+}
+== an enumerable
+platform console
+
+enumerable She|lf doc "Where a book is kept." {
+    Front doc "Next to the door."
+    Back
+}
+== a variant
+platform console
+
+enumerable Shelf doc "Where a book is kept." {
+    Front doc "Next to the door."
+    Back
+}
+
+variable shelf: Shelf = Shelf.Fr|ont
+== a union
+platform console
+
+from vex import Integer
+
+type Book {
+    pages: Integer
+}
+
+type Record {
+    minutes: Integer
+}
+
+union It|em doc "What a reader brings back." {
+    Book doc "After a month."
+    Record
+}
+== a contract
+platform console
+
+from vex import Integer
+from vex import String
+
+contract Print|able doc "What can be printed." {
+    label(max: Integer): String doc "One line."
+    async send(): Integer
+}
+== a function
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+type Book {
+    pages: Integer
+}
+
+function (book: Book) is_lo|ng(than: Integer = 300 doc "In pages."): Boolean doc "Whether it takes a week." {
+    return book.pages.is_greater_than(value = than)
+}
+== a long one, with a parameter on each line
+platform console
+
+from vex import Boolean
+from vex import Integer
+
+type Book {
+    pages: Integer
+}
+
+async function (book: Book) is_lo|ng(more_pages_than: Integer = 300, less_pages_than: Integer = 900 doc "In pages."): Boolean {
+    return book.pages.is_greater_than(value = more_pages_than)
+}
+== a variable
+platform console
+
+from vex import Integer
+
+variable pag|es: Integer = 1
+== many variants
+platform console
+
+enumerable Lett|er {
+    A
+    B
+    C
+    D
+    E
+    F
+    G
+    H
+    I
+    J
+    K
+    L
+    M
+    N
+    O
+    P
+    Q
+    R
+    S
+    T
+    U
+    V
+}
+== a doc is shown as it is written
+platform console
+
+from vex import Integer
+
+type Bo|ok doc "With *signs*, <b>, [a](b), `code`, 1. and a \ or $x." {
+    pages: Integer
+}

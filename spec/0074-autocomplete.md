@@ -31,7 +31,7 @@ The `|` is the cursor.
 - **A name that is not imported is suggested too**, and choosing it adds its import, at its place in the sorted list. The import is in the code, so nothing is hidden.
 - **An anonymous function is suggested whole**, also when a part of its first line is written: what is there is kept, like the name of a parameter. Once it has a body, only what is missing around the cursor is suggested. For the type of a parameter, or what the function gives, the type wanted comes first.
 - **All the missing arms of a `match` are one suggestion**, the first one. Each arm is one too.
-- **A function is suggested with its signature only.** Texts come with hover, in [0060](0060-language-server.md).
+- **A function is suggested with its signature only.** Its text is shown on hover, in [0060](0060-language-server.md).
 - **Where a name is being chosen, nothing is suggested**: after `variable`, or for a parameter.
 - **Code that is not finished is not a problem.** What is written after the cursor may be missing, and a declaration that cannot be read is left out, without hiding the others.
 - **A mistake in a call does not hide what follows it.** `HttpServer(port = 80)` needs a `Port`, but it is an `HttpServer` whatever it is given, so its functions are suggested after its dot.

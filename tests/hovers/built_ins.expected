@@ -1,0 +1,157 @@
+== a type
+from vex import Li|st
+  ```vex
+  type List<T>
+  ```
+
+  A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](https://github.com/khalyomede/vex/blob/main/README.md#functions), which they call on each item.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#list)
+== a type with fields
+from vex import Dura|tion
+  ```vex
+  type Duration {
+      value: Integer
+      unit: DurationUnit
+  }
+  ```
+
+  A Duration is a length of time, like the pause between two tries: a number, `value`, of a [DurationUnit](https://github.com/khalyomede/vex/blob/main/README.md#durationunit), `unit`. It is never negative, and holds up to about 292,000 years.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#duration)
+== an error
+from vex import Overflow|Error
+  ```vex
+  type OverflowError implements Error
+  ```
+
+  A number is too large for its type.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#built-in-errors)
+== a union of errors
+from vex import FileOpen|Error
+  ```vex
+  union FileOpenError {
+      FileNotFoundError
+      NotAFileError
+      AccessDeniedError
+      UnknownFileSystemError
+  }
+  ```
+
+  What can happen in [writer](https://github.com/khalyomede/vex/blob/main/README.md#writer-file).
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#file-and-folder-errors)
+== a contract
+from vex import Err|or
+  ```vex
+  contract Error {
+      message(): String
+  }
+  ```
+
+  The [contract](https://github.com/khalyomede/vex/blob/main/README.md#contracts) of every error: a type that writes `implements Error` can be the error of a [Result](https://github.com/khalyomede/vex/blob/main/README.md#result). See [Custom errors](https://github.com/khalyomede/vex/blob/main/README.md#custom-errors).
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#error)
+== what has only functions
+from vex import Out|put
+  ```vex
+  Output
+  ```
+
+  Output prints to the console. Writing waits for the outside world, so it is called with `await`.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#output)
+== a function of a value, with the types of this call
+variable shown: List<String> = [1].ma|p(with = function (item: Integer): String { return "${item}" })
+  ```vex
+  function (list: List<Integer>) map(with: function (item: Integer): String): List<String>
+  ```
+
+  Gives a new list, made of what the function gives for each item.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#map-list)
+== an argument
+variable is_long: Boolean = 412.is_greater_than(val|ue = 300)
+  ```vex
+  value: Integer
+  ```
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#is_greater_than-integer)
+== a function of a type
+variable now: Instant = Clock.no|w()
+  ```vex
+  function Clock.now(): Instant
+  ```
+
+  Gives the [Instant](https://github.com/khalyomede/vex/blob/main/README.md#instant) the clock of the computer shows, in microseconds. This clock can be corrected at any time, even backwards: two calls can give the same instant, or an earlier one. Like [Random](https://github.com/khalyomede/vex/blob/main/README.md#random), it changes at each run, so a `new` checked while compiling cannot use it.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#now-clock)
+== a type that is made
+variable port: Port = Po|rt(value = 80)
+  ```vex
+  Port(value: Integer): Result<Port, InvalidPortError>
+  ```
+
+  Where a program listens or connects on a computer: a number from 1 to 65535. An [HttpServer](https://github.com/khalyomede/vex/blob/main/README.md#httpserver), a [Tcp](https://github.com/khalyomede/vex/blob/main/README.md#tcp-1) and a [PostgreSqlConnection](https://github.com/khalyomede/vex/blob/main/README.md#postgresqlconnection) take one.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#port)
+== a variant
+variable is_long: Boolean = Boolean.Tr|ue
+  ```vex
+  Boolean.True
+  ```
+
+  A Boolean is either `Boolean.True` or `Boolean.False`. See [Conditions](https://github.com/khalyomede/vex/blob/main/README.md#conditions).
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#boolean)
+== a variant that holds a value
+Maybe.So|me(first: Integer) -> first
+  ```vex
+  Maybe.Some(value: Integer)
+  ```
+
+  A value that can be missing: `Maybe.Some` holds it, and `Maybe.None` says that there is none. A Maybe has no functions: you read it with [match](https://github.com/khalyomede/vex/blob/main/README.md#conditions). See [Absent values](https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe).
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#maybe)
+== a field
+variable value: Integer = pause.val|ue
+  ```vex
+  value: Integer
+  ```
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#duration)
+== a function with its type
+variable book: Result<Book, JsonError> = "{}".parse_js|on<Book>()
+  ```vex
+  function (text: String) parse_json<Book>(): Result<Book, JsonError>
+  ```
+
+  Reads the text as JSON into the type written after the function's name. It fails with a [JsonError](https://github.com/khalyomede/vex/blob/main/README.md#jsonerror), which says where: `$` is the whole text, `.title` a key, `[2]` the place of an item in its list, like `$.authors[2].born`.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string)
+== a function that every type has
+variable text: String = Book(pages = 1).to_js|on()
+  ```vex
+  function (book: Book) to_json(): String
+  ```
+
+  Writes the value as JSON. Every type with a JSON form has it, built in.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#to_json)
+== a column of a table
+variable long: SqlQuery<Book> = books.where(condition = books.pag|es.is_greater_than(value = 1)).select()
+  ```vex
+  pages: SqlColumn<Book, Integer, Integer> sql "page_count"
+  ```
+
+  Without the cover.
+== a function whose types are those wanted there
+variable all: SqlQuery<Book> = books.sel|ect()
+  ```vex
+  function (table: SqlTable<Book>) select(): SqlQuery<Book>
+  ```
+
+  Ends the query: it reads the columns that are the fields of `Row`. `Row` is found from where the query goes, and each of its fields must be a column of the table, with the same type.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#select-sqltable)
