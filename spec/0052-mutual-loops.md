@@ -15,7 +15,7 @@ The same promise for functions that call each other as their last step.
 C has no portable way to do it, so it costs something:
 
 - a trampoline slows every call;
-- `musttail` of Clang leaves other C compilers out;
+- `musttail` forces the jump, but only with Clang, and GCC from version 15. Where the jump cannot be made, a valid program does not compile: Clang stops on some calls with more than 5 parameters on 32-bit ARM ([bug 73167](https://github.com/llvm/llvm-project/issues/73167), still open on 2026-12-31);
 - merging the functions into one makes the C code much harder to follow.
 
 It would also solve [0062](0062-parse-json-on-a-mac.md).
