@@ -14758,7 +14758,7 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 20. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
 21. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
 22. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-23. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+23. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line, then of the whole run
 24. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
 25. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
 26. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
@@ -14778,11 +14778,10 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 40. [ ] [JSON Lines](spec/0055-json-lines.md)
 41. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
 42. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-43. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-44. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-45. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-46. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-47. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-48. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+43. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+44. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+45. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+46. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+47. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)
