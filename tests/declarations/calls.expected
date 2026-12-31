@@ -1,0 +1,45 @@
+== a function, with the types of this call
+variable shown: Page<String> = page.ma|p(with = function (item: Integer): String { return "${item}" })
+  line 11: function (page: Page<T>) [map]<U>(with: function (item: T): U doc "Called for each item."): Page<U> doc "Another page." {
+== its argument
+variable shown: Page<String> = page.map(wi|th = function (item: Integer): String { return "${item}" })
+  line 11: function (page: Page<T>) map<U>([with]: function (item: T): U doc "Called for each item."): Page<U> doc "Another page." {
+== when the call is not finished
+variable shown: Page<String> = page.ma|p()
+  line 11: function (page: Page<T>) [map]<U>(with: function (item: T): U doc "Called for each item."): Page<U> doc "Another page." {
+== a function of a type
+function Book.sh|ort(pages: Integer = 10 doc "At most 20."): Book doc "One to read tonight." {
+  line 9: function Book.[short](pages: Integer = 10 doc "At most 20."): Book doc "One to read tonight." {
+== a function of a type, called
+variable book: Book = Book.sh|ort()
+  line 9: function Book.[short](pages: Integer = 10 doc "At most 20."): Book doc "One to read tonight." {
+== an argument of a function of a type, with its type arguments
+variable page: Page<Integer> = Page<Integer>.first(it|ems = [1])
+  line 10: function Page<T>.first([items]: List<T> doc "Those of the first page."): Page<T> {
+== when it holds nothing yet
+variable page: Page<Integer> = Page<Integer>.first(it|ems = )
+  line 10: function Page<T>.first([items]: List<T> doc "Those of the first page."): Page<T> {
+== a type made with its fields
+variable book: Book = Bo|ok(pages = 1)
+  line 5: type [Book] doc "What a library lends." {
+== a field given
+variable book: Book = Book(pag|es = 1)
+  line 6: [pages]: Integer = 100 doc "Without the cover."
+== a field given, with its annotations
+variable book: Book = Book(title = "Dune", pag|es = 1)
+  line 8: [pages]: Integer = 100 json "pageCount" sql "page_count" form "page-count" doc "Without the cover."
+== a field given between braces, with its annotations
+return Page { it|ems = [shelf.name] }
+  line 11: [items]: List<T> json "data"
+== a parameter of new, which has none of the annotations of the field
+variable book: Book = Book(tit|le = "Dune")
+  line 9: function Book.new([title]: String doc "At least one letter."): Book {
+== a type made by its new
+variable age: Age = Ag|e(value = 12)
+  line 12: function Age.[new](value: Integer doc "From 0."): Result<Age, EmptyRangeError> {
+== a function that a field holds
+return button.on_cl|ick(clicks = 1)
+  line 6: [on_click]: function (clicks: Integer): Integer doc "Called at each click."
+== what Result.Ok holds
+return Result.Ok(val|ue = book.pages)
+  (nowhere)

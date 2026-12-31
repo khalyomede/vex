@@ -1,3 +1,3 @@
-1 {"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true,"inlayHintProvider":true,"hoverProvider":true,"completionProvider":{"triggerCharacters":[".","(",",","{"]}},"serverInfo":{"name":"vexc"}}}
+1 {"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true,"inlayHintProvider":true,"hoverProvider":true,"definitionProvider":true,"completionProvider":{"triggerCharacters":[".","(",",","{"]}},"serverInfo":{"name":"vexc"}}}
 1501 {"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/main.vex","diagnostics":[]}}
 1 {"jsonrpc":"2.0","id":9,"result":null}

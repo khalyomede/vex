@@ -1,0 +1,11 @@
+module geography
+
+from vex import Float
+
+type Longitude {
+    degrees: Float
+}
+
+function (longitude: Longitude) moved(by: Float doc "Vers l'été 😇.", up_to: Float): Float {
+    return longitude.degrees.plus(value = by).minus(value = up_to)
+}

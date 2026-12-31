@@ -534,6 +534,10 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - `match`, `try` and the other words of the language show nothing, and neither does a type parameter.
   - A `doc` is shown as it is written, and not read as Markdown.
   - 20 fields, variants or types are shown at most, then how many more there are: `HttpStatus` has 58.
+- **Where going to a declaration leads** (2026-12-31), in [its spec](spec/0060-language-server.md): the place that a hover already finds, so both always speak of the same declaration.
+  - A type that is made goes to its `new`, when it has one: this is the function that runs.
+  - Through a contract, it goes to the line of the contract. Refused: going to one of the types that keep it, which would be a guess.
+  - What is built in goes nowhere. Refused: a file made by `vexc` for each built-in, which can only be read. The hover links to the README, which says more.
 - **Only OCaml 5.5 and newer** (2026-12-25). Vex 1.0 will come ready built, so only the project itself builds the source.
 
 - **Built-in types can be written in Vex** (2026-12-29), in `src/library`, a file for each one. A program that imports one is checked with them, as if they were its own, so C, `--run` and the playground do the same with nothing more to write. The compiler only adds what needs the fields of a type. The types that only the library uses have a name with a `_`, which no program can declare: `SqlPart` stays free for yours. Refused: writing them in C and in OCaml, twice the work for each function.

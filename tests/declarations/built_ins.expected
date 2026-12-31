@@ -1,0 +1,57 @@
+== a type
+from vex import Li|st
+  (nowhere)
+== a type with fields
+from vex import Dura|tion
+  (nowhere)
+== an error
+from vex import Overflow|Error
+  (nowhere)
+== a union of errors
+from vex import FileOpen|Error
+  (nowhere)
+== a contract
+from vex import Err|or
+  (nowhere)
+== what has only functions
+from vex import Out|put
+  (nowhere)
+== a function of a value, with the types of this call
+variable shown: List<String> = [1].ma|p(with = function (item: Integer): String { return "${item}" })
+  (nowhere)
+== an argument
+variable is_long: Boolean = 412.is_greater_than(val|ue = 300)
+  (nowhere)
+== a function of a type
+variable now: Instant = Clock.no|w()
+  (nowhere)
+== a type that is made
+variable port: Port = Po|rt(value = 80)
+  (nowhere)
+== a type made from what it does not keep as a field
+variable books: UrlPath = Url|Path(segments = ["books"])
+  (nowhere)
+== a function of its values
+variable is_book: Boolean = UrlPath(segments = ["books", "42"]).starts|_with(value = UrlPath(segments = ["books"]))
+  (nowhere)
+== a variant
+variable is_long: Boolean = Boolean.Tr|ue
+  (nowhere)
+== a variant that holds a value
+Maybe.So|me(first: Integer) -> first
+  (nowhere)
+== a field
+variable value: Integer = pause.val|ue
+  (nowhere)
+== a function with its type
+variable book: Result<Book, JsonError> = "{}".parse_js|on<Book>()
+  (nowhere)
+== a function that every type has
+variable text: String = Book(pages = 1).to_js|on()
+  (nowhere)
+== a column of a table
+variable long: SqlQuery<Book> = books.where(condition = books.pag|es.is_greater_than(value = 1)).select()
+  line 8: [pages]: Integer sql "page_count" doc "Without the cover."
+== a function whose types are those wanted there
+variable all: SqlQuery<Book> = books.sel|ect()
+  (nowhere)

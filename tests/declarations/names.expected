@@ -1,0 +1,57 @@
+== a variable
+return pag|es
+  line 5: variable [pages]: Integer = 412
+== a parameter, with its default and its text
+return pages|_a_day
+  line 9: function (book: Book) days([pages_a_day]: Integer = 40 doc "How many you read.", left: Integer): Integer {
+== the value that a function is called on
+return bo|ok.pages
+  line 9: function ([book]: Book) length(): Integer {
+== a name in an arm
+Result.Ok(total: Integer) -> tot|al
+  line 8: Result.Ok([total]: Integer) -> total
+== a value matched, in the arm of one of its types
+DivisionByZeroError -> err|or.message()
+  line 12: Result.Error([error]: DivisionError) -> match error {
+== a variable in a text
+variable shown: String = "${ti|tle}!"
+  line 5: variable [title]: String = "Dune"
+== a field in a text
+variable shown: String = "${book.ti|tle}!"
+  line 6: [title]: String doc "The one on its cover."
+== a parameter of an anonymous function
+return it|em.is_greater_than(value = 1)
+  line 7: variable long: List<Integer> = [1, 2].filter(where = function ([item]: Integer): Boolean {
+== the same name in two functions
+return it|em
+  line 10: variable longer: List<String> = shown.map(with = function ([item]: String): String {
+== a function that a parameter holds
+return wi|th(pages = book.pages)
+  line 10: function (book: Book) shown([with]: function (pages: Integer doc "Those of the book."): String doc "Writes them."): String {
+== an argument of it
+return with(pa|ges = book.pages)
+  line 10: function (book: Book) shown(with: function ([pages]: Integer doc "Those of the book."): String doc "Writes them."): String {
+== a keyword
+return mat|ch 1 {
+  (nowhere)
+== a function named like a keyword
+variable tags: Set<String> = Set<String>().uni|on(value = Set<String>())
+  (nowhere)
+== a number
+return 1|2
+  (nowhere)
+== a comment
+// The bo|ok.
+  (nowhere)
+== a text
+variable title: String = "Du|ne"
+  (nowhere)
+== a type parameter
+item: T|
+  (nowhere)
+== no name
+| return 0
+  (nowhere)
+== a name that nothing has
+return pag|es
+  (nowhere)

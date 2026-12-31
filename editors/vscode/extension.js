@@ -1,7 +1,7 @@
 // The Vex extension's client for the language server: it starts `vexc --lsp`, sends it
 // the .vex files as they are typed, shows the errors it finds and, in gray while Ctrl+Alt is held, the
 // arguments that calls leave out, and asks it what can be written at the cursor, what the name under
-// the mouse is, and to format.
+// the mouse is, where it is declared, and to format.
 // When the server cannot start or stops, it says so and starts it again by itself.
 // It speaks the Language Server Protocol by hand, so the extension needs no npm package
 // and VS Code runs it from its folder as it is.
@@ -371,6 +371,17 @@ function activate(context) {
           textDocument: { uri: document.uri.toString() },
           position: { line: position.line, character: position.character },
         }).then((found) => found && new vscode.Hover(new vscode.MarkdownString(found.contents.value), rangeOf(found.range)));
+      },
+    }),
+    vscode.languages.registerDefinitionProvider("vex", {
+      provideDefinition(document, position) {
+        if (!server || !server.ready || !isVex(document)) return null;
+        // The place can be in another file that was just typed in.
+        vscode.workspace.textDocuments.filter((other) => timers.has(other.uri.toString())).forEach(change);
+        return request("textDocument/definition", {
+          textDocument: { uri: document.uri.toString() },
+          position: { line: position.line, character: position.character },
+        }).then((found) => found && new vscode.Location(vscode.Uri.parse(found.uri), rangeOf(found.range)));
       },
     }),
     vscode.languages.registerInlayHintsProvider("vex", {

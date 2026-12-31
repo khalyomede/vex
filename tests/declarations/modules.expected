@@ -1,0 +1,30 @@
+== a renamed type
+variable tools: McpSer|ver = McpServer.mcp(name = "a")
+  mcp/Server.vex, line 7: type [Server] doc "Answers over mcp." {
+== the other one
+variable web: Ser|ver = Server.http(name = "a")
+  http/Server.vex, line 7: type [Server] doc "Answers over http." {
+== the name of an import that is renamed
+from mcp import Ser|ver as McpServer
+  mcp/Server.vex, line 7: type [Server] doc "Answers over mcp." {
+== its new name
+from mcp import Server as McpSer|ver
+  mcp/Server.vex, line 7: type [Server] doc "Answers over mcp." {
+== a function of a renamed type
+variable tools: McpServer = McpServer.mc|p(name = "a")
+  mcp/Server.vex, line 12: function Server.[mcp](name: String): Server doc "A server that is idle." {
+== a field whose type this file does not import
+variable tools: McpServer = McpServer(name = "a", mcp_st|ate = 1)
+  mcp/Server.vex, line 9: [mcp_state]: State
+== a variable
+return to|ols
+  line 9: variable [tools]: McpServer = McpServer.mcp(name = "a")
+== a renamed built-in
+variable count: Who|le = 1
+  (nowhere)
+== a name that this file does not import, and that two folders have
+variable server: Sta|te = 1
+  (nowhere)
+== a name that this file does not import, and that one folder has
+variable client: Cli|ent = 1
+  mcp/Client.vex, line 5: type [Client] doc "Asks a server." {

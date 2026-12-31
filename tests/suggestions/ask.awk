@@ -1,6 +1,6 @@
 # The programs of a file of this folder as messages to vexc --lsp, one per line: each program starts
 # after a line like "== after a dot", and is opened alone, then asked what can be written at its |, or
-# with -v method=hover, what the name there is.
+# with -v method=hover, what the name there is, or with -v method=definition, where it is declared.
 function json(text) { gsub(/\\/, "\\\\", text); gsub(/"/, "\\\"", text); return text }
 function ask(    uri) {
   if (count == 0) return

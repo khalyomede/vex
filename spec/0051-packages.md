@@ -4,7 +4,7 @@
 - **Status**: to review
 - **Needs**: [0076](0076-modules-are-folders.md) to import them, [0041](0041-vex-commands.md) for the commands, and perhaps [0023](0023-capabilities.md)
 - **Blocks**: nothing
-- **Related**: [0042](0042-breaking-changes.md)
+- **Related**: [0042](0042-breaking-changes.md), [0060](0060-language-server.md)
 
 ## Why
 
@@ -110,6 +110,11 @@ With no central registry to host: a package comes from GitHub.
 
 Finding a package in `vex_packages` was tried with [0076](0076-modules-are-folders.md#how-hard-it-is): it is a few lines. `vex.json` and the commands were not tried. They are most of the work, and only the commands need the network.
 
+In an editor, hover and [going to a declaration](0060-language-server.md) were tried on 2026-12-31 with packages read this way. From the files of a project, every name went to its line in `vex_packages`. Two functions of `src/vexc.ml` need to know packages:
+
+- `project_files`, which lists the modules of a project, has to list those of `vex_packages` too. This was enough for the files of the project.
+- `project_folder`, which finds the project of a file, has to go up from `vex_packages/claude/mcp/transport` to the project, or to the folder of `vex.json` in the package's own repository. Without it, a file of a package does not find the other files of this package.
+
 It can be built in two steps: `vex_packages` and `vex.json` first, with packages put there by hand, then the commands.
 
 ## Tests
@@ -118,6 +123,7 @@ It can be built in two steps: `vex_packages` and `vex.json` first, with packages
 - The tests of a package, run in its own repository, then in `vex_packages`.
 - What must not compile: a folder in the folder of a package's module, a folder that is not the name in `vex.json`, a package with no `vex.json`, one that is missing.
 - A package that is not formatted, which must compile.
+- Going to a declaration, from the project to a package, and between two files of a package.
 
 ## Questions
 

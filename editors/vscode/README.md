@@ -6,12 +6,13 @@
 - **Every error as you type**: the compiler checks each file as it is, saved or not, and lists every error in the Problems panel, underlined in the code. A file that belongs to a project is checked through the programs that import it, so a change in one file shows the errors it causes in the others.
 - **Autocomplete**: the fields and the functions of a value after its dot, the arguments left in a call, with their default value, every arm missing in a `match`, and the types you can name. Choosing a name that is not imported adds its import.
 - **Hover**: with the mouse over a name, how it is declared, with the types of this call, then its documentation: your `doc "..."`, or the one of the README for what is built in.
+- **Go to Definition**: `Cmd+click` on a name on macOS, `Ctrl+click` elsewhere, or `F12`, opens the line that declares it, in any file of the project.
 - **Default values on demand**: hold `Ctrl+Option` on macOS, `Ctrl+Alt` elsewhere, and each call shows in gray the ones it leaves out, like `Page(number = 1, size = 20)`. To always see them, set `"[vex]": { "editor.inlayHints.enabled": "on" }` in your settings.
 - **Formatting**: "Format Document" puts a file in Vex's one layout, and every `.vex` file is formatted when saved. To turn that off, set `"[vex]": { "editor.formatOnSave": false }` in your settings.
 
 ## Try it
 
-Errors, autocomplete, hover, default values and formatting come from the compiler, `vexc`: [install it](../../README.md#installation) first, or use Docker. The extension runs the command in the `vex.command` setting with `--lsp` after it: `vexc` by default, so `vexc` must be on your `PATH`. Otherwise, set `vex.command` to where it is, like `/usr/local/bin/vexc`.
+Errors, autocomplete, hover, definitions, default values and formatting come from the compiler, `vexc`: [install it](../../README.md#installation) first, or use Docker. The extension runs the command in the `vex.command` setting with `--lsp` after it: `vexc` by default, so `vexc` must be on your `PATH`. Otherwise, set `vex.command` to where it is, like `/usr/local/bin/vexc`.
 
 To run the compiler with Docker Compose, without installing it, set `vex.command` to this, with the path of your copy of the Vex repository:
 
@@ -57,4 +58,4 @@ Publishing to the VS Code Marketplace and to Open VSX needs a publisher account:
 
 The colors come from a TextMate grammar, `syntaxes/vex.tmLanguage.json`, the format that VS Code, GitHub and most highlighters read. It only knows the shape of the code, not its types.
 
-The errors, the suggestions, what a hover shows, the default values and the formatting come from `vexc --lsp`, the compiler's language server. It speaks the Language Server Protocol, which other editors speak too. `extension.js` is the client: it starts the server, sends it each `.vex` file as it is typed, and shows what it answers. It speaks the protocol itself, so the extension has no npm dependencies, and VS Code runs it from its folder as it is.
+The errors, the suggestions, what a hover shows, where a name is declared, the default values and the formatting come from `vexc --lsp`, the compiler's language server. It speaks the Language Server Protocol, which other editors speak too. `extension.js` is the client: it starts the server, sends it each `.vex` file as it is typed, and shows what it answers. It speaks the protocol itself, so the extension has no npm dependencies, and VS Code runs it from its folder as it is.

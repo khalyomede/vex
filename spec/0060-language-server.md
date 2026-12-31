@@ -1,9 +1,9 @@
 # 0060: What a name is, and where it is declared
 
 - **Version**: 0.4
-- **Status**: accepted
+- **Status**: done
 - **Needs**: [0075](0075-documentation.md)
-- **Related**: [0076](0076-modules-are-folders.md)
+- **Related**: [0076](0076-modules-are-folders.md), [0051](0051-packages.md)
 
 ## Why
 
@@ -12,7 +12,7 @@ The editor shows errors, formats and suggests. It did not answer the question as
 ## The idea
 
 - **Hover**: how a name is declared, with its documentation. Done on 2026-12-30.
-- **Going to a declaration**: from a name to the line that declares it.
+- **Going to a declaration**: from a name to the line that declares it. Done on 2026-12-31.
 
 The documentation of your own code is written with `doc`, in [0075](0075-documentation.md). That of a built-in is the one of the README, so it is written once.
 
@@ -39,8 +39,15 @@ The documentation of your own code is written with `doc`, in [0075](0075-documen
 
 - **Through a contract**, it goes to the line of the contract. Going to the types that implement it is another command, for later.
 - **For a built-in**, it goes nowhere: it has no file in the project, and the hover links to the README.
-- `Hover` already knows where each name is declared: this is what finds its `doc`.
 - **A renamed import**, like `Server as McpServer`, goes to the type itself: see [0076](0076-modules-are-folders.md).
+- **A type that is made** goes to its `new`, when it has one, as its hover shows it.
+- **An argument** goes to the parameter, or to the field that it fills.
+- **A name that is declared there** goes to itself.
+- **A word that a hover says nothing of** goes nowhere: a type parameter, or the folder of an import.
+
+### How
+
+`Hover` already finds where each name is declared, for its `doc`. `Hover.declaration` gives this place, and `lsp_declaration` answers `textDocument/definition` with it. The programs of `tests/hovers` are asked both questions: `tests/declarations` has the lines that they lead to.
 
 ## Refused
 

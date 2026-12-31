@@ -1,4 +1,4 @@
-{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true,"inlayHintProvider":true,"hoverProvider":true,"completionProvider":{"triggerCharacters":[".","(",",","{"]}},"serverInfo":{"name":"vexc"}}}
+{"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":{"openClose":true,"change":1,"save":true},"documentFormattingProvider":true,"inlayHintProvider":true,"hoverProvider":true,"definitionProvider":true,"completionProvider":{"triggerCharacters":[".","(",",","{"]}},"serverInfo":{"name":"vexc"}}}
 {"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/geography/City.vex","diagnostics":[]}}
 {"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/geography/CityError.vex","diagnostics":[]}}
 {"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":"file://ROOT/geography/EmptyNameError.vex","diagnostics":[]}}

@@ -1,0 +1,18 @@
+== a function that says nothing has the text of its contract
+variable area: Integer = Square(side = 3).ar|ea(scale = 1)
+  line 13: function (square: Square) [area](scale: Integer): Integer {
+== and so does its parameter
+variable area: Integer = Square(side = 3).area(sc|ale = 1)
+  line 13: function (square: Square) area([scale]: Integer): Integer {
+== a function that has its own text
+variable area: Integer = Square(side = 3).ar|ea(scale = 1)
+  line 13: function (square: Square) [area](scale: Integer): Integer doc "Its side, twice." {
+== a function called through its contract
+return drawing.shape.ar|ea(scale = 2)
+  line 6: [area](scale: Integer doc "How much larger."): Integer doc "In square meters."
+== the name of the contract
+type Square implements Sha|pe {
+  line 5: contract [Shape] doc "Something with an area." {
+== a function that a built-in contract asks for
+function (error: NegativeError) mess|age(): String {
+  line 11: function (error: NegativeError) [message](): String {

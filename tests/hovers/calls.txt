@@ -77,6 +77,36 @@ function Book.short(pages: Integer = 10 doc "At most 20."): Book doc "One to rea
 }
 
 variable book: Book = Book.sh|ort()
+== an argument of a function of a type, with its type arguments
+platform console
+
+from vex import Integer
+from vex import List
+
+type Page<T> {
+    items: List<T>
+}
+
+function Page<T>.first(items: List<T> doc "Those of the first page."): Page<T> {
+    return Page(items = items)
+}
+
+variable page: Page<Integer> = Page<Integer>.first(it|ems = [1])
+== when it holds nothing yet
+platform console
+
+from vex import Integer
+from vex import List
+
+type Page<T> {
+    items: List<T>
+}
+
+function Page<T>.first(items: List<T> doc "Those of the first page."): Page<T> {
+    return Page(items = items)
+}
+
+variable page: Page<Integer> = Page<Integer>.first(it|ems = )
 == a type made with its fields
 platform console
 

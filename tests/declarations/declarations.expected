@@ -1,0 +1,36 @@
+== a type
+type LostBookE|rror implements Error doc "The book is not on its shelf." {
+  line 7: type [LostBookError] implements Error doc "The book is not on its shelf." {
+== a generic type
+variable page: Pa|ge<Integer> = Page(items = [1])
+  line 7: type [Page]<T> doc "A part of a list." {
+== a field
+pag|es: Integer = 100 sql "page_count" doc "Without the cover."
+  line 6: [pages]: Integer = 100 sql "page_count" doc "Without the cover."
+== an enumerable
+enumerable She|lf doc "Where a book is kept." {
+  line 3: enumerable [Shelf] doc "Where a book is kept." {
+== a variant
+variable shelf: Shelf = Shelf.Fr|ont
+  line 4: [Front] doc "Next to the door."
+== a union
+union It|em doc "What a reader brings back." {
+  line 13: union [Item] doc "What a reader brings back." {
+== a contract
+contract Print|able doc "What can be printed." {
+  line 6: contract [Printable] doc "What can be printed." {
+== a function
+function (book: Book) is_lo|ng(than: Integer = 300 doc "In pages."): Boolean doc "Whether it takes a week." {
+  line 10: function (book: Book) [is_long](than: Integer = 300 doc "In pages."): Boolean doc "Whether it takes a week." {
+== a long one, with a parameter on each line
+async function (book: Book) is_lo|ng(more_pages_than: Integer = 300, less_pages_than: Integer = 900 doc "In pages."): Boolean {
+  line 10: async function (book: Book) [is_long](more_pages_than: Integer = 300, less_pages_than: Integer = 900 doc "In pages."): Boolean {
+== a variable
+variable pag|es: Integer = 1
+  line 5: variable [pages]: Integer = 1
+== many variants
+enumerable Lett|er {
+  line 3: enumerable [Letter] {
+== a doc is shown as it is written
+type Bo|ok doc "With *signs*, <b>, [a](b), `code`, 1. and a \ or $x." {
+  line 5: type [Book] doc "With *signs*, <b>, [a](b), `code`, 1. and a \ or $x." {

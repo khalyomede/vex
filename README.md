@@ -355,6 +355,7 @@ While you work on it, `vexc --quick main.vex` [compiles it sooner](#compile-a-pr
 - [Visual Studio Code](#visual-studio-code)
 - [Autocomplete](#autocomplete)
 - [Hover](#hover)
+- [Going to a declaration](#going-to-a-declaration)
 - [Other editors](#other-editors)
 
 #### Visual Studio Code
@@ -365,10 +366,11 @@ The extension in [editors/vscode](editors/vscode) brings:
 - every error as you type, underlined in the code and listed in the Problems panel, even before saving;
 - [autocomplete](#autocomplete): what can come next, and the import it needs;
 - [hover](#hover): what a name is, with its documentation, when the mouse is over it;
+- [going to a declaration](#going-to-a-declaration): from a name to the line that declares it;
 - the [default values](#default-values) that a call leaves out, in gray at its end, while you hold `Ctrl+Option` on macOS, or `Ctrl+Alt` elsewhere;
 - formatting each file when it is saved, once it has no syntax error.
 
-These errors, suggestions, texts, values and formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
+These errors, suggestions, texts, places, values and formatting come from the compiler: [install `vexc`](#installation-from-sources) first, or [build the Docker image](#installation-using-docker-compose).
 
 Then, in VS Code:
 
@@ -423,9 +425,19 @@ With the mouse over a name, the editor shows how it is declared, then what it is
 
 Words like `match` and `try`, and type parameters like `T`, show nothing. As for suggestions, a file does not have to be finished.
 
+#### Going to a declaration
+
+`Cmd+click` on a name, or `Ctrl+click` outside of macOS, opens the line that declares it, in any file of the project. So does `F12`, for the name at the cursor. In VS Code, this is called "Go to Definition". It works on types, functions, fields, variants, arguments and variables:
+
+- **For a type that is made**, like `Longitude(degrees = 2.35)`: its `new`, when it has one. Anywhere else, the name of a type goes to the type.
+- **For an argument**: the parameter of the function, or the field that it fills.
+- **For a function called through a [contract](#contracts)**: the line of the contract, since the type is only known when the program runs.
+- **For an import that has another name**, like `Server as McpServer`: the type itself.
+- **For what is built in**: nowhere, since it has no file in your project. Its [hover](#hover) has a link to this documentation.
+
 #### Other editors
 
-`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, autocomplete, hover, default values and formatting. Setups for Neovim, Zed and Helix are planned.
+`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, autocomplete, hover, declarations, default values and formatting. Setups for Neovim, Zed and Helix are planned.
 
 [Back to Installation](#installation)
 
@@ -14740,51 +14752,50 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 2. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
 3. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
 4. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
-5. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
 
 ### Later
 
-6. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-7. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-8. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-9. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-10. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-11. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-12. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-13. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-14. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-15. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-16. [ ] [Indented JSON](spec/0028-indented-json.md)
-17. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-18. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-19. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-20. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-21. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-22. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-23. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line, then of the whole run
-24. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-25. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-26. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-27. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-28. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-29. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-30. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-31. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-32. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-33. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-34. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-35. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-36. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-37. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
-38. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-39. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-40. [ ] [JSON Lines](spec/0055-json-lines.md)
-41. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-42. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-43. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-44. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-45. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-46. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-47. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+5. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+6. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+7. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+8. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+9. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+10. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+11. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+12. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+13. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+14. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+15. [ ] [Indented JSON](spec/0028-indented-json.md)
+16. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+17. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+18. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+19. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+20. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+21. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+22. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line, then of the whole run
+23. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+24. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+25. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+26. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+27. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+28. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+29. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+30. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+31. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+32. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+33. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+34. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+35. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+36. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
+37. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+38. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+39. [ ] [JSON Lines](spec/0055-json-lines.md)
+40. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+41. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+42. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+43. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+44. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+45. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+46. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

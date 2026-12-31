@@ -1,7 +1,7 @@
 {
   "name": "vex",
   "displayName": "Vex",
-  "description": "Vex for VS Code: highlighting, every error as you type, autocomplete, what a name is on hover, the default values that a call leaves out, and formatting, from the Vex compiler's language server.",
+  "description": "Vex for VS Code: highlighting, every error as you type, autocomplete, what a name is on hover and where it is declared, the default values that a call leaves out, and formatting, from the Vex compiler's language server.",
   "version": "0.3.0",
   "publisher": "vex-lang",
   "engines": {

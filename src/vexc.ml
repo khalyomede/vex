@@ -7523,6 +7523,9 @@ and say_expected ctx env (e : expr) =
   match e.desc with
   | (Call (_, args) | Construct (_, args) | Static (_, _, args) | Method (_, _, args))
     when (not (is_asked e)) && List.exists (fun a -> is_cursor a.arg_name) args -> reached (An_argument e)
+  (* Page<Book>.first(items = ...). Channel<Integer>(capacity = 1) has no function: it says itself what it takes. *)
+  | Static_of (t, m, Some args) when (not (is_asked e)) && Hashtbl.mem ctx.statics (t.tname, m) && List.exists (fun a -> is_cursor a.arg_name) args ->
+      reached (An_argument e)
   | (Var n | Call (n, _) | Construct (n, _) | Variant (n, _, _) | Static (n, _, _)) when is_cursor n -> reached (A_value (wanted ()))
   | Variant (n, m, _) | Static (n, m, _) | Static_of ({ tname = n; _ }, m, _) when is_cursor m -> reached (Of_type (n, wanted ()))
   | Field (x, m) | Method (x, m, _) | Method_of (x, m, _, _) when is_cursor m -> of_value x
@@ -12543,10 +12546,11 @@ module At_cursor = struct
                | Call (n, _) -> Call (n, args)
                | Construct (n, _) -> Construct (n, args)
                | Static (n, m, _) -> Static (n, m, args)
+               | Static_of (t, m, _) -> Static_of (t, m, Some args)
                | Method (x, m, _) -> Method ((if held = None then x else { x with desc = Var "it " }), m, args)
                | desc -> desc
              in
-             let others = match e.desc with Call (_, args) | Construct (_, args) | Static (_, _, args) | Method (_, _, args) -> given args | _ -> [] in
+             let others = match e.desc with Call (_, args) | Construct (_, args) | Static (_, _, args) | Static_of (_, _, Some args) | Method (_, _, args) -> given args | _ -> [] in
              match signature_of ~declared:not_known ctx env call with
              | Some s -> arguments_left s.params others
              | None -> [])
@@ -13156,11 +13160,11 @@ module Hover = struct
         Some { s; shown = (fun _ -> sprintf "%s: %s" m (show_ty held)); from; about = [] }
     | _ -> Option.map (of_signature from) (member_signature ctx env t m)
 
-  let static_called ctx env n m : called option =
+  let static_called ?(known = []) ctx env n m : called option =
     let shown = called_function ~owner:n m in
     match Hashtbl.find_opt ctx.statics (n, m) with
     | Some f when is_own f ->
-        if visible f then Some { s = declared_signature f []; shown; from = Some (f.decl.fpos, A_function f.decl); about = [] } else None
+        if visible f then Some { s = declared_signature f known; shown; from = Some (f.decl.fpos, A_function f.decl); about = [] } else None
     | found ->
         let declared = Option.map (fun (f : Typed.func) -> f.ret) found in
         Option.map
@@ -13201,7 +13205,14 @@ module Hover = struct
             { s = { params = List.map field d.fields; result = None; is_async = false }; shown = (fun _ -> written_declaration (A_type d)); from = Some (d.tdpos, A_type d); about = [] })
           (own_type p n)
     | Static (n, m, _) -> static_called ctx env n m
-    | Static_of (t, m, _) -> static_called ctx env t.tname m
+    | Static_of (t, m, _) ->
+        (* In Page<Book>.first(...), the T of Page is Book. *)
+        let known =
+          match (Hashtbl.find_opt ctx.statics (t.tname, m), quietly (fun () -> resolve ctx.unions t)) with
+          | Some f, Some (T_user (_, given)) when List.compare_lengths f.decl.owner_params given = 0 -> List.combine (List.map fst f.decl.owner_params) given
+          | _ -> []
+        in
+        static_called ~known ctx env t.tname m
     | Method (x, m, _) | Method_of (x, m, _, _) -> Option.bind (type_of ctx env x) (fun t -> method_called ctx env p t m)
     | _ -> None
 
@@ -13581,8 +13592,8 @@ module Hover = struct
     in
     [ code; Option.fold ~none:"" ~some:text s.written; list; words; from_contract; link ] |> List.filter (fun s -> s <> "") |> String.concat "\n\n"
 
-  (* What to show of the word at a place of a file, and where this word is. *)
-  let hover path src at : (typing * said) option =
+  (* What [tell] says of the word at a place of a file, once what it names is found, with its project. *)
+  let of_word path src at (tell : typing -> hovered -> program -> 'a) : 'a option =
     let t = typing_at path src at in
     let word = String.sub src t.first (t.after - t.first) in
     let after_dot = t.first > 0 && src.[t.first - 1] = '.' in
@@ -13590,11 +13601,26 @@ module Hover = struct
     else
       let saved = !todos in
       Fun.protect ~finally:(fun () -> cursor_name := ""; reached_by := None; todos := saved; errors := []; forget ()) @@ fun () ->
-      let in_words (s : said) =
-        let said = in_words_of path in
-        { s with declared = said s.declared; parts = List.map (fun (n, text) -> (said n, text)) s.parts; contract = Option.map said s.contract }
-      in
-      Option.bind (tokens_there t) (name_at t word) |> Option.map (fun (found, p) -> (t, in_words (said_of p found)))
+      Option.bind (tokens_there t) (name_at t word) |> Option.map (fun (found, p) -> tell t found p)
+
+  (* What to show of the word at a place of a file, and where this word is. *)
+  let hover path src at : (typing * said) option =
+    let in_words (s : said) =
+      let said = in_words_of path in
+      { s with declared = said s.declared; parts = List.map (fun (n, text) -> (said n, text)) s.parts; contract = Option.map said s.contract }
+    in
+    of_word path src at (fun t found p -> (t, in_words (said_of p found)))
+
+  (* A place that was read with the name of the cursor in the file, in the file as it is: what comes after
+     this name on its line has moved. *)
+  let in_file (t : typing) (pos : pos) : pos =
+    let longer = String.length !cursor_name - (t.after - t.first) in
+    let moved line col = if line = !cursor_pos.line && col > !cursor_pos.col then col - longer else col in
+    if pos.file <> t.path then pos else { pos with col = moved pos.line pos.col; end_col = moved pos.end_line pos.end_col }
+
+  (* Where the word at a place of a file is declared. What is built in has no file in the project. *)
+  let declaration path src at : pos option =
+    Option.join (of_word path src at (fun t found _ -> match found.at with Some (pos, _) when own pos -> Some (in_file t pos) | _ -> None))
 end
 
 (* ---------- Formatting ---------- *)
@@ -24692,18 +24718,24 @@ let place_at (src : string) at =
   let start = match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0 in
   place_in (String.split_on_char '\n' src) line (at - start + 1)
 
+(* What [find] gives for the place of a file that the editor asks about, and the text of this file. An
+   editor asks at each letter: a mistake of the compiler must not close it, and gives [nothing]. *)
+let lsp_find find ~nothing (path : string) (params : json) =
+  let open At_cursor in
+  let src = try read_file path with Sys_error _ -> "" in
+  let found =
+    try find path src (offset_of src (member "position" params)) with
+    | Stack_overflow | Not_found | Failure _ | Invalid_argument _ | Assert_failure _ | Match_failure _ | Sys_error _ | Compile_error _ | Compile_errors _ | Already_reported
+    | Cursor_on _ | Reached _ | Reached_argument _ | Not_reached _ ->
+        nothing src
+  in
+  (src, found)
+
 (* The answer to textDocument/completion. *)
 let lsp_suggest (path : string) (params : json) =
   let open Suggest in
   let open At_cursor in
-  let src = try read_file path with Sys_error _ -> "" in
-  let { first; after; _ }, around, found =
-    try suggest path src (offset_of src (member "position" params)) with
-    (* An editor asks at each letter: a mistake of the compiler must not close it. *)
-    | Stack_overflow | Not_found | Failure _ | Invalid_argument _ | Assert_failure _ | Match_failure _ | Sys_error _ | Compile_error _ | Compile_errors _ | Already_reported
-    | Cursor_on _ | Reached _ | Reached_argument _ | Not_reached _ ->
-        ({ path; src; first = 0; after = 0 }, None, [])
-  in
+  let src, ({ first; after; _ }, around, found) = lsp_find suggest ~nothing:(fun src -> ({ path; src; first = 0; after = 0 }, None, [])) path params in
   let lines = String.split_on_char '\n' src and place = place_at src in
   let range_of first after = J_obj [ ("start", place first); ("end", place after) ] in
   let range = range_of first after in
@@ -24759,21 +24791,24 @@ let reads_markdown = ref false
 
 (* The answer to textDocument/hover. *)
 let lsp_hover (path : string) (params : json) =
-  let src = try read_file path with Sys_error _ -> "" in
-  match Hover.hover path src (offset_of src (member "position" params)) with
-  | None -> J_null
-  (* Like for what is suggested: a mistake of the compiler must not close it. *)
-  | exception
-      ( Stack_overflow | Not_found | Failure _ | Invalid_argument _ | Assert_failure _ | Match_failure _ | Sys_error _ | Compile_error _ | Compile_errors _ | Already_reported
-      | Cursor_on _ | Reached _ | Reached_argument _ | Not_reached _ ) ->
-      J_null
-  | Some ({ first; after; _ }, said) ->
+  match lsp_find Hover.hover ~nothing:(fun _ -> None) path params with
+  | _, None -> J_null
+  | src, Some ({ first; after; _ }, said) ->
       let place = place_at src in
       J_obj
         [
           ("contents", J_obj [ ("kind", J_str (if !reads_markdown then "markdown" else "plaintext")); ("value", J_str (Hover.shown ~markdown:!reads_markdown said)) ]);
           ("range", J_obj [ ("start", place first); ("end", place after) ]);
         ]
+
+(* The answer to textDocument/definition: the file that declares a name, and the place of the name there. *)
+let lsp_declaration (path : string) (params : json) =
+  match snd (lsp_find Hover.declaration ~nothing:(fun _ -> None) path params) with
+  | None -> J_null
+  | Some pos ->
+      let file = normalize_path pos.file in
+      let at = place_in (String.split_on_char '\n' (try read_file file with Sys_error _ -> "")) in
+      J_obj [ ("uri", J_str (uri_of_path file)); ("range", J_obj [ ("start", at pos.line pos.col); ("end", at pos.end_line pos.end_col) ]) ]
 
 let lsp () =
   set_binary_mode_in stdin true;
@@ -24808,6 +24843,7 @@ let lsp () =
                           ("documentFormattingProvider", J_bool true);
                           ("inlayHintProvider", J_bool true);
                           ("hoverProvider", J_bool true);
+                          ("definitionProvider", J_bool true);
                           ("completionProvider", J_obj [ ("triggerCharacters", J_arr (List.map (fun c -> J_str c) [ "."; "("; ","; "{" ])) ]);
                         ] );
                     ("serverInfo", J_obj [ ("name", J_str "vexc") ]);
@@ -24833,6 +24869,7 @@ let lsp () =
          | "textDocument/formatting" -> reply id (lsp_format (document params))
          | "textDocument/completion" -> reply id (lsp_suggest (document params) params)
          | "textDocument/hover" -> reply id (lsp_hover (document params) params)
+         | "textDocument/definition" -> reply id (lsp_declaration (document params) params)
          | "textDocument/inlayHint" -> reply id (lsp_left_out (document params) (member "range" params))
          | _ when id <> J_null ->
              lsp_send

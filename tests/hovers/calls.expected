@@ -41,6 +41,20 @@ variable book: Book = Book.sh|ort()
   One to read tonight.
 
   - `pages`: At most 20.
+== an argument of a function of a type, with its type arguments
+variable page: Page<Integer> = Page<Integer>.first(it|ems = [1])
+  ```vex
+  items: List<Integer>
+  ```
+
+  Those of the first page.
+== when it holds nothing yet
+variable page: Page<Integer> = Page<Integer>.first(it|ems = )
+  ```vex
+  items: List<Integer>
+  ```
+
+  Those of the first page.
 == a type made with its fields
 variable book: Book = Bo|ok(pages = 1)
   ```vex

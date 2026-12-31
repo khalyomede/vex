@@ -1,0 +1,16 @@
+{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"processId": null, "rootUri": "file://ROOT", "capabilities": {}}}
+{"jsonrpc": "2.0", "method": "initialized", "params": {}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/main.vex", "languageId": "vex", "version": 1, "text": "platform console\n\nfrom vex import Float\nfrom vex import String\n\nfrom geography import Longitude\n\nvariable title: String = \"été 😇\"\nvariable paris: Longitude = Longitude(degrees = 2.35)\nvariable shown: String = \"😇 ${title}\"\nvariable east: Float = paris.moved(by = 1.0, up_to = 180.0)\n\nreturn 0\n"}}}
+{"jsonrpc": "2.0", "id": 2, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "position": {"line": 5, "character": 23}}}
+{"jsonrpc": "2.0", "id": 3, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "position": {"line": 8, "character": 29}}}
+{"jsonrpc": "2.0", "id": 4, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "position": {"line": 9, "character": 32}}}
+{"jsonrpc": "2.0", "id": 5, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "position": {"line": 10, "character": 46}}}
+{"jsonrpc": "2.0", "id": 6, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "position": {"line": 2, "character": 17}}}
+{"jsonrpc": "2.0", "id": 7, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "position": {"line": 5, "character": 6}}}
+{"jsonrpc": "2.0", "id": 8, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "position": {"line": 900, "character": 4}}}
+{"jsonrpc": "2.0", "id": 9, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/missing.vex"}, "position": {"line": 0, "character": 0}}}
+{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {"uri": "file://ROOT/geography/Longitude.vex", "languageId": "vex", "version": 1, "text": "module geography\n\nfrom vex import Float\n\n// Where it is, from east to west.\n\ntype Longitude {\n    degrees: Float\n}\n\nfunction (longitude: Longitude) moved(by: Float doc \"Vers l'été 😇.\", up_to: Float): Float {\n    return longitude.degrees.plus(value = by).minus(value = up_to)\n}\n"}}}
+{"jsonrpc": "2.0", "id": 10, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/main.vex"}, "position": {"line": 5, "character": 23}}}
+{"jsonrpc": "2.0", "id": 11, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://ROOT/geography/Longitude.vex"}, "position": {"line": 11, "character": 22}}}
+{"jsonrpc": "2.0", "id": 12, "method": "shutdown"}
+{"jsonrpc": "2.0", "method": "exit"}
