@@ -1,0 +1,40 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+// stopped by SIGINT after 300 ms
+// The signal comes while the second item waits: the third one never starts, and what the
+// list, the function and the item hold is freed.
+type Host {
+    name: String
+}
+
+async function (host: Host) greet(names: List<String>): Result<Nothing, OutputError> {
+    return await names.each(with = async function (name: String, index: Integer): Result<Nothing, OutputError> {
+        variable line: String = "${host.name} greets ${name}"
+
+        try await Output.log(message = line)
+
+        match index.equals(value = 1) {
+            Boolean.True -> await Clock.sleep(duration = Duration(value = 20, unit = DurationUnit.Seconds))
+            Boolean.False -> Nothing
+        }
+
+        return await Output.log(message = "${line} again")
+    })
+}
+
+return match await Host(name = "Ada").greet(names = ["Grace", "Alan", "Linus"]) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

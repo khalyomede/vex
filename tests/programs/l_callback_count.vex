@@ -11,7 +11,7 @@ function (program: Program) add(a: Integer, b: Integer): Integer {
     return a
 }
 
-variable xs: List<Integer> = [1].map(with = function (a: Integer, b: Integer): Integer {
+variable xs: List<Integer> = [1].map(with = function (a: Integer, b: Integer, c: Integer): Integer {
     return a
 })
 

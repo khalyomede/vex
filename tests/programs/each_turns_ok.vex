@@ -1,0 +1,66 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+
+// Each item of an awaited each counts as a round of return again: once a task went 128 of
+// them without waiting, the others have a turn. So these lines always come in this order.
+type Runner {
+    name: String
+}
+
+function (runner: Runner) doubled(items: List<Integer>, times: Integer): List<Integer> {
+    return match times.equals(value = 0) {
+        Boolean.True -> items
+        Boolean.False -> {
+            variable twice: List<Integer> = items.aggregate(start = items, with = function (item: Integer, all: List<Integer>): List<Integer> {
+                return all.append(value = item)
+            })
+
+            return match times.minus(value = 1) {
+                Result.Ok(left: Integer) -> {
+                    return again runner.doubled(items = twice, times = left)
+                }
+                Result.Error -> twice
+            }
+        }
+    }
+}
+
+// Says each hundredth item, which never waits either.
+async function (runner: Runner) run(items: List<Integer>): Result<Nothing, OutputError> {
+    return await items.each(with = async function (item: Integer, index: Integer): Result<Nothing, OutputError> {
+        variable is_hundredth: Boolean = match index.remainder(value = 100) {
+            Result.Ok(left: Integer) -> left.equals(value = 0)
+            Result.Error -> Boolean.False
+        }
+
+        return match is_hundredth {
+            Boolean.True -> await Output.log(message = "${runner.name}: item ${index}")
+            Boolean.False -> Result.Ok
+        }
+    })
+}
+
+async function (runner: Runner) alternate(): Result<Nothing, OutputError> {
+    variable items: List<Integer> = runner.doubled(items = [1], times = 9)
+    variable other: Task<Result<Nothing, OutputError>> = spawn Runner(name = "second").run(items = items)
+    variable first: Result<Nothing, OutputError> = await Runner(name = "first").run(items = items)
+    variable second: Result<Nothing, OutputError> = await other
+
+    try first
+
+    return second
+}
+
+return match await Runner(name = "both").alternate() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -54,6 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **A chain of calls in an argument** keeps its lines with `vexc --format`, when the arguments are one per line.
 - **`String.line_break()`**, `String.tab()` and `String.carriage_return()`, for a line break or a tab in any text: `lines.join(separator = String.line_break())`. A backslash is still a plain character, so `"C:\notes"` stays a path.
 - **Redirects**, for a request that asks for them: `request.with_redirects(maximum = 5)`. When following one would change your request, or send a password or a cookie to another server, you get a `RedirectError` that says so.
+- **`each`**, to do something for each item of a list, like writing a line: `await lines.each(with = async function (line: String): Result<Nothing, OutputError> { ... })`. It stops at the first error and gives it back, so no error is lost. It replaces a loop with an index and `return again`.
+- **The index of the item**, in `map`, `filter`, `find`, `aggregate` and `each`: `names.map(with = function (name: String, index: Integer): String { ... })`. It comes last, is counted from 0, and a function that does not need it leaves it out.
 
 ### Changed
 

@@ -243,6 +243,33 @@ type Book {
 
 variable books: List<Book> = [Book(pages = 1)]
 variable total: Integer = books.aggregate(start = 0, with = function (|, sum: Integer))
+== the index of the item, when one parameter more is written
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable books: List<Book> = [Book(pages = 1)]
+variable places: List<Integer> = books.map(with = function (book: Book, |))
+== the index of the item, after the total
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable books: List<Book> = [Book(pages = 1)]
+variable total: Integer = books.aggregate(start = 0, with = function (one: Book, sum: Integer, |))
+== given to each
+platform console
+
+type Book {
+    pages: Integer
+}
+
+variable books: List<Book> = [Book(pages = 1)]
+variable checked: Result<Nothing, OverflowError> = books.each(with = |)
 == in a function that another one holds
 platform console
 

@@ -2,6 +2,7 @@
 names.|
   aggregate(start: ..., with: function (item: String, total: ...): ...) -> ... | aggregate(start = $1, with = $2)
   append(value: String) -> List<String> | append(value = $1)
+  each(with: function (item: String): Result<Nothing, ...>) -> Result<Nothing, ...> | each(with = $1)
   equals(value: List<String>) -> Boolean | equals(value = $1)
   filter(with: function (item: String): Boolean) -> List<String> | filter(with = $1)
   find(with: function (item: String): Boolean) -> Maybe<String> | find(with = $1)

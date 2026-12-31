@@ -1,0 +1,28 @@
+hall: everyone fits
+hall: everyone fits
+hall: no room for Linus in hall
+1. Ada
+2. Alan
+all are in
+hall: welcomed
+1. Grace
+hall: no room for Linus in hall
+hall: no room for Dennis in hall
+all are in
+hall: welcomed
+Grace comes in
+Linus waits, Linus in hall
+Ken waits, Ken in hall
+0/0 a
+0/1 b
+0/2 end of 0
+1/0 end of 1
+2/0 c
+2/1 end of 2
+tea
+cake
+spawned
+too
+hall serves Ada
+The task did not end within 50 milliseconds, so it was cancelled.
+exit 0

@@ -163,10 +163,10 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
     // What is sent again, for each status.
     variable statuses: List<String> = ["301", "302", "303", "307", "308"]
 
-    try await site.each(statuses = statuses, at = 0, method = HttpMethod.Get, text = "")
-    try await site.each(statuses = statuses, at = 0, method = HttpMethod.Head, text = "")
-    try await site.each(statuses = statuses, at = 0, method = HttpMethod.Post, text = "hello")
-    try await site.each(statuses = statuses, at = 0, method = HttpMethod.Put, text = "hello")
+    try await site.show_each(statuses = statuses, method = HttpMethod.Get, text = "")
+    try await site.show_each(statuses = statuses, method = HttpMethod.Head, text = "")
+    try await site.show_each(statuses = statuses, method = HttpMethod.Post, text = "hello")
+    try await site.show_each(statuses = statuses, method = HttpMethod.Put, text = "hello")
 
     // Other statuses are answers.
     try await site.show(name = "300", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=300&to=/to".to_url(), text = "").with_redirects(maximum = 5))
@@ -197,22 +197,12 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
     return await site.show(name = "nobody there", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302&to=http://127.0.0.1:18098/to".to_url(), text = "").with_redirects(maximum = 5))
 }
 
-async function (site: Site) each(statuses: List<String>, at: Integer, method: HttpMethod, text: String): Result<Nothing, OutputError> {
-    return match statuses.get(index = at) {
-        Maybe.Some(status: String) -> {
-            variable request: HttpRequest = site.request(method = method, url = site.base.with_path(path = UrlPath(segments = ["from"])).with_query(values = ["status": status, "to": "/to"]), text = text)
+async function (site: Site) show_each(statuses: List<String>, method: HttpMethod, text: String): Result<Nothing, OutputError> {
+    return await statuses.each(with = async function (status: String): Result<Nothing, OutputError> {
+        variable request: HttpRequest = site.request(method = method, url = site.base.with_path(path = UrlPath(segments = ["from"])).with_query(values = ["status": status, "to": "/to"]), text = text)
 
-            try await site.show(name = status, request = request.with_redirects(maximum = 1))
-
-            variable next: Integer = match at.plus(value = 1) {
-                Result.Ok(value: Integer) -> value
-                Result.Error -> 0
-            }
-
-            return again await site.each(statuses = statuses, at = next, method = method, text = text)
-        }
-        Maybe.None -> Result.Ok
-    }
+        return await site.show(name = status, request = request.with_redirects(maximum = 1))
+    })
 }
 
 variable site: Site = Site(base = "http://127.0.0.1:18097".to_url(), statuses = [

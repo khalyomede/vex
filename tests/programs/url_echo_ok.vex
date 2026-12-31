@@ -13,7 +13,6 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
-from vex import Integer
 from vex import InvalidUrlError
 from vex import List
 from vex import Maybe
@@ -70,27 +69,17 @@ async function (site: Site) ask(url: Url): String {
     }
 }
 
-async function (site: Site) each(values: List<String>, index: Integer): Result<Nothing, OutputError> {
-    return match values.get(index = index) {
-        Maybe.Some(value: String) -> {
-            variable url: Url = site.url.with_path(path = UrlPath(segments = ["books", value, "end"])).with_query(values = ["first": value, "last": "end"])
-            variable said: String = await site.ask(url = url)
+async function (site: Site) echo(values: List<String>): Result<Nothing, OutputError> {
+    return await values.each(with = async function (value: String): Result<Nothing, OutputError> {
+        variable url: Url = site.url.with_path(path = UrlPath(segments = ["books", value, "end"])).with_query(values = ["first": value, "last": "end"])
+        variable said: String = await site.ask(url = url)
 
-            try await Output.log(message = said)
-
-            return match index.plus(value = 1) {
-                Result.Ok(next: Integer) -> {
-                    return again await site.each(values = values, index = next)
-                }
-                Result.Error -> Result.Ok
-            }
-        }
-        Maybe.None -> Result.Ok
-    }
+        return await Output.log(message = said)
+    })
 }
 
 async function (site: Site) run(): Result<Nothing, OutputError> {
-    try await site.each(values = [
+    try await site.echo(values = [
         "Dune",
         "a b",
         "a&first=b",
@@ -118,7 +107,7 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
         "...",
         "a/../b",
         ""
-    ], index = 0)
+    ])
 
     // With no path, a server gets "/", and what follows a "#" is not sent.
     variable bare: String = await site.ask(url = site.url)

@@ -19,11 +19,9 @@ from vex import InvalidHeaderError
 from vex import JsonBodyError
 from vex import List
 from vex import Map
-from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
-from vex import OverflowError
 from vex import Port
 from vex import Result
 from vex import ServeError
@@ -31,11 +29,6 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
-
-union TryError {
-    OutputError
-    OverflowError
-}
 
 // Bodies read as JSON, some holding a byte 0, which no String holds: the error says where it
 // is. Others end in the middle of something. ~ stands for the byte 0, and | for a new line.
@@ -99,15 +92,10 @@ async function (trying: Trying) try_one(text: String): String {
     }
 }
 
-async function (trying: Trying) try_all(index: Integer): Result<Nothing, TryError> {
-    return match trying.texts.get(index = index) {
-        Maybe.Some(text: String) -> {
-            try await Output.log(message = await trying.try_one(text = text))
-
-            return again await trying.try_all(index = try index.plus(value = 1))
-        }
-        Maybe.None -> Result.Ok
-    }
+async function (trying: Trying) try_all(): Result<Nothing, OutputError> {
+    return await trying.texts.each(with = async function (text: String): Result<Nothing, OutputError> {
+        return await Output.log(message = await trying.try_one(text = text))
+    })
 }
 
 variable texts: List<String> = """
@@ -165,7 +153,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return HttpResponse.bytes(status = status, content = request.body(), content_type = "application/json")
 })
 
-variable tried: Result<Nothing, TryError> = await Trying(texts = texts).try_all(index = 0)
+variable tried: Result<Nothing, OutputError> = await Trying(texts = texts).try_all()
 
 await stop.now()
 

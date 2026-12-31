@@ -4,7 +4,7 @@ from vex import Li|st
   type List<T>
   ```
 
-  A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](https://github.com/khalyomede/vex/blob/main/README.md#functions), which they call on each item.
+  A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](https://github.com/khalyomede/vex/blob/main/README.md#functions), which they call on each item, in order.
 
   [Read more](https://github.com/khalyomede/vex/blob/main/README.md#list)
 == a type with fields

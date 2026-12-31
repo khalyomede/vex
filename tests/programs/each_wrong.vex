@@ -1,0 +1,65 @@
+platform console
+
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Names {
+    values: List<String>
+}
+
+// Nothing handles the first error.
+async function (names: Names) forgets(): Integer {
+    await names.values.each(with = async function (name: String): Result<Nothing, OutputError> {
+        return await Output.log(message = name)
+    })
+
+    return 1
+}
+
+async function (names: Names) never_reads(): Integer {
+    variable written: Result<Nothing, OutputError> = await names.values.each(with = async function (name: String): Result<Nothing, OutputError> {
+        return await Output.log(message = name)
+    })
+
+    return 1
+}
+
+async function (names: Names) never_awaits(): Result<Nothing, OutputError> {
+    return names.values.each(with = async function (name: String): Result<Nothing, OutputError> {
+        return await Output.log(message = name)
+    })
+}
+
+// What the function gives would be lost.
+function (names: Names) gives_a_value(): Result<Nothing, OverflowError> {
+    return names.values.each(with = function (name: String): Integer {
+        return name.length()
+    })
+}
+
+function (names: Names) gives_a_value_or_fails(): Result<Nothing, OverflowError> {
+    return names.values.each(with = function (name: String): Result<Integer, OverflowError> {
+        return name.length().plus(value = 1)
+    })
+}
+
+function (names: Names) gives_nothing(): Result<Nothing, OverflowError> {
+    return names.values.each(with = function (name: String): Nothing {
+        return Nothing
+    })
+}
+
+function (names: Names) gives_a_task(): Result<Nothing, OutputError> {
+    return names.values.each(with = function (name: String): Task<Result<Nothing, OutputError>> {
+        return spawn Output.log(message = name)
+    })
+}
+
+return 0

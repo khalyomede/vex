@@ -1,0 +1,36 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import String
+
+type Names {
+    values: List<String>
+}
+
+function (names: Names) index_as_text(): List<String> {
+    return names.values.map(with = function (name: String, index: String): String {
+        return "${index}${name}"
+    })
+}
+
+function (names: Names) index_first(): List<String> {
+    return names.values.filter(with = function (index: Integer, name: String): Boolean {
+        return index.is_greater_than(value = 0)
+    })
+}
+
+function (names: Names) index_before_the_total(): String {
+    return names.values.aggregate(start = "", with = function (name: String, index: Integer, total: String): String {
+        return "${total}${index}${name}"
+    })
+}
+
+function (names: Names) one_too_many(): String {
+    return names.values.aggregate(start = "", with = function (name: String, total: String, index: Integer, more: Integer): String {
+        return "${total}${index}${name}${more}"
+    })
+}
+
+return 0

@@ -2090,7 +2090,7 @@ A task is async work that runs alongside the rest of the program. `spawn`, writt
 
 Everything runs on one thread, so the tasks take turns: each time a task waits at an `await`, for the output, for input, or for [`Clock.sleep`](#sleep-clock), another one goes on.
 
-A loop written with [`return again await`](#repeating) may never have to wait, when what it awaits is there each time, like room in a channel. So once a task went 128 rounds without waiting, it gives the others a turn, and goes on after those that are ready. The rounds of all its loops count, one inside the other or one after the other, until it waits. They are counted in rounds, not in time, so the tasks take the same turns each time the program runs. Any other work that does not wait, like a long computation with no `await` in it, or a `map` over a long list, makes the other tasks wait until it is done.
+A loop written with [`return again await`](#repeating) may never have to wait, when what it awaits is there each time, like room in a channel. So once a task went 128 rounds without waiting, it gives the others a turn, and goes on after those that are ready. The rounds of all its loops count, one inside the other or one after the other, until it waits. Each item of an awaited [each](#each-list) is a round too. They are counted in rounds, not in time, so the tasks take the same turns each time the program runs. Any other work that does not wait, like a long computation with no `await` in it, or a `map` over a long list, makes the other tasks wait until it is done.
 
 ```typescript
 from vex import Clock
@@ -3988,6 +3988,29 @@ variable cheap: List<Float> = prices.filter(with = function (price: Float): Bool
 })
 
 variable count: Integer = cheap.length()
+```
+
+To do something for each item, without making a value, use [each](#each-list). It stops at the first error, and gives it back:
+
+```typescript
+from vex import Float
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+
+type Receipt {
+  prices: List<Float>
+}
+
+async function (receipt: Receipt) print(): Result<Nothing, OutputError> {
+  try await receipt.prices.each(with = async function (price: Float): Result<Nothing, OutputError> {
+    return await Output.log(message = "${price} €")
+  })
+
+  return await Output.log(message = "Thank you!")
+}
 ```
 
 For anything else, a function calls itself, each time with a value closer to the end. When calling itself is its last step, it says so with `again`: `return again` starts the function over with the new values, as a loop. It runs in constant memory, however many rounds it takes.
@@ -8101,7 +8124,24 @@ An [enumerable](#enumerables) of the two forms of base64, for [to_base64](#to_ba
 
 #### List
 
-A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](#functions), which they call on each item.
+A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](#functions), which they call on each item, in order.
+
+`map`, `filter`, `find`, `aggregate` and `each` also give the index of the item, counted from 0, to a function that has one more parameter. It always comes last, and a function that does not need it leaves it out.
+
+```typescript
+from vex import Integer
+from vex import List
+from vex import String
+
+variable runners: List<String> = ["Ada", "Grace"]
+
+// ["0: Ada", "1: Grace"]
+variable lanes: List<String> = runners.map(with = function (runner: String, index: Integer): String {
+  return "${index}: ${runner}"
+})
+```
+
+Given an [async function](#async-functions), these five are async too, so they are awaited. Each call starts once the one before it ended: to run them together, see [Tasks](#tasks).
 
 A list is written with its items, `["rust", "go"]`. An empty list is written with what it will hold, `List<String>()`, so its type is always in sight: `[]` does not compile. The same goes for an empty [Map](#map), `Map<String, Integer>()`, and an empty [Set](#set), `Set<String>()`.
 
@@ -8115,6 +8155,7 @@ A list is written with its items, `["rust", "go"]`. An empty list is written wit
 - [map (List)](#map-list)
 - [filter (List)](#filter-list)
 - [aggregate (List)](#aggregate-list)
+- [each (List)](#each-list)
 - [sum (List)](#sum-list)
 - [join (List)](#join-list)
 - [unique (List)](#unique-list)
@@ -8239,6 +8280,7 @@ Gives the first item for which the function gives `Boolean.True`, if there is on
 <!-- skip -->
 ```typescript
 function (list: List<T>) find(with: function (item: T): Boolean): Maybe<T>
+function (list: List<T>) find(with: function (item: T, index: Integer): Boolean): Maybe<T>
 ```
 
 ```typescript
@@ -8287,6 +8329,7 @@ Gives a new list, made of what the function gives for each item.
 <!-- skip -->
 ```typescript
 function (list: List<T>) map(with: function (item: T): U): List<U>
+function (list: List<T>) map(with: function (item: T, index: Integer): U): List<U>
 ```
 
 ```typescript
@@ -8311,6 +8354,7 @@ Gives a new list, with only the items for which the function gives `Boolean.True
 <!-- skip -->
 ```typescript
 function (list: List<T>) filter(with: function (item: T): Boolean): List<T>
+function (list: List<T>) filter(with: function (item: T, index: Integer): Boolean): List<T>
 ```
 
 ```typescript
@@ -8335,6 +8379,7 @@ Combines the items into one value. It starts from `start`, then calls the functi
 <!-- skip -->
 ```typescript
 function (list: List<T>) aggregate(start: U, with: function (item: T, total: U): U): U
+function (list: List<T>) aggregate(start: U, with: function (item: T, total: U, index: Integer): U): U
 ```
 
 ```typescript
@@ -8355,6 +8400,38 @@ variable letters: Integer = words.aggregate(start = 0, with = function (word: St
 ```
 
 When the function returns a Result, `aggregate` stops at the first error, and gives it back.
+
+[Back to List](#list)
+
+##### each (List)
+
+Does something for each item, like writing a line, and makes no value. It stops at the first error, and gives it back.
+
+<!-- skip -->
+```typescript
+function (list: List<T>) each(with: function (item: T): Result<Nothing, E>): Result<Nothing, E>
+function (list: List<T>) each(with: function (item: T, index: Integer): Result<Nothing, E>): Result<Nothing, E>
+```
+
+```typescript
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+variable guests: List<String> = ["Ada", "Grace"]
+
+variable greeted: Result<Nothing, OutputError> = await guests.each(with = async function (guest: String): Result<Nothing, OutputError> {
+  return await Output.log(message = "Hello ${guest}")
+})
+```
+
+- The Result is read like any other, with `match` or `try`, so an error is never lost.
+- The items after an error are left alone. To go on, handle the error inside the function, with a [match that stands alone](#match-that-stands-alone), and return `Result.Ok`.
+- The function gives a `Result<Nothing, ...>`. Any other value would be lost, so it does not compile: [map](#map-list) makes a list of such values, and [aggregate](#aggregate-list) makes one value of them.
+- An empty list gives `Result.Ok`.
 
 [Back to List](#list)
 

@@ -51,6 +51,25 @@ variable total: Integer = books.aggregate(start = 0, with = function (one: Book,
 variable total: Integer = books.aggregate(start = 0, with = function (|, sum: Integer))
   function -> function (item: Book, total: ...): ... | function (book: Book, sum: Integer): ${1:Type} {\n    return $2\n\} + 1: \nfrom vex import Integer\n
   book: Book | book: Book
+== the index of the item, when one parameter more is written
+variable places: List<Integer> = books.map(with = function (book: Book, |))
+  function -> function (item: Book, index: Integer): ... | function (book: Book, index: Integer): ${1:Type} {\n    return $2\n\} + 1: \nfrom vex import Integer\n
+  index: Integer | index: Integer + 1: \nfrom vex import Integer\n
+== the index of the item, after the total
+variable total: Integer = books.aggregate(start = 0, with = function (one: Book, sum: Integer, |))
+  function -> function (item: Book, total: ..., index: Integer): ... | function (one: Book, sum: Integer, index: Integer): ${1:Type} {\n    return $2\n\} + 1: \nfrom vex import Integer\n
+  index: Integer | index: Integer + 1: \nfrom vex import Integer\n
+== given to each
+variable checked: Result<Nothing, OverflowError> = books.each(with = |)
+  function -> function (item: Book): Result<Nothing, ...> | function (book: Book): Result<Nothing, ${1:Type}> {\n    return $2\n\} + 1: \nfrom vex import Nothing\nfrom vex import Result\n
+  books -> List<Book> | books
+  match | match
+  await | await
+  Assert | Assert + 1: \nfrom vex import Assert\n
+  Base64Format | Base64Format + 1: \nfrom vex import Base64Format\n
+  Book(pages: Integer) | Book(pages = $1)
+  Boolean | Boolean + 1: \nfrom vex import Boolean\n
+  ...
 == in a function that another one holds
 variable all: List<Integer> = books.map(with = function (book: Book): Integer { return [1].filter(with = function (|)).length() })
   function -> function (item: Integer): Boolean | function (item: Integer): Boolean {\n    return $1\n\} + 1: \nfrom vex import Boolean\nfrom vex import Integer\n

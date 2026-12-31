@@ -1,0 +1,14 @@
+each_index_wrong.vex:13:60
+This list function gives it the index of the item here, so this parameter must be Integer, not String.
+
+each_index_wrong.vex:19:49
+This list function gives it a String here, so this parameter must be String, not Integer.
+
+each_index_wrong.vex:25:94
+This list function gives it the index of the item here, so this parameter must be Integer, not String.
+
+each_index_wrong.vex:31:54
+This function takes 4 parameters, but this list function gives it 2 values, then the index of the item, which can be left out.
+
+4 errors.
+(does not compile)

@@ -1,0 +1,103 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+// The functions of lists give the index of the item last, when the function takes it.
+type Names {
+    values: List<String>
+}
+
+async function (names: Names) mark(name: String, index: Integer): String {
+    return "${index}${name}"
+}
+
+async function (names: Names) is_second(index: Integer): Boolean {
+    return index.equals(value = 1)
+}
+
+function (names: Names) without_wait(): List<String> {
+    variable numbered: List<String> = names.values.map(with = function (name: String, index: Integer): String {
+        return "${index}${name}"
+    })
+
+    variable rest: List<String> = names.values.filter(with = function (name: String, index: Integer): Boolean {
+        return index.is_greater_than(value = 0)
+    })
+
+    variable second: Maybe<String> = names.values.find(with = function (name: String, index: Integer): Boolean {
+        return index.equals(value = 1)
+    })
+
+    variable text: String = names.values.aggregate(start = "", with = function (name: String, before: String, index: Integer): String {
+        return "${before}${index}${name} "
+    })
+
+    variable places: Result<Integer, OverflowError> = names.values.aggregate(start = 0, with = function (name: String, total: Integer, index: Integer): Result<Integer, OverflowError> {
+        return total.plus(value = index)
+    })
+
+    variable found: String = match second {
+        Maybe.Some(name: String) -> name
+        Maybe.None -> "nobody"
+    }
+
+    variable sum: String = match places {
+        Result.Ok(total: Integer) -> "${total}"
+        Result.Error(error: OverflowError) -> error.message()
+    }
+
+    return [numbered.join(separator = " "), rest.join(separator = " "), found, text, sum]
+}
+
+async function (names: Names) with_wait(): List<String> {
+    variable numbered: List<String> = await names.values.map(with = async function (name: String, index: Integer): String {
+        return await names.mark(name = name, index = index)
+    })
+
+    variable seconds: List<String> = await names.values.filter(with = async function (name: String, index: Integer): Boolean {
+        return await names.is_second(index = index)
+    })
+
+    variable second: Maybe<String> = await names.values.find(with = async function (name: String, index: Integer): Boolean {
+        return await names.is_second(index = index)
+    })
+
+    variable text: String = await names.values.aggregate(start = "", with = async function (name: String, before: String, index: Integer): String {
+        variable marked: String = await names.mark(name = name, index = index)
+
+        return "${before}${marked} "
+    })
+
+    variable found: String = match second {
+        Maybe.Some(name: String) -> name
+        Maybe.None -> "nobody"
+    }
+
+    return [numbered.join(separator = " "), seconds.join(separator = " "), found, text]
+}
+
+async function (names: Names) print(): Result<Nothing, OutputError> {
+    variable lines: List<String> = await names.with_wait()
+
+    try await names.without_wait().each(with = async function (line: String, index: Integer): Result<Nothing, OutputError> {
+        return await Output.log(message = "${index}: ${line}")
+    })
+
+    return await lines.each(with = async function (line: String): Result<Nothing, OutputError> {
+        return await Output.log(message = line)
+    })
+}
+
+return match await Names(values = ["Ada", "Alan", "Grace"]).print() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,181 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+// Something is done for each item, in order, until one gives an error.
+type FullError implements Error {
+    guest: String
+}
+
+function (error: FullError) message(): String {
+    return "no room for ${error.guest}"
+}
+
+type Guest {
+    name: String
+    seats: Integer
+}
+
+type Room {
+    name: String
+}
+
+union WelcomeError {
+    FullError
+    OutputError
+    OverflowError
+}
+
+function (room: Room) check(guest: Guest): Result<Nothing, FullError> {
+    return match guest.seats.is_greater_than(value = 4) {
+        Boolean.True -> Result.Error(value = FullError(guest = "${guest.name} in ${room.name}"))
+        Boolean.False -> Result.Ok
+    }
+}
+
+function (room: Room) shown(checked: Result<Nothing, FullError>): String {
+    return match checked {
+        Result.Ok -> "everyone fits"
+        Result.Error(error: FullError) -> error.message()
+    }
+}
+
+async function (room: Room) print(lines: List<String>): Result<Nothing, OutputError> {
+    return await lines.each(with = async function (line: String): Result<Nothing, OutputError> {
+        return await Output.log(message = "${room.name}: ${line}")
+    })
+}
+
+// The error of the function joins those of the union, and what was done before stays done.
+async function (room: Room) welcome(guests: List<Guest>): Result<Nothing, WelcomeError> {
+    try await guests.each(with = async function (guest: Guest, index: Integer): Result<Nothing, WelcomeError> {
+        variable place: Integer = try index.plus(value = 1)
+
+        try room.check(guest = guest)
+
+        return await Output.log(message = "${place}. ${guest.name}")
+    })
+
+    return await Output.log(message = "all are in")
+}
+
+function (room: Room) told(welcomed: Result<Nothing, WelcomeError>): String {
+    return match welcomed {
+        Result.Ok -> "welcomed"
+        Result.Error(error: WelcomeError) -> match error {
+            FullError -> error.message()
+            OutputError -> "the output failed"
+            OverflowError -> "too many"
+        }
+    }
+}
+
+// To go on after an error, the function handles it.
+async function (room: Room) welcome_all(guests: List<Guest>): Result<Nothing, OutputError> {
+    return await guests.each(with = async function (guest: Guest): Result<Nothing, OutputError> {
+        variable line: String = match room.check(guest = guest) {
+            Result.Ok -> "${guest.name} comes in"
+            Result.Error(error: FullError) -> "${guest.name} waits, ${error.guest}"
+        }
+
+        return await Output.log(message = line)
+    })
+}
+
+// An each inside another one, on lists made by the first.
+async function (room: Room) table(rows: List<List<String>>): Result<Nothing, OutputError> {
+    return await rows.each(with = async function (row: List<String>, line: Integer): Result<Nothing, OutputError> {
+        return await row.append(value = "end of ${line}").each(with = async function (cell: String, column: Integer): Result<Nothing, OutputError> {
+            return await Output.log(message = "${line}/${column} ${cell}")
+        })
+    })
+}
+
+// Waits a little for each item, and longer for a guest with many seats.
+async function (room: Room) serve(guests: List<Guest>): Result<Nothing, OutputError> {
+    return await guests.each(with = async function (guest: Guest): Result<Nothing, OutputError> {
+        variable note: String = "${room.name} serves ${guest.name}"
+
+        match Duration(value = guest.seats, unit = DurationUnit.Seconds) {
+            Result.Ok(long: Duration) -> {
+                await Clock.sleep(duration = long)
+
+                yield Nothing
+            }
+            Result.Error -> Nothing
+        }
+
+        return await Output.log(message = note)
+    })
+}
+
+async function (room: Room) everything(): Result<Nothing, OutputError> {
+    variable small: List<Guest> = [Guest(name = "Ada", seats = 2), Guest(name = "Alan", seats = 1)]
+    variable large: List<Guest> = [Guest(name = "Grace", seats = 2), Guest(name = "Linus", seats = 9), Guest(name = "Ken", seats = 8)]
+    variable first_too_large: List<Guest> = [Guest(name = "Dennis", seats = 5)]
+
+    // No await: each is not only for what waits.
+    variable nobody: Result<Nothing, FullError> = List<Guest>().each(with = function (guest: Guest): Result<Nothing, FullError> {
+        return Result.Error(value = FullError(guest = guest.name))
+    })
+
+    variable checked: Result<Nothing, FullError> = small.each(with = function (guest: Guest): Result<Nothing, FullError> {
+        return room.check(guest = guest)
+    })
+
+    variable refused: Result<Nothing, FullError> = large.each(with = function (guest: Guest, index: Integer): Result<Nothing, FullError> {
+        return match index.equals(value = 2) {
+            Boolean.True -> Result.Error(value = FullError(guest = "the one after the first error"))
+            Boolean.False -> room.check(guest = guest)
+        }
+    })
+
+    try await room.print(lines = [room.shown(checked = nobody), room.shown(checked = checked), room.shown(checked = refused)])
+    try await room.print(lines = List<String>())
+    try await room.print(lines = [room.told(welcomed = await room.welcome(guests = small))])
+    try await room.print(lines = [room.told(welcomed = await room.welcome(guests = large))])
+    try await room.print(lines = [room.told(welcomed = await room.welcome(guests = first_too_large))])
+    try await room.print(lines = [room.told(welcomed = await room.welcome(guests = List<Guest>()))])
+    try await room.welcome_all(guests = large)
+    try await room.table(rows = [["a", "b"], List<String>(), ["c"]])
+
+    variable prices: Map<String, Integer> = ["tea": 3, "cake": 5]
+
+    try await prices.keys().each(with = async function (name: String): Result<Nothing, OutputError> {
+        return await Output.log(message = name)
+    })
+
+    // Spawned, then cancelled while its second item waits.
+    variable printing: Task<Result<Nothing, OutputError>> = spawn ["spawned", "too"].each(with = async function (word: String): Result<Nothing, OutputError> {
+        return await Output.log(message = word)
+    })
+
+    try await printing
+
+    variable serving: Task<Result<Nothing, OutputError>> = spawn room.serve(guests = [Guest(name = "Ada", seats = 0), Guest(name = "Alan", seats = 60)])
+
+    return match await serving(within = Duration(value = 50, unit = DurationUnit.Milliseconds)) {
+        Result.Ok(served: Result<Nothing, OutputError>) -> served
+        Result.Error(error: TimeoutError) -> await Output.log(message = error.message())
+    }
+}
+
+return match await Room(name = "hall").everything() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

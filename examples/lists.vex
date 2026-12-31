@@ -4,7 +4,6 @@ from vex import Boolean
 from vex import Float
 from vex import Integer
 from vex import List
-from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -67,26 +66,22 @@ variable books: List<Book> = [
     Book(title = "Solaris", price = 7.25, pages = 204)
 ]
 
-// An async function given to map makes map async: each call runs after the previous one.
 variable titles: List<String> = books.map(with = function (book: Book): String {
     return book.title
 })
 
-variable announced: List<Result<Nothing, OutputError>> = await titles.map(with = async function (title: String): Result<Nothing, OutputError> {
-    try await Output.log(message = "- ${title}")
-
-    return Result.Ok
+// An async function given to each makes each async: a line is written after the previous one, and
+// the first error stops it.
+variable announced: Result<Nothing, OutputError> = await titles.each(with = async function (title: String): Result<Nothing, OutputError> {
+    return await Output.log(message = "- ${title}")
 })
 
 variable shelf: Shelf = Shelf(books = books)
 
 return match await shelf.report(budget = 10.0) {
-    Result.Ok -> match announced.get(index = 0) {
-        Maybe.Some(first: Result<Nothing, OutputError>) -> match first {
-            Result.Ok -> 0
-            Result.Error -> 1
-        }
-        Maybe.None -> 1
+    Result.Ok -> match announced {
+        Result.Ok -> 0
+        Result.Error -> 1
     }
     Result.Error -> 1
 }

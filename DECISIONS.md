@@ -127,6 +127,11 @@ Refused:
 - **`again` only comes right after `return`**, so it is always the last step, just by the way it is written.
 - **`await` stays written**: `return again await server.tick()`.
 - **A loop that never waits gives the others a turn every 128 rounds** (2026-12-25). Counted in rounds and not in time, so a program does the same thing at each run. A long computation with no `await` still keeps the others waiting.
+- **`each` does something for each item of a list** (2026-12-31), in [its spec](spec/0078-each.md). It gives a `Result<Nothing, ...>`, so its error has to be read, and it stops at the first one, like `aggregate`. To go on after an error, the function handles it, and the code shows it. A function that does not wait is allowed too, to check each item. Each item of an awaited `each` counts as a round, since it replaces loops written with `return again`. An async `map` still gives no turn. Refused:
+  - an `each` that gives `Nothing`, like `forEach` in JavaScript: the error of each `Output.log` would vanish;
+  - a function that gives a value: `each` would drop it, and `map` or `aggregate` keeps it;
+  - a form for what cannot fail, like `socket.close(...)`, until an example needs it. The function names an error that never comes.
+- **The functions of lists give the index last, to a function that takes it** (2026-12-31): `map`, `filter`, `find`, `aggregate` and `each`. A function without this parameter leaves it out, so the programs written before do not change, and the parameter shows it where it is used. In `aggregate`, it comes after the total. Refused: always giving it, since most functions would name an index that they never use.
 
 ## Values
 

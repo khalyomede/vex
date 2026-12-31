@@ -4950,7 +4950,7 @@ let static_functions = function
 
 (* The functions of the values of a built-in type, by its name. *)
 let value_functions_of = function
-  | "List" -> [ "length"; "is_empty"; "equals"; "get"; "first"; "last"; "append"; "map"; "filter"; "find"; "aggregate"; "sum"; "join"; "unique"; "to_map"; "to_set"; "to_path"; "to_json" ]
+  | "List" -> [ "length"; "is_empty"; "equals"; "get"; "first"; "last"; "append"; "map"; "filter"; "find"; "aggregate"; "each"; "sum"; "join"; "unique"; "to_map"; "to_set"; "to_path"; "to_json" ]
   | "Map" -> [ "length"; "is_empty"; "equals"; "get"; "has"; "with"; "without"; "keys"; "values"; "entries"; "to_json" ]
   | "Set" -> [ "length"; "is_empty"; "equals"; "has"; "with"; "without"; "union"; "intersection"; "difference"; "values"; "to_json" ]
   | "Channel" -> [ "receive"; "sender" ]
@@ -6550,6 +6550,12 @@ let only_written (e : expr) = match e.desc with Var n when is_cursor n -> raise 
 
 (* What a list gives to a function: an item, then the total so far. *)
 let named_inputs (inputs : ty list) = List.mapi (fun i t -> ((if i = 0 then "item" else "total"), t)) inputs
+
+(* After them comes the index of the item, which the function can leave out. An editor suggests the
+   function without it, and it alone where a parameter more is written: [index_at_cursor] says
+   whether the function at the cursor can take it. *)
+let index_input = ("index", T_integer)
+let index_at_cursor = ref false
 
 let note_any (e : expr) t =
   match e.desc with Var n -> any_wanted := (String.sub n 4 (String.length n - 4), t) :: !any_wanted | _ -> ()
@@ -9873,7 +9879,7 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
   | "first" | "last" -> none (T_maybe item)
   | "find" ->
       let f = arg [ "with" ] args "with" in
-      let given, r, is_async = callback ~gives:T_boolean ctx env f [ item ] in
+      let given, r, is_async = callback ~gives:T_boolean ~indexed:true ctx env f [ item ] in
       if r <> T_boolean then
         fail f.pos (sprintf "find gives the first item for which its function gives Boolean.True, but this function returns %s." (show_ty r));
       (as_written args [ ("with", given) ], async_if is_async (T_maybe item))
@@ -9916,11 +9922,11 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
           fail e.pos
             (sprintf "Only a List<String> can be joined, but this is a List<%s>. Make texts first, with map." (show_ty t)))
   | "map" ->
-      let given, r, is_async = callback ctx env (arg [ "with" ] args "with") [ item ] in
+      let given, r, is_async = callback ~indexed:true ctx env (arg [ "with" ] args "with") [ item ] in
       (as_written args [ ("with", given) ], async_if is_async (T_list r))
   | "filter" ->
       let f = arg [ "with" ] args "with" in
-      let given, r, is_async = callback ~gives:T_boolean ctx env f [ item ] in
+      let given, r, is_async = callback ~gives:T_boolean ~indexed:true ctx env f [ item ] in
       if r <> T_boolean then
         fail f.pos (sprintf "filter keeps the items for which its function gives Boolean.True, but this function returns %s." (show_ty r));
       (as_written args [ ("with", given) ], async_if is_async (T_list item))
@@ -9932,25 +9938,42 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
       let total_of r = match r with T_result (v, _) -> v | r -> r in
       let given, r, is_async =
         match f.desc with
-        | Lambda { l_params = [ _; (_, _, te) ]; _ } -> callback ctx env f [ item; resolve u te ]
-        | Var n when is_cursor n || is_any f -> callback ctx env f [ item; not_known ]
-        | _ -> callback ctx env f [ item; item ]
+        | Lambda { l_params = _ :: (_, _, te) :: _; _ } -> callback ~indexed:true ctx env f [ item; resolve u te ]
+        | Var n when is_cursor n || is_any f -> callback ~indexed:true ctx env f [ item; not_known ]
+        | _ -> callback ~indexed:true ctx env f [ item; item ]
       in
       let total = total_of r in
       (match f.desc with
-       | Lambda { l_params = [ _; (_, p, te) ]; _ } when resolve u te <> total ->
+       | Lambda { l_params = _ :: (_, p, te) :: _; _ } when resolve u te <> total ->
            fail p
              (sprintf "This function returns the next total, %s, so the total it receives is %s too: this parameter must be %s, not %s."
                 (with_article (show_ty total)) (with_article (show_ty total)) (show_ty total) (show_ty (resolve u te)))
        | _ -> ());
       let start = check ctx env (get "start") total in
       (as_written args [ ("start", start); ("with", given) ], async_if is_async r)
+  (* Only does something for each item: it stops at the first error, which it gives back, so none is
+     lost. Any other value that its function gives would be. *)
+  | "each" -> (
+      let f = arg [ "with" ] args "with" in
+      let given, r, is_async = callback ~gives:(T_result (T_nothing, not_known)) ~indexed:true ctx env f [ item ] in
+      let returned = match f.desc with Lambda l -> l.l_ret.tpos | _ -> f.pos in
+      match r with
+      | T_result (T_nothing, _) -> (as_written args [ ("with", given) ], async_if is_async r)
+      | T_task _ ->
+          fail returned
+            "each would never await these tasks, so their results would be lost. Spawn them with map, and await them:\n\
+             variable pages: List<Task<...>> = urls.map(with = function (url: String): Task<...> { return spawn ... }), then await pages.all()."
+      | _ ->
+          let lost = match r with T_result (v, _) -> sprintf "the %s in this Result" (show_ty v) | _ -> sprintf "this %s" (show_ty r) in
+          fail returned
+            (sprintf "each only does something for each item, so %s would be lost. Return Result<Nothing, ...> instead,\n\
+                      or use map to make a list of these values, or aggregate to make one value of them." lost))
   | _ ->
       fail e.pos
         (did_you_mean m (value_functions_of "List") (sprintf
            "A List has no function \"%s\". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),\n\
             map(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),\n\
-            sum(), join(separator = <String>), unique(), to_map(), to_set()."
+            each(with = <function>), sum(), join(separator = <String>), unique(), to_map(), to_set()."
            m))
 
 (* The functions of a Map. A map never changes: with and without give a new one. *)
@@ -10001,30 +10024,36 @@ and set_method ctx env e callee t m args : Typed.arg list * ty =
            m))
 
 (* An anonymous function given to a list function, a Test, a field or a parameter.
-   It receives [inputs] in order. Gives it, what it returns, and whether it is async. [gives] is
-   what it must return, for who asks at the cursor. *)
-and callback ?(gives = not_known) ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
+   It receives [inputs] in order, then, when [indexed], the index of the item, if it has a parameter
+   more to take it. Gives it, what it returns, and whether it is async. [gives] is what it must
+   return, for who asks at the cursor. *)
+and callback ?(gives = not_known) ?(indexed = false) ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
   let u = ctx.unions in
   let count = List.length inputs in
   let plural = if count = 1 then "1 value" else sprintf "%d values" count in
   let parameters n = if n = 1 then "1 parameter" else sprintf "%d parameters" n in
   let expect_types where (tys : ty list) =
+    let gives = List.map (fun t -> (with_article (show_ty t), t)) inputs @ if List.length tys > count then [ ("the index of the item", snd index_input) ] else [] in
     List.iter2
-      (fun given (input : ty) ->
-        let pos, t = given in
+      (fun (pos, t) (what, (input : ty)) ->
         if not (subtype u input t) then
-          fail pos (sprintf "This list function gives it %s here, so this parameter must be %s, not %s." (with_article (show_ty input)) (show_ty input) (show_ty t)))
-      (List.map2 (fun p t -> (p, t)) where tys) inputs
+          fail pos (sprintf "This list function gives it %s here, so this parameter must be %s, not %s." what (show_ty input) (show_ty t)))
+      (List.combine where tys) gives
   in
   match f.desc with
   | Var _ when !cursor_name <> "" && is_any f ->
       let t = T_func (false, named_inputs inputs, gives) in
       note_any f t;
       (typed f.pos t Typed.Nothing_value, gives, false)
-  | Var n when is_cursor n -> raise (Reached (ctx, env, !type_params, A_value (Some (T_func (false, named_inputs inputs, gives)))))
+  | Var n when is_cursor n ->
+      index_at_cursor := indexed;
+      raise (Reached (ctx, env, !type_params, A_value (Some (T_func (false, named_inputs inputs, gives)))))
   | Lambda l ->
-      if List.length l.l_params <> count then
-        fail f.pos (sprintf "This function takes %s, but this list function gives it %s." (parameters (List.length l.l_params)) plural);
+      let taken = List.length l.l_params in
+      if taken <> count && not (indexed && taken = count + 1) then
+        fail f.pos
+          (sprintf "This function takes %s, but this list function gives it %s%s." (parameters taken) plural
+             (if indexed then ", then the index of the item, which can be left out" else ""));
       let params =
         List.map
           (fun (n, ppos, te) ->
@@ -12732,6 +12761,7 @@ module At_cursor = struct
   (* What the function of this line must take and give, with what is around it. *)
   let wanted_function path tokens (line : first_line) =
     let there = snd tokens.(line.from_token) and before = !cursor_pos in
+    index_at_cursor := false;
     let tokens =
       Array.concat
         [ Array.sub tokens 0 line.from_token; [| (Ident !cursor_name, there) |]; Array.sub tokens line.to_token (Array.length tokens - line.to_token) ]
@@ -12743,7 +12773,9 @@ module At_cursor = struct
     | Some p -> (
         let around = gather path p in
         match reach around.program 20 with
-        | exception Reached (_, env, tparams, A_value (Some (T_func (is_async, params, ret)))) -> Some (around, env, tparams, (is_async, params, ret))
+        | exception Reached (_, env, tparams, A_value (Some (T_func (is_async, params, ret)))) ->
+            let params = if !index_at_cursor && List.length line.written_ones > List.length params then params @ [ index_input ] else params in
+            Some (around, env, tparams, (is_async, params, ret))
         | () | (exception (Reached _ | Reached_argument _ | Not_reached _ | Cursor_on _)) -> None)
 
   (* What to write there, each with what it replaces when it is not only the word at the cursor. *)
@@ -15691,7 +15723,7 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
        parameters and jumps back to vex_again, in the same frame: a loop of any length.
    C cannot resume inside "({ ... })", so a match whose arms await is written as a C block
    storing its value in a field instead (see pause_point), and an awaited map, filter,
-   find or aggregate given an async function has its loop written in the frame
+   find, aggregate or each given an async function has its loop written in the frame
    (gen_list_loop). An async function given as a value, or through a contract, gives the
    frame it started. The top level is vex_main, the first task; vex_loop, in the runtime,
    runs every task's frames one after the other, not on the C stack, and when none is
@@ -18345,6 +18377,7 @@ and gen_list_method fn e receiver m args =
   in
   let i = fresh fn in
   let loop body = sprintf "for (int64_t %s = 0; %s < %s.length; %s++) { %s }" i i l i body in
+  let given xs = with_index (value "with") i xs in
   match m with
   (* A list nothing else uses grows in place, and any other is copied first: either way, it
      is then the new list. *)
@@ -18375,7 +18408,7 @@ and gen_list_method fn e receiver m args =
       let setup, call = gen_callback fn (value "with") in
       let r = fresh fn in
       sprintf "({ %s%s%s %s = { 0 }; %s %s; })" pre setup (c_type rt) r
-        (loop (sprintf "if (%s) { %s.value = %s; break; }" (call [ at i ]) r (boxed fn item (at i))))
+        (loop (sprintf "if (%s) { %s.value = %s; break; }" (call (given [ at i ])) r (boxed fn item (at i))))
         r
   | "to_path" -> sprintf "%svex_path_from_parts(%s.length, (const char **)%s.items)" pre l l
   | "join" ->
@@ -18415,32 +18448,39 @@ and gen_list_method fn e receiver m args =
       let out_t = match rt with T_list t -> c_type t | _ -> assert false in
       let a = fresh fn in
       sprintf "({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); %s (%s){ %s.length, %s }; })" pre setup out_t a l out_t
-        (loop (sprintf "%s[%s] = %s;" a i (call [ at i ])))
+        (loop (sprintf "%s[%s] = %s;" a i (call (given [ at i ]))))
         (c_type rt) l a
   | "filter" ->
       let setup, call = gen_callback fn (value "with") in
       let a = fresh fn and k = fresh fn in
       sprintf "({ %s%s%s *%s = vex_alloc(%s.length * sizeof(%s)); int64_t %s = 0; %s (%s){ %s, vex_fit(%s, %s, %s.length, sizeof(%s)) }; })" pre setup it a l it k
-        (loop (sprintf "if (%s) %s[%s++] = %s;" (call [ at i ]) a k (share fn item (at i))))
+        (loop (sprintf "if (%s) %s[%s++] = %s;" (call (given [ at i ])) a k (share fn item (at i))))
         (c_type lt) k a k l it
   (* The function is given what was made so far, so it can change it in place. *)
   | "aggregate" ->
-      let setup, call = gen_callback fn ~gives_last:true (value "with") in
+      let setup, call = gen_callback fn ~gives_total:true (value "with") in
       let r = fresh fn in
       (match rt with
        | T_result (v, _) ->
            let next = fresh fn in
            let drop = release fn v (r ^ ".value") in
            sprintf "({ %s%s%s %s = { .ok = 1, .value = %s }; %s %s; })" pre setup (c_type rt) r (tmp "start")
-             (loop (sprintf "%s %s = %s; %s%s = %s; if (!%s.ok) break;" (c_type rt) next (call [ at i; hand_over fn v (r ^ ".value") ]) drop r next r))
+             (loop (sprintf "%s %s = %s; %s%s = %s; if (!%s.ok) break;" (c_type rt) next (call (given [ at i; hand_over fn v (r ^ ".value") ])) drop r next r))
              r
        | _ ->
            let next = fresh fn in
            let drop = release fn rt r in
            sprintf "({ %s%s%s %s = %s; %s %s; })" pre setup (c_type rt) r (tmp "start")
-             (loop (sprintf "%s %s = %s; %s%s = %s;" (c_type rt) next (call [ at i; hand_over fn rt r ]) drop r next))
+             (loop (sprintf "%s %s = %s; %s%s = %s;" (c_type rt) next (call (given [ at i; hand_over fn rt r ])) drop r next))
              r)
+  | "each" ->
+      let setup, call = gen_callback fn (value "with") in
+      let r = fresh fn in
+      sprintf "({ %s%s%s %s = { .ok = 1 }; %s %s; })" pre setup (c_type rt) r (loop (sprintf "%s = %s; if (!%s.ok) break;" r (call (given [ at i ])) r)) r
   | _ -> assert false
+
+(* What a list function gives its function, with the index of the item when it takes it. *)
+and with_index (f : expr) index xs = match f.desc with Lambda l when List.length l.l_params > List.length xs -> xs @ [ index ] | _ -> xs
 
 (* ---------- Matches ----------
 
@@ -18554,7 +18594,7 @@ and gen_arm fn ?(owned = []) r = function
    on C expressions. It becomes a C function of its own, given the values it uses
    through a struct. With [heap], for a Test, a field or a parameter, those values go
    on the heap, since the function outlives this code. *)
-and gen_callback fn ?(heap = false) ?(gives_last = false) (f : expr) : string * (string list -> string) =
+and gen_callback fn ?(heap = false) ?(gives_total = false) (f : expr) : string * (string list -> string) =
   let l = match f.desc with Lambda l -> l | _ -> assert false in
   let id = fresh fn in
   let env_t = id ^ "_env" in
@@ -18564,7 +18604,7 @@ and gen_callback fn ?(heap = false) ?(gives_last = false) (f : expr) : string * 
   List.iter (fun (_, t) -> need fn.out t) captures;
   let params = List.map (fun (n, t) -> (n, sub fn t)) l.l_params in
   List.iter (fun (_, t) -> need fn.out t) params;
-  write_callback fn id ~gives_last l ret params captures;
+  write_callback fn id ~gives_total l ret params captures;
   let env_v = fresh fn in
   let init shared = List.map (fun (n, t) -> sprintf ".c_%s = %s" n (if shared then share fn t (var_c fn n) else var_c fn n)) captures in
   (* A stored function outlives this code, so its values go on the heap. *)
@@ -18581,12 +18621,13 @@ and gen_callback fn ?(heap = false) ?(gives_last = false) (f : expr) : string * 
       fun xs -> sprintf "%s(&%s%s)" id env_v (String.concat "" (List.map (fun x -> ", " ^ x) xs)) )
 
 (* The C function id of an anonymous function, and the struct of the values it uses. With
-   [gives_last], its last parameter is given, not lent: the function owns it. *)
-and write_callback fn id ~gives_last l ret params captures =
+   [gives_total], its second parameter, the total of aggregate, is given, not lent: the function
+   owns it. *)
+and write_callback fn id ~gives_total l ret params captures =
   let given =
-    if not gives_last then []
+    if not gives_total then []
     else
-      let n, t = List.nth params (List.length params - 1) in
+      let n, t = List.nth params 1 in
       if counted fn.out t then [ (n, t) ] else []
   in
   (* First, how to release the values it holds: any stored function is released alike. *)
@@ -18742,7 +18783,7 @@ and gives_block fn (call : expr) =
      once the output or the input is ready, then the statement calls them; the other
      built-ins, like those of files, never wait for the loop;
    - Clock.sleep: VEX_SLEEP waits for the time its duration ends, kept in the frame;
-   - map, filter, find and aggregate given an async function: their loop (gen_list_loop).
+   - map, filter, find, aggregate and each given an async function: their loop (gen_list_loop).
    A statement holding a match whose arms await is written as a C block storing the
    match's value in the frame, since C cannot resume inside a value "({ ... })". *)
 and pause_point fn s : writing * string =
@@ -18765,7 +18806,7 @@ and pause_point fn s : writing * string =
       (fn, sprintf "%s = vex_sleep_until(vex_Duration_total(%s));\n  VEX_SLEEP(%d, %s);\n  " until d (point ()) until)
   | Some (_, Async_call { desc = Method (r, "next", _); _ }) when ty_of fn r = T_input_reader ->
       (fn, sprintf "VEX_WAIT_INPUT(%d);\n  " (point ()))
-  | Some (a, Async_call ({ desc = Method (receiver, (("map" | "filter" | "find" | "aggregate") as m), args); _ } as call))
+  | Some (a, Async_call ({ desc = Method (receiver, (("map" | "filter" | "find" | "aggregate" | "each") as m), args); _ } as call))
     when (match ty_of fn receiver with T_list _ -> true | _ -> false) ->
       let code, v = gen_list_loop fn call receiver m args in
       taken_from a v code
@@ -18871,7 +18912,7 @@ and spawn_builtin fn call =
   in
   sprintf "({ %svex_spawn(%s(%s)); })" (String.concat "" (List.map snd temps)) name (String.concat ", " (List.map fst temps))
 
-(* An awaited map, filter, find or aggregate given an async function: its loop is written
+(* An awaited map, filter, find, aggregate or each given an async function: its loop is written
    in the frame, around a resume point, since each call of the function can pause. *)
 and gen_list_loop fn call receiver m args =
   let lt = ty_of fn receiver in
@@ -18884,15 +18925,15 @@ and gen_list_loop fn call receiver m args =
   let at = sprintf "((%s *)%s.items)[%s]" it l i in
   let list = sprintf "%s = %s; " l (gen fn receiver) in
   let start =
-    if m <> "aggregate" then ""
-    else
-      match rt with
-      | T_result _ -> sprintf "%s = (%s){ .ok = 1, .value = %s }; " r (c_type rt) (gen fn (value "start"))
-      | _ -> sprintf "%s = %s; " r (gen fn (value "start"))
+    match (m, rt) with
+    | "aggregate", T_result _ -> sprintf "%s = (%s){ .ok = 1, .value = %s }; " r (c_type rt) (gen fn (value "start"))
+    | "aggregate", _ -> sprintf "%s = %s; " r (gen fn (value "start"))
+    | "each", _ -> sprintf "%s = (%s){ .ok = 1 }; " r (c_type rt)
+    | _ -> ""
   in
   let f = value "with" in
   let cb_ret = match f.desc with Lambda l -> sub fn l.l_ret | _ -> assert false in
-  let setup, call_with = gen_callback fn ~gives_last:(m = "aggregate") f in
+  let setup, call_with = gen_callback fn ~gives_total:(m = "aggregate") f in
   (* The items made so far, by map and filter, and how many filter kept. *)
   let made = match m with "map" | "filter" -> Some (field ((match rt with T_list t -> c_type t | _ -> it) ^ " *")) | _ -> None in
   let kept = if m = "filter" then Some (field "int64_t") else None in
@@ -18914,7 +18955,7 @@ and gen_list_loop fn call receiver m args =
     | _ -> ""
   in
   let n = resume_point ~extra fn in
-  let await_with xs = sprintf "VEX_AWAIT(%d, ({ %s%s; }));" n setup (call_with xs) in
+  let await_with xs = sprintf "VEX_AWAIT(%d, ({ %s%s; }));" n setup (call_with (with_index f i xs)) in
   let take = sprintf "VEX_TAKE(%s)" (async_view fn.out cb_ret) in
   let loop body = sprintf "for (%s = 0; %s < %s.length; %s++) {\n    %s\n  }\n  " i i l i body in
   let code =
@@ -18941,6 +18982,16 @@ and gen_list_loop fn call receiver m args =
                  (c_type rt) take (release fn v (r ^ ".value")) r r)
         | _ ->
             loop (sprintf "%s\n    { %s vex_next = %s; %s%s = vex_next; }" (await_with [ at; hand_over fn rt r ]) (c_type rt) take (release fn rt r) r))
+    (* Each item counts as a round of return again, after which the others may have a turn (see
+       turns.c). A stopped program stops at the next item, whose call is awaited. *)
+    | "each" ->
+        let turn =
+          if not (Lazy.force fn.out.has_tasks) then ""
+          else
+            let n = resume_point ~extra fn in
+            sprintf "\n    if (!--vex_rounds_left) { F->base.frame.state = %d; return vex_give_turn(); case %d:; }" n n
+        in
+        loop (sprintf "%s\n    %s = %s; if (!%s.ok) break;%s" (await_with [ at ]) r take r turn)
     | _ -> assert false
   in
   (list ^ start ^ code ^ release fn lt l ^ "\n  ", r)
@@ -23310,6 +23361,11 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     match fn with
     | V_lambda (l, cenv) -> run_body l.l_body (List.map2 (fun (n, _) v -> (n, v)) l.l_params inputs @ cenv)
     | _ -> failwith "not a function"
+  (* The same for a list function: the index of the item comes last, when the function takes it. *)
+  and apply_at fn i inputs =
+    match fn with
+    | V_lambda (l, _) when List.length l.l_params > List.length inputs -> apply fn (inputs @ [ V_int (Int64.of_int i) ])
+    | _ -> apply fn inputs
   (* What a call to a server gave: a value, or an error with its usual message, or its own. *)
   and given : 'a. ('a -> value) -> ('a, [ `Named of string | `Message of string * string ]) result -> value =
     fun value -> function
@@ -23744,6 +23800,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   and list_method e recv items n m av =
     let arg name = lookup av name in
     let each f = Items.iter f items n in
+    let each_at f = ignore (Items.all_from 0 n (fun i -> f i (Items.get items n i); true)) in
     match m with
     | "length" -> V_int (Int64.of_int n)
     | "is_empty" -> V_bool (n = 0)
@@ -23756,7 +23813,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         let f = arg "with" and found = ref V_none in
         let other i =
           let x = Items.get items n i in
-          not (is_true (apply f [ x ])) || (found := V_some x; false)
+          not (is_true (apply_at f i [ x ])) || (found := V_some x; false)
         in
         ignore (Items.all_from 0 n other);
         !found
@@ -23784,15 +23841,28 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         in
         each (fun x -> total := step !total x);
         !total
-    | "map" -> let f = arg "with" in list_from n (fun i -> apply f [ Items.get items n i ])
-    | "filter" -> let f = arg "with" in list_filled (fun add -> each (fun x -> if is_true (apply f [ x ]) then add x))
+    | "map" -> let f = arg "with" in list_from n (fun i -> apply_at f i [ Items.get items n i ])
+    | "filter" -> let f = arg "with" in list_filled (fun add -> each_at (fun i x -> if is_true (apply_at f i [ x ]) then add x))
     | "aggregate" ->
         let f = arg "with" in
         (* A total that can fail starts as Result.Ok(start), and stops at the first error. *)
         let fallible = match e.ty with T_result _ | T_async (T_result _) -> true | _ -> false in
         let total = ref (if fallible then V_ok (arg "start") else arg "start") in
-        each (fun x -> if not fallible then total := apply f [ x; !total ] else match !total with V_ok t -> total := apply f [ x; t ] | _ -> ());
+        each_at (fun i x -> if not fallible then total := apply_at f i [ x; !total ] else match !total with V_ok t -> total := apply_at f i [ x; t ] | _ -> ());
         !total
+    (* Given an async function, each item is awaited, and counts as a round of return again. *)
+    | "each" ->
+        let f = arg "with" and gives = ref (V_ok V_nothing) in
+        let waits = match e.ty with T_async _ -> true | _ -> false in
+        let went_well i =
+          if waits then stop_point ();
+          gives := apply_at f i [ Items.get items n i ];
+          let ok = match !gives with V_ok _ -> true | _ -> false in
+          if ok && waits then round_ended ();
+          ok
+        in
+        ignore (Items.all_from 0 n went_well);
+        !gives
     | "unique" -> list_of_set (set_filled each)
     | "to_set" -> ( match distinct items 1 n with Some s -> V_ok s | None -> error "DuplicateValueError")
     | "to_map" -> ( match distinct (entries_of items n) 2 n with Some m -> V_ok m | None -> error "DuplicateKeyError")

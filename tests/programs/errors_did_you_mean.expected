@@ -74,7 +74,7 @@ To add one, write in String.vex: function (string: String) lenght(...): Type { .
 errors_did_you_mean.vex:88:24
 A List has no function "lenght". Did you mean 'length'? It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),
 map(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),
-sum(), join(separator = <String>), unique(), to_map(), to_set().
+each(with = <function>), sum(), join(separator = <String>), unique(), to_map(), to_set().
 
 errors_did_you_mean.vex:89:24
 A Map has no function "lenght". Did you mean 'length'? It has: length(), is_empty(), equals(value = <Map>), get(key = <key>), has(key = <key>),

@@ -3,6 +3,7 @@
 - **Version**: later
 - **Status**: outline
 - **Needs**: nothing
+- **Related**: [0078](0078-each.md), a function run on each item of a list
 
 ## Why
 

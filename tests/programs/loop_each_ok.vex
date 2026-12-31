@@ -1,0 +1,90 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+from vex import Task
+
+// Each item makes texts, freed before the next one: 200000 items run in constant memory,
+// awaited or not, also beside another task.
+type EmptyError implements Error {
+    text: String
+}
+
+function (error: EmptyError) message(): String {
+    return "nothing in ${error.text}"
+}
+
+union CountError {
+    EmptyError
+    OutputError
+    OverflowError
+}
+
+type Counter {
+    name: String
+}
+
+function (counter: Counter) check(items: List<Integer>): Result<Nothing, CountError> {
+    return items.each(with = function (item: Integer, index: Integer): Result<Nothing, CountError> {
+        variable next: Integer = try index.plus(value = item)
+        variable text: String = "${counter.name} ${next}"
+
+        return match text.is_empty() {
+            Boolean.True -> Result.Error(value = EmptyError(text = text))
+            Boolean.False -> Result.Ok
+        }
+    })
+}
+
+async function (counter: Counter) label(index: Integer): String {
+    return "${counter.name} ${index}"
+}
+
+async function (counter: Counter) wait(items: List<Integer>): Result<Nothing, CountError> {
+    return await items.each(with = async function (item: Integer, index: Integer): Result<Nothing, CountError> {
+        variable next: Integer = try index.plus(value = item)
+        variable text: String = await counter.label(index = next)
+
+        return match text.is_empty() {
+            Boolean.True -> Result.Error(value = EmptyError(text = text))
+            Boolean.False -> Result.Ok
+        }
+    })
+}
+
+function (counter: Counter) numbers(list: List<Integer>, left: Integer): Result<List<Integer>, OverflowError> {
+    return match left.equals(value = 0) {
+        Boolean.True -> Result.Ok(value = list)
+        Boolean.False -> {
+            return again counter.numbers(list = list.append(value = left), left = try left.minus(value = 1))
+        }
+    }
+}
+
+async function (counter: Counter) count(): Result<Nothing, CountError> {
+    variable items: List<Integer> = try counter.numbers(list = List<Integer>(), left = 200000)
+
+    try counter.check(items = items)
+
+    variable beside: Task<Result<Nothing, CountError>> = spawn counter.wait(items = items)
+    variable here: Result<Nothing, CountError> = await counter.wait(items = items)
+    variable there: Result<Nothing, CountError> = await beside
+
+    try here
+    try there
+
+    return await Output.log(message = "all counted")
+}
+
+return match await Counter(name = "item").count() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
