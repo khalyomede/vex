@@ -1,0 +1,131 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Shop {
+    name: String
+}
+
+// Read in one round, or at the end, is enough.
+function (shop: Shop) price(discount: Maybe<Integer>, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> match discount {
+            Maybe.Some(percent: Integer) -> percent
+            Maybe.None -> 0
+        }
+        Boolean.False -> { return again shop.price(discount = discount, left = 0) }
+    }
+}
+
+// What is collected goes back to who called.
+function (shop: Shop) read(texts: List<String>, index: Integer, numbers: List<Result<Integer, ConversionError>>): List<Result<Integer, ConversionError>> {
+    return match texts.get(index = index) {
+        Maybe.None -> numbers
+        Maybe.Some(text: String) -> {
+            variable next: Integer = match index.plus(value = 1) {
+                Result.Ok(value: Integer) -> value
+                Result.Error -> index
+            }
+
+            return again shop.read(texts = texts, index = next, numbers = numbers.append(value = text.to_integer()))
+        }
+    }
+}
+
+// Two functions that call each other, where one reads it.
+function (shop: Shop) one(order: Result<Integer, ConversionError>, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> shop.other(order = order, left = 0)
+    }
+}
+
+function (shop: Shop) other(order: Result<Integer, ConversionError>, left: Integer): Integer {
+    return match order {
+        Result.Ok(value: Integer) -> value
+        Result.Error -> shop.one(order = order, left = left)
+    }
+}
+
+// Through a variable, a generic function, and a function without a name.
+function (shop: Shop) last<T>(value: T, left: Integer): T {
+    variable next: T = value
+
+    return match left.equals(value = 0) {
+        Boolean.True -> next
+        Boolean.False -> { return again shop.last(value = next, left = 0) }
+    }
+}
+
+function (shop: Shop) told<T>(value: T, tell: function (value: T): String, left: Integer): String {
+    return match left.equals(value = 0) {
+        Boolean.True -> tell(value = value)
+        Boolean.False -> { return again shop.told(value = value, tell = tell, left = 0) }
+    }
+}
+
+// A contract: the function that it calls reads its parameter.
+contract Notice {
+    text(discount: Maybe<Integer>): String
+}
+
+type Mail implements Notice {
+    name: String
+}
+
+function (mail: Mail) text(discount: Maybe<Integer>): String {
+    return match discount {
+        Maybe.Some(percent: Integer) -> "${mail.name}: ${percent} %"
+        Maybe.None -> mail.name
+    }
+}
+
+type Loud implements Notice {
+    notice: Notice
+}
+
+function (loud: Loud) text(discount: Maybe<Integer>): String {
+    variable text: String = loud.notice.text(discount = discount)
+
+    return "${text}!"
+}
+
+variable shop: Shop = Shop(name = "Books")
+variable price: Integer = shop.price(discount = Maybe.Some(value = 10), left = 1)
+variable x: String = "x"
+
+variable wrong: Integer = shop.read(texts = ["1", x, "3", x], index = 0, numbers = List<Result<Integer, ConversionError>>()).filter(with = function (number: Result<Integer, ConversionError>): Boolean {
+    return match number {
+        Result.Ok -> Boolean.False
+        Result.Error -> Boolean.True
+    }
+}).length()
+
+variable one: Integer = shop.one(order = Result.Ok(value = 7), left = 1)
+
+variable last: Integer = match shop.last(value = x.to_integer(), left = 1) {
+    Result.Ok(value: Integer) -> value
+    Result.Error -> 5
+}
+
+variable told: String = shop.told(value = x.to_integer(), tell = function (value: Result<Integer, ConversionError>): String {
+    return match value {
+        Result.Ok -> "right"
+        Result.Error -> "wrong"
+    }
+}, left = 1)
+
+variable loud: Loud = Loud(notice = Mail(name = "Ada"))
+variable text: String = loud.text(discount = Maybe.Some(value = 5))
+
+return match await Output.log(message = "${price} ${wrong} ${one} ${last} ${told} ${text}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

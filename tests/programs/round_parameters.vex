@@ -1,0 +1,122 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+
+type Box<T> {
+    value: T
+}
+
+type Shop {
+    name: String
+}
+
+// A parameter that only goes round is read nowhere: with again, through a variable, in a function
+// that calls itself on the way, between two functions, or in a list that is only counted.
+function (shop: Shop) again_only(order: Result<Integer, ConversionError>, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> { return again shop.again_only(order = order, left = 0) }
+    }
+}
+
+function (shop: Shop) copied(order: Result<Integer, ConversionError>, left: Integer): Integer {
+    variable next: Result<Integer, ConversionError> = order
+
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> { return again shop.copied(order = next, left = 0) }
+    }
+}
+
+function (shop: Shop) middle(order: Result<Integer, ConversionError>, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> [shop.middle(order = order, left = 0)].length()
+    }
+}
+
+function (shop: Shop) one(order: Result<Integer, ConversionError>, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> shop.other(order = order, left = 0)
+    }
+}
+
+function (shop: Shop) other(order: Result<Integer, ConversionError>, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> shop.one(order = order, left = 0)
+    }
+}
+
+function (shop: Shop) collected(orders: List<Result<Integer, ConversionError>>, text: String, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> orders.length()
+        Boolean.False -> { return again shop.collected(orders = orders.append(value = text.to_integer()), text = text, left = 0) }
+    }
+}
+
+function (shop: Shop) by_name(orders: Map<String, Maybe<Integer>>, left: Integer): Integer {
+    return match orders.has(key = "a") {
+        Boolean.True -> 0
+        Boolean.False -> { return again shop.by_name(orders = orders.with(key = "a", value = Maybe.Some(value = 1)), left = 0) }
+    }
+}
+
+async function (shop: Shop) slow(discount: Maybe<Integer>, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> { return again await shop.slow(discount = discount, left = 0) }
+    }
+}
+
+function Shop.opened(name: String, discount: Maybe<Integer>, left: Integer): Shop {
+    return match left.equals(value = 0) {
+        Boolean.True -> Shop(name = name)
+        Boolean.False -> { return again Shop.opened(name = name, discount = discount, left = 0) }
+    }
+}
+
+// A T can be a Result, and the T of a type a Maybe.
+function (shop: Shop) generic<T>(value: T, left: Integer): Integer {
+    return match left.equals(value = 0) {
+        Boolean.True -> 0
+        Boolean.False -> { return again shop.generic(value = value, left = 0) }
+    }
+}
+
+function (box: Box<T>) same(other: T, left: Integer): T {
+    return match left.equals(value = 0) {
+        Boolean.True -> box.value
+        Boolean.False -> { return again box.same(other = other, left = 0) }
+    }
+}
+
+// A contract asks for this parameter, so it stays.
+contract Notice {
+    text(discount: Maybe<Integer>, left: Integer): String
+}
+
+type PhoneNotice implements Notice {
+    name: String
+}
+
+function (notice: PhoneNotice) text(discount: Maybe<Integer>, left: Integer): String {
+    return match left.equals(value = 0) {
+        Boolean.True -> notice.name
+        Boolean.False -> { return again notice.text(discount = discount, left = 0) }
+    }
+}
+
+return match await Output.log(message = "never") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

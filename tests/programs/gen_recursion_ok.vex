@@ -31,7 +31,7 @@ function (pair: Pair<A, B>) turn(left: Integer): Integer {
 
 function (p: P) same<T>(value: T, left: Integer): Integer {
     return match left.equals(value = 0) {
-        Boolean.True -> 0
+        Boolean.True -> [value].length()
         Boolean.False -> { return again p.same(value = value, left = 0) }
     }
 }
@@ -61,7 +61,7 @@ variable results: List<Integer> = [
     p.item(value = 2, left = 1)
 ]
 
-return match results.equals(value = [0, 0, 1, 0]) {
+return match results.equals(value = [0, 1, 1, 0]) {
     Boolean.True -> match tree.size().equals(value = 1) {
         Boolean.True -> 0
         Boolean.False -> 1

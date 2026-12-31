@@ -10770,6 +10770,126 @@ let rec check_tasks (body : Typed.stmt list) =
           (sprintf "The %s %s %s never awaited, and %s result would be lost." (plural left "task" "tasks") (quoted left)
              (plural left "is" "are") (plural left "its" "their"))
 
+(* What messages say of a value that nothing reads. *)
+let what_is_lost = function
+  | T_result _ -> "so its error would be lost"
+  | T_maybe _ -> "so nothing handles its absence"
+  | t when fails t -> "so the errors it holds would be lost"
+  | _ -> "so nothing handles what may be absent in it"
+
+(* How messages name the function that a call calls. *)
+let called_name (c : Typed.call) = if c.callee.on = None then c.callee.of_type ^ "." ^ c.callee.decl.fname else c.callee.decl.fname
+
+(* What a function does with a name: it reads its value, it only counts it, see looks_at_none, or it gives
+   it to another name: a variable, or the parameter of the function with this name that it calls. *)
+type use = Reads | Counts | Gives of (pos * string) * string option
+
+(* A parameter given to another function counts as read, since that one has to read it. So one that only
+   goes round is read nowhere: given to the next round of return again, to a function calling itself, or
+   between two functions that call each other. This follows where each goes, and refuses those. When what
+   goes round is a T that is counted on the way, it is noted in [lost], like in note_lost. [stays]: whether
+   a contract asks for the parameters of this function. *)
+let check_rounds (funcs : Typed.func list) (lost : lost) ~stays =
+  let holds (f : Typed.func) t = to_handle t || List.exists (fun p -> holds_param p t) f.type_params in
+  let known = Hashtbl.create 64 in
+  List.iter (fun (f : Typed.func) -> List.iter (fun (n, t) -> if holds f t then Hashtbl.replace known (f.decl.fpos, n) ()) f.params) funcs;
+  let uses = Hashtbl.create 64 in
+  let uses_of name = Hashtbl.find_all uses name in
+  let follow (f : Typed.func) =
+    let rec expr use (e : Typed.expr) =
+      match e.desc with
+      | Typed.Var n -> Hashtbl.add uses (f.decl.fpos, n) use
+      (* What holds the value, or the same value in another type. *)
+      | List_lit items | Map_lit items -> List.iter (expr use) items
+      | Variant (_, _, Some x) | Boxed (x, _) | Widened (x, _) | Method (x, "reveal", []) -> expr use x
+      | Make (("Entry" | "Secret"), args) -> values use args
+      | Method (({ ty = T_list _ | T_map _; _ } as x), ("append" | "with"), args) -> expr use x; values use args
+      | Field (({ ty = T_entry _; _ } as x), "value") -> expr use x
+      | Field (({ ty = T_entry _; _ } as x), "key") -> expr Counts x
+      | Method (({ ty = T_list _ | T_map _; _ } as x), m, args) when looks_at_none m -> expr Counts x; values Reads args
+      | Match (x, arms) ->
+          expr Reads x;
+          List.iter (fun (a : Typed.arm) -> match a.body with Value b -> expr use b | Block ss -> List.iter (stmt use) ss) arms
+      | Call c | New c ->
+          Option.iter (expr Reads) c.receiver;
+          List.iter
+            (fun (a : Typed.arg) ->
+              let there = (c.callee.decl.fpos, a.arg_name) in
+              expr (if Hashtbl.mem known there then Gives (there, Some (called_name c)) else Reads) a.value)
+            c.args
+      | Text parts -> List.iter (function Typed.Shown x -> expr Reads x | Lit _ -> ()) parts
+      | Lambda l -> List.iter (stmt Reads) l.l_body
+      | _ -> List.iter (expr Reads) (Typed.parts e)
+    and values use args = List.iter (fun (a : Typed.arg) -> expr use a.value) args
+    and stmt use = function
+      | Typed.Variable (n, _, e) -> expr (if holds f e.ty then Gives ((f.decl.fpos, n), None) else Reads) e
+      | Return (_, e) | Expr_stmt e -> expr Reads e
+      | Yield e -> expr use e
+    in
+    List.iter (stmt Reads) f.steps
+  in
+  List.iter follow funcs;
+  let read = Hashtbl.create 64 in
+  let rec spread () =
+    let more = ref false in
+    Hashtbl.iter
+      (fun name use ->
+        if (not (Hashtbl.mem read name)) && (match use with Reads -> true | Counts -> false | Gives (there, _) -> Hashtbl.mem read there) then begin
+          Hashtbl.replace read name ();
+          more := true
+        end)
+      uses;
+    if !more then spread ()
+  in
+  spread ();
+  (* Every name that this one goes to, itself only when it comes back. *)
+  let reached name =
+    let rec go seen name =
+      List.fold_left
+        (fun seen -> function Gives (there, _) when not (List.mem there seen) -> go (there :: seen) there | _ -> seen)
+        seen (uses_of name)
+    in
+    go [] name
+  in
+  (* The functions it is given to, through variables too. *)
+  let rec given_to seen name =
+    List.concat_map
+      (function
+        | Gives (_, Some n) -> [ n ]
+        | Gives (there, None) when not (List.mem there seen) -> given_to (there :: seen) there
+        | _ -> [])
+      (uses_of name)
+  in
+  List.iter
+    (fun (f : Typed.func) ->
+      if not (in_library f.decl.fpos) then
+        List.iter2
+          (fun (n, t) (_, ppos, _) ->
+            let name = (f.decl.fpos, n) in
+            if Hashtbl.mem known name && not (Hashtbl.mem read name) then
+              let through = reached name in
+              if List.mem name through then begin
+                let own = if f.on = None then f.of_type ^ "." ^ f.decl.fname else f.decl.fname in
+                let shown m = sprintf "\"%s\"%s" m (if m = own then " again" else "") in
+                let given = sprintf "it is only given to %s" (String.concat " and " (List.map shown (List.sort_uniq compare (given_to [] name)))) in
+                let counted = List.exists (fun name -> List.mem Counts (uses_of name)) through in
+                let remove = if stays f then "" else ", or remove this parameter" in
+                let refuse why = recover () (fun () -> fail ppos (sprintf "Nothing reads \"%s\": %s, %s.\nRead it%s." n given why remove)) in
+                if to_handle t then refuse (what_is_lost t)
+                else
+                  List.iter
+                    (fun p ->
+                      if holds_param p t then
+                        if not counted then
+                          refuse
+                            (sprintf "and %s can stand for %s" p
+                               (if List.mem_assoc p f.decl.tparams then "a Result, whose error would be lost" else "a Maybe, whose absence would be lost"))
+                        else if not (Hashtbl.mem lost (f.decl.fpos, p)) then Hashtbl.add lost (f.decl.fpos, p) (sprintf "nothing reads \"%s\"" n))
+                    f.type_params
+              end)
+          f.params f.decl.params)
+    funcs
+
 (* What a generic function does with its T can refuse what a call gives it. It may keep a T in the
    field of a type, like Box(value = value), where a Result cannot be. It may also read it nowhere, or
    only count it, which would lose an error or an absence: [lost] says so, as the checker noted it for a
@@ -10784,7 +10904,6 @@ let check_given (funcs : Typed.func list) (main : Typed.stmt list) (lost : lost)
   let functions = List.map (fun (f : Typed.func) -> (f, calls f.steps)) funcs in
   let generic = List.filter (fun ((f : Typed.func), _) -> f.type_params <> []) functions in
   let called (c : Typed.call) p = (c.callee.decl.fpos, p) in
-  let name (c : Typed.call) = if c.callee.on = None then c.callee.of_type ^ "." ^ c.callee.decl.fname else c.callee.decl.fname in
   (* Adds what each function does through those it calls, until there is nothing to add. *)
   let rec spread known through =
     let more = ref false in
@@ -10824,7 +10943,7 @@ let check_given (funcs : Typed.func list) (main : Typed.stmt list) (lost : lost)
           f.steps)
     generic;
   spread kept (fun c made -> subst c.targs made);
-  spread lost (fun c how -> sprintf "it goes to \"%s\", where %s" (name c) how);
+  spread lost (fun c how -> sprintf "it goes to \"%s\", where %s" (called_name c) how);
   let refused test known (c : Typed.call) = List.find_map (fun (p, t) -> if test t then Option.map (fun what -> (p, t, what)) (Hashtbl.find_opt known (called c p)) else None) c.targs in
   List.iter
     (fun (pos, (c : Typed.call)) ->
@@ -10833,17 +10952,12 @@ let check_given (funcs : Typed.func list) (main : Typed.stmt list) (lost : lost)
         (fun (p, t, made) ->
           fail pos
             (sprintf "%s stands for %s in this call, and \"%s\" keeps it in %s.\n%s\nHandle it first, and give what comes out of it." p (show_ty t)
-               (name c) (with_article (show_ty made)) kept_result))
+               (called_name c) (with_article (show_ty made)) kept_result))
         (refused fails kept c);
       Option.iter
         (fun (p, t, how) ->
           fail pos
-            (sprintf "%s stands for %s in this call. In \"%s\", %s, %s.\nHandle it first, and give what comes out of it." p (show_ty t) (name c) how
-               (match t with
-                | T_result _ -> "so its error would be lost"
-                | T_maybe _ -> "so nothing handles its absence"
-                | t when fails t -> "so the errors it holds would be lost"
-                | _ -> "so nothing handles what may be absent in it")))
+            (sprintf "%s stands for %s in this call. In \"%s\", %s, %s.\nHandle it first, and give what comes out of it." p (show_ty t) (called_name c) how (what_is_lost t)))
         (refused to_handle lost c))
     (List.concat_map snd functions @ calls main)
 
@@ -11415,7 +11529,10 @@ and check_program (prog : program) : checked =
   check_growth !generic_uses
     (sprintf "The function \"%s\" calls itself with a larger type each time (%s), so there would be no end of functions to compile.")
     (sprintf "Keep the same type each time: call %s here, not %s.");
-  if !errors = [] then check_given funcs main lost;
+  if !errors = [] then begin
+    check_rounds funcs lost ~stays:(fun f -> asked_by f <> None);
+    check_given funcs main lost
+  end;
   stop_on_errors ();
   { prog; u = unions; funcs; main; methods_tbl; pending = List.rev !pending }
 

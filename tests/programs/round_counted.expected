@@ -1,0 +1,4 @@
+round_counted.vex:25:29
+T stands for Result<Integer, ConversionError> in this call. In "filled", nothing reads "items", so its error would be lost.
+Handle it first, and give what comes out of it.
+(does not compile)

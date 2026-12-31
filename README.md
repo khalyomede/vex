@@ -4926,6 +4926,8 @@ function (shop: Shop) label(order: Result<Integer, ConversionError>): String {
 
 Read it, or remove it. A function that a [contract](#contracts) asks for keeps its parameters, and so does a function without a name: when one changes nothing, both cases [share an arm](#contracts), or a [match that stands alone](#match-that-stands-alone) says that nothing is done with it.
 
+Giving it to another function is enough, since that one reads it. But a parameter that only goes round is read nowhere, so it does not compile: given to the next round of `return again`, or between two functions that call each other.
+
 A type cannot keep a Result in a field, also inside a list, a map or a Maybe: nothing would make sure that its error is handled.
 
 <!-- error -->

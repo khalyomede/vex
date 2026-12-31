@@ -1,0 +1,30 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+type Shop {
+    name: String
+}
+
+// Its list goes round, and is only counted: fine for texts, but it would lose errors.
+function (shop: Shop) filled<T>(items: List<T>, item: T): Integer {
+    return match items.length().is_less_than(value = 3) {
+        Boolean.True -> { return again shop.filled(items = items.append(value = item), item = item) }
+        Boolean.False -> items.length()
+    }
+}
+
+variable shop: Shop = Shop(name = "Books")
+variable text: String = "x"
+variable texts: Integer = shop.filled(items = ["a"], item = text)
+variable numbers: Integer = shop.filled(items = [text.to_integer()], item = text.to_integer())
+
+return match await Output.log(message = "${texts} ${numbers}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

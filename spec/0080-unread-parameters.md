@@ -67,8 +67,10 @@ The compiler follows this through a variable, `first()`, `last()`, `get(...)`, a
 
 Nothing: the library, the examples, the README and the 1607 tests already followed the rule.
 
-## Not covered
+## Added later
 
-- **A parameter only given to the next round** of `return again` counts as read, though no round looks at it.
+- **A `Result` in a field** (2026-12-31): a type can no longer keep one.
+- **The `T` of a generic function** (2027-01-01), which can stand for a `Result`.
+- **A parameter that only goes round** (2027-01-01), like one only given to the next round of `return again`: nothing reads it.
 
-Two others were not covered at first: a `Result` in a field of a type, which can no longer keep one, and the `T` of a generic function. See [the decisions](../DECISIONS.md).
+See [the decisions](../DECISIONS.md).
