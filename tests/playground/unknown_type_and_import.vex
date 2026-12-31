@@ -1,0 +1,8 @@
+platform console
+
+from vex import List
+
+variable books: List<Book> = List<Book>()
+variable title: String = "Dune"
+
+return 0

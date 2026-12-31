@@ -1,0 +1,18 @@
+== check ==
+5:22 Unknown type 'Book'.
+5:35 Unknown type 'Book'.
+6:17 String is a built-in, and a file imports every built-in it names.
+Import it: from vex import String
+left: todos 0, errors 0, unused names 0
+== run ==
+5:22 Unknown type 'Book'.
+5:35 Unknown type 'Book'.
+6:17 String is a built-in, and a file imports every built-in it names.
+Import it: from vex import String
+left: todos 0, errors 0, unused names 0
+== run again ==
+5:22 Unknown type 'Book'.
+5:35 Unknown type 'Book'.
+6:17 String is a built-in, and a file imports every built-in it names.
+Import it: from vex import String
+left: todos 0, errors 0, unused names 0

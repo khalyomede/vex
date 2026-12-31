@@ -52,3 +52,57 @@ variable is_long: Boolean = 412.is_greater_than(tha|n = 300)
 platform console
 
 return 412.pag|es()
+== the body of a response, into a type that does not exist
+platform console
+
+from vex import HttpResponse
+from vex import List
+
+function (book: Book) read(response: HttpResponse): List<Book> {
+    return match response.js|on<List<Book>>() {}
+}
+== the body of a request, into a type that does not exist
+platform console
+
+from vex import HttpRequest
+from vex import Integer
+
+type Library {
+    size: Integer
+}
+
+function (library: Library) read(request: HttpRequest): Integer {
+    return match request.js|on<Book>() {}
+}
+== a form, into a type that does not exist
+platform console
+
+from vex import HttpRequest
+from vex import Integer
+
+type Library {
+    size: Integer
+}
+
+function (library: Library) read(request: HttpRequest): Integer {
+    return match request.fo|rm<Upload>() {}
+}
+== a text, into a type that JSON cannot hold
+platform console
+
+from vex import Integer
+from vex import HttpServer
+
+variable size: Integer = match "{}".parse_js|on<HttpServer>() {}
+== a function that reads JSON, on a value that has none
+platform console
+
+from vex import Integer
+
+variable size: Integer = match 412.parse_js|on<Integer>() {}
+== a function that reads JSON, with two types
+platform console
+
+from vex import Integer
+
+variable size: Integer = match "{}".parse_js|on<Book, Author>() {}

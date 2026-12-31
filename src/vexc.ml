@@ -5144,6 +5144,15 @@ let allowing_channel f =
   channel_here := true;
   Fun.protect ~finally:(fun () -> channel_here := saved) f
 
+(* The message about a type that nothing declares, with the closest of the [names] that exist. *)
+let unknown_type names n =
+  if n <> "" && not (is_upper n.[0]) then
+    let near = match closest_names n names with [] -> [ String.capitalize_ascii n ] | near -> near in
+    sprintf "Types are capitalized. Did you mean %s?" (String.concat " or " (List.map (sprintf "'%s'") near))
+  else if String.length n > 5 && String.ends_with ~suffix:"Error" n then
+    did_you_mean n names (sprintf "Unknown type '%s'. To group errors, declare:\nunion %s {\n    OutputError\n    OverflowError\n}" n n)
+  else did_you_mean n names (sprintf "Unknown type '%s'." n)
+
 let rec resolve (u : unions) (t : type_expr) : ty =
   (* Only the whole type may be a Channel: not a type argument of it. *)
   let here = !channel_here in
@@ -5262,17 +5271,11 @@ and resolve_here (u : unions) (t : type_expr) (here : bool) : ty =
   | "Async" ->
       fail t.tpos
         "Async<...> cannot be written as a type. Declare the function 'async' and give the type of the value it produces after await."
-  | n when n <> "" && not (is_upper n.[0]) ->
-      let near = match closest_names n (type_names u) with [] -> [ String.capitalize_ascii n ] | near -> near in
-      fail t.tpos (sprintf "Types are capitalized. Did you mean %s?" (String.concat " or " (List.map (sprintf "'%s'") near)))
   | n when List.mem n importable && static_functions n <> [] ->
       fail t.tpos
         (sprintf "%s is a name for functions, not a type. Call one of its functions, like %s.%s(...)." n n
            (List.hd (static_functions n)))
-  | n when String.length n > 5 && String.sub n (String.length n - 5) 5 = "Error" ->
-      fail t.tpos
-        (did_you_mean n (type_names u) (sprintf "Unknown type '%s'. To group errors, declare:\nunion %s {\n    OutputError\n    OverflowError\n}" n n))
-  | n -> fail t.tpos (did_you_mean n (type_names u) (sprintf "Unknown type '%s'." n))
+  | n -> fail t.tpos (unknown_type (type_names u) n)
 
 (* A field's type, which may be a function: its parameters are named like any
    function's, and none of its parts is a function itself. *)
@@ -11205,6 +11208,15 @@ module Suggest = struct
     in
     List.filter_map (fun f -> Option.map (fun t -> (f, t)) (quietly (fun () -> field_type u !cursor_pos t f))) names
 
+  (* The error of a function that reads a value into the type written after its name, like the one of
+     text.parse_json<Book>(). *)
+  let reading_error t m =
+    match (t, m) with
+    | T_string, "parse_json" -> Some "JsonError"
+    | (T_http_request | T_http_response), "json" -> Some "JsonBodyError"
+    | T_http_request, "form" -> Some "FormError"
+    | _ -> None
+
   (* The functions and the fields of a value of type t. *)
   let members ctx env t : suggestion list =
     let u = ctx.unions in
@@ -11221,12 +11233,11 @@ module Suggest = struct
       | _ -> value_functions ctx t @ value_functions_of general @ if t = websocket_request then [ "open" ] else []
     in
     let of_function m =
-      match (t, m) with
-      | T_string, "parse_json" | (T_http_request | T_http_response), "json" | T_http_request, "form" ->
-          let error = match m with "json" -> "JsonBodyError" | "form" -> "FormError" | _ -> "JsonError" in
+      match reading_error t m with
+      | Some error ->
           let written = [ As_is (m ^ "<"); To_name "Type"; As_is ">()" ] in
           Some { name = m; takes = "<Type>()"; gives = sprintf "Result<Type, %s>" error; kind = kind_function; rank = 1; written }
-      | _ -> Option.map (callable m) (member_signature ctx env t m)
+      | None -> Option.map (callable m) (member_signature ctx env t m)
     in
     let of_field (f, t) = match t with T_func _ -> None | t -> Some (simple ~gives:(show_ty t) ~rank:0 kind_field f) in
     List.filter_map of_field (value_fields ctx t) @ List.filter_map of_function (List.sort_uniq compare functions)
@@ -11572,9 +11583,16 @@ let check_one_thing (p : program) (name : string) =
     p.funcs
 
 (* Every name a file uses that another file could declare: types, unions and functions,
-   with where each use is. *)
-let names_used (p : program) : (string * pos) list =
+   with where each use is. [on_type] is given each type that is written, without the type
+   parameters, like the T of type Page<T>. *)
+let names_used ?(on_type = fun (_ : type_expr) -> ()) (p : program) : (string * pos) list =
   let acc = ref [] in
+  let params = ref [] in
+  let with_params names f =
+    params := names;
+    f ();
+    params := []
+  in
   (* Each use starts with the name: an error about it underlines the name alone. *)
   let add n pos = acc := (n, first_bytes (String.length n) pos) :: !acc in
   let rec texpr (t : type_expr) =
@@ -11582,7 +11600,9 @@ let names_used (p : program) : (string * pos) list =
      | Some (_, params, ret) ->
          List.iter (fun (_, _, p) -> texpr p) params;
          texpr ret
-     | None -> add t.tname t.tpos);
+     | None ->
+         add t.tname t.tpos;
+         if not (List.mem t.tname !params) then on_type t);
     List.iter texpr t.targs
   in
   let rec expr (e : expr) =
@@ -11638,6 +11658,7 @@ let names_used (p : program) : (string * pos) list =
   in
   List.iter
     (fun d ->
+      with_params (List.map fst d.tparams_decl) @@ fun () ->
       List.iter (fun (i, ipos) -> add i ipos) d.implements;
       List.iter (fun (_, _, t) -> texpr t) d.fields;
       List.iter (fun (_, e) -> expr e) d.field_defaults)
@@ -11652,6 +11673,7 @@ let names_used (p : program) : (string * pos) list =
     p.contracts;
   List.iter
     (fun d ->
+      with_params (List.map fst d.uparams) @@ fun () ->
       List.iter (fun (i, ipos) -> add i ipos) d.uimplements;
       List.iter texpr d.members;
       (* A variant named like a type is a mistake the checker explains: count it as used. *)
@@ -11659,6 +11681,9 @@ let names_used (p : program) : (string * pos) list =
     p.unions;
   List.iter
     (fun f ->
+      (* The T of (page: Page<T>) is one too. *)
+      let of_receiver = match f.owner with Receiver (_, _, t) -> List.map (fun (a : type_expr) -> a.tname) t.targs | Constructor _ | Free -> [] in
+      with_params (of_receiver @ List.map fst (f.owner_params @ f.tparams)) @@ fun () ->
       (match f.owner with Receiver (_, _, t) -> texpr t | Constructor (n, pos) -> add n pos | Free -> ());
       List.iter (fun (_, _, t) -> texpr t) f.params;
       List.iter (fun (_, e) -> expr e) f.defaults;
@@ -11787,6 +11812,27 @@ let check_file_names (p : program) (owner : (string, program) Hashtbl.t) =
       if (not extension) && (not (List.memq i !wrong)) && not (Hashtbl.mem named (if i.from = "vex" then i.name else i.called)) then
         unused_names := (i.at, sprintf "%s is imported but never used. Remove this import." i.called) :: !unused_names)
     p.imports
+
+(* The types that a file writes and that nothing declares, with the message that [resolve] has for them. *)
+let list_unknown_types (p : program) (owner : (string, program) Hashtbl.t) =
+  let declared = Hashtbl.fold (fun n _ names -> if is_upper n.[0] then n :: names else names) owner [] in
+  let names = List.filter (fun n -> n <> "Async") builtin_types @ declared in
+  let is_known n =
+    is_built_in n || is_library_type n || Hashtbl.mem owner n || List.exists (fun (i : import) -> i.name = n || i.called = n) p.imports
+  in
+  let on_type (t : type_expr) = if not (is_known t.tname) then errors := (t.tpos, unknown_type names t.tname) :: !errors in
+  ignore (names_used ~on_type p)
+
+(* Checks the names of every file of a program, and stops when one has a mistake: what a name means is
+   not known without its import. A type that exists nowhere is wrong whatever the imports are, so it is
+   listed too. Without a mistake here, it waits for the checker, to be listed with the errors about types.
+   The imports never used wait for them too, in [unused_names]. *)
+let check_names (files : program list) (owner : (string, program) Hashtbl.t) =
+  List.iter (fun p -> check_file_names p owner) files;
+  if !errors <> [] then begin
+    List.iter (fun p -> list_unknown_types p owner) files;
+    stop_on_errors_and_unused ()
+  end
 
 (* ---------- Inner names ---------- *)
 
@@ -12124,10 +12170,7 @@ let load (main_path : string) : program =
         (declared_names p))
     all;
   errors := [];
-  List.iter (fun p -> check_file_names p owner) all;
-  (* Every mistake in the imports of every file, before checking what the names mean. Those
-     never used wait for the errors of the program, in [unused_names]. *)
-  if !errors <> [] then stop_on_errors_and_unused ();
+  check_names all owner;
   let all = with_inner_names all in
   with_built_in_types
   {
@@ -13281,7 +13324,13 @@ module Hover = struct
       match e with
       | Some { desc = Method_of (_, _, types, _); _ } when member_signature ctx env t word = None ->
           (* text.parse_json<Book>(), which nothing can be asked without its type. *)
-          let gives = match Option.bind e (fun e -> quietly (fun () -> infer ctx env e)) with Some x -> show_ty x.ty | None -> "..." in
+          let gives =
+            match (Option.bind e (fun e -> quietly (fun () -> infer ctx env e)), types, reading_error t word) with
+            | Some x, _, _ -> show_ty x.ty
+            (* The type that is written can have a mistake, or not exist yet. *)
+            | None, [ read ], Some error -> sprintf "Result<%s, %s>" (written_type read) error
+            | None, _, _ -> "..."
+          in
           let general = general_name t in
           let types = String.concat ", " (List.map written_type types) in
           Some { code = sprintf "function (%s: %s) %s<%s>(): %s" (receiver_name general) (show_ty t) word types gives; at = None; titles = titles_of t word; is_part = false }
@@ -24071,8 +24120,7 @@ let checked_page (name : string) (src : string) : checked option =
     main.imports;
   let owner = Hashtbl.create 16 in
   List.iter (fun n -> Hashtbl.replace owner n main) (declared_names main);
-  check_file_names main owner;
-  if !errors <> [] then stop_on_errors_and_unused ();
+  check_names [ main ] owner;
   let main = List.hd (with_inner_names [ main ]) in
   recover None (fun () ->
       let c = check (with_built_in_types main) in

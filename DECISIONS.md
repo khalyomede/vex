@@ -516,6 +516,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - A bracket that is never closed is shown where it opens.
   - 20 errors are shown for each file at most, then how many are left out: a file that is not Vex could give hundreds.
   - Refused: checking the types when a file has a syntax error. What was left out would give wrong errors everywhere it is used.
+- **A type that exists nowhere is listed with the missing imports** (2026-12-31), in every file of the project. It is wrong whatever the imports are. Before, a missing import in one file hid it in the others, and an editor showed no error where it was. The other errors about types still wait for the imports, since what a name means is not known without them.
 - **Autocomplete asks the checker** (2026-12-30): the name at the cursor is replaced by one that the file does not have, and the checker stops when it meets it, knowing what is expected there. Even the arguments of a built-in come from checking a call of it, so a new one is suggested with nothing to add. Refused: a list of the built-ins and their functions, written a second time for the editor.
 - **What a suggestion writes** (2026-12-30):
   - A function writes its call with the arguments it needs. Those with a default are left out, as the editor can show them in gray. Inside the call, they are suggested with their default, like `size = 20`, so anyone can choose to change them or to leave them.

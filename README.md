@@ -550,6 +550,8 @@ The SQLite of Ubuntu 22.04 is too old.
 > When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. A mistyped name comes with the closest one that exists, like `Output has no function "lgo". Did you mean 'log'?`
 >
 > When some code cannot be read as Vex, like a call without its `)`, `vexc` lists every syntax error of the program and of the files it imports, 20 for each file at most. Types are checked once there are none left: a function that cannot be read would give wrong errors everywhere it is called.
+>
+> When an import is missing, `vexc` lists it with the types that exist nowhere, in every file of the program. The other errors about types come once every import is there.
 
 > [!NOTE]
 > An `--os` option is planned, to compile a program for a given system, such as `--os linux`.

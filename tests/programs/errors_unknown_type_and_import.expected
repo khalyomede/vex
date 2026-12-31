@@ -1,0 +1,25 @@
+errors_unknown_type_and_import.vex:8:11
+Types are capitalized. Did you mean 'Integer'?
+
+errors_unknown_type_and_import.vex:13:5
+Unknown type 'Branch'.
+
+errors_unknown_type_and_import.vex:17:16
+Unknown type 'AreaUnit'.
+
+errors_unknown_type_and_import.vex:20:38
+Boolean is a built-in, and a file imports every built-in it names.
+Import it: from vex import Boolean
+
+errors_unknown_type_and_import.vex:21:22
+Unknown type 'LeafError'. To group errors, declare:
+union LeafError {
+    OutputError
+    OverflowError
+}
+
+errors_unknown_type_and_import.vex:25:7
+'Output' is not imported. Add: from vex import Output
+
+6 errors.
+(does not compile)

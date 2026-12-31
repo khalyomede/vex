@@ -34,3 +34,53 @@ variable is_long: Boolean = 412.is_greater_than(tha|n = 300)
 == a function that the value does not have
 return 412.pag|es()
   (nothing)
+== the body of a response, into a type that does not exist
+return match response.js|on<List<Book>>() {}
+  ```vex
+  function (response: HttpResponse) json<List<Book>>(): Result<List<Book>, JsonBodyError>
+  ```
+
+  Reads the body as JSON into the type written after the function's name, like [json (HttpRequest)](https://github.com/khalyomede/vex/blob/main/README.md#json-httprequest), and only when its content type says it is JSON. For a service that sends JSON under another content type, read the [text](https://github.com/khalyomede/vex/blob/main/README.md#text-httpresponse), then use [parse_json](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string). The status is not looked at: a 404 whose body is JSON is read too, so check [status](https://github.com/khalyomede/vex/blob/main/README.md#status-httpresponse) first when it matters.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#json-httpresponse)
+== the body of a request, into a type that does not exist
+return match request.js|on<Book>() {}
+  ```vex
+  function (request: HttpRequest) json<Book>(): Result<Book, JsonBodyError>
+  ```
+
+  Reads the body as JSON into the type written after the function's name, like [parse_json](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string) reads a text: see [JSON](https://github.com/khalyomede/vex/blob/main/README.md#json). It fails with a [JsonBodyError](https://github.com/khalyomede/vex/blob/main/README.md#jsonerror).
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#json-httprequest)
+== a form, into a type that does not exist
+return match request.fo|rm<Upload>() {}
+  ```vex
+  function (request: HttpRequest) form<Upload>(): Result<Upload, FormError>
+  ```
+
+  Reads the body as a form into the type written after the function's name, with the files it sends: see [Forms](https://github.com/khalyomede/vex/blob/main/README.md#forms). It fails with a [FormError](https://github.com/khalyomede/vex/blob/main/README.md#form-errors).
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#form-httprequest)
+== a text, into a type that JSON cannot hold
+variable size: Integer = match "{}".parse_js|on<HttpServer>() {}
+  ```vex
+  function (text: String) parse_json<HttpServer>(): Result<HttpServer, JsonError>
+  ```
+
+  Reads the text as JSON into the type written after the function's name. It fails with a [JsonError](https://github.com/khalyomede/vex/blob/main/README.md#jsonerror), which says where: `$` is the whole text, `.title` a key, `[2]` the place of an item in its list, like `$.authors[2].born`.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string)
+== a function that reads JSON, on a value that has none
+variable size: Integer = match 412.parse_js|on<Integer>() {}
+  ```vex
+  function (number: Integer) parse_json<Integer>(): ...
+  ```
+== a function that reads JSON, with two types
+variable size: Integer = match "{}".parse_js|on<Book, Author>() {}
+  ```vex
+  function (text: String) parse_json<Book, Author>(): ...
+  ```
+
+  Reads the text as JSON into the type written after the function's name. It fails with a [JsonError](https://github.com/khalyomede/vex/blob/main/README.md#jsonerror), which says where: `$` is the whole text, `.title` a key, `[2]` the place of an item in its list, like `$.authors[2].born`.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string)

@@ -1,0 +1,20 @@
+module post
+
+from vex import Integer
+from vex import List
+
+// String is not imported, and Comment exists nowhere. T is a type parameter, so it is neither.
+type Post<T> {
+    id: Integer
+    title: String
+    tags: List<T>
+    comments: List<Comment>
+}
+
+function (post: Post<T>) with_tags<U>(tags: List<U>): Post<U> {
+    return Post(id = post.id, title = post.title, tags = tags, comments = post.comments)
+}
+
+function Post<T>.empty(id: Integer): Post<T> {
+    return Post(id = id, title = "", tags = List<T>(), comments = List<Comment>())
+}

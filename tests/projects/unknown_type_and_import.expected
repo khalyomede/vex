@@ -1,0 +1,21 @@
+main.vex:11:66
+Unknown type 'Book'.
+
+main.vex:12:27
+Unknown type 'Book'.
+
+main.vex:13:44
+Unknown type 'Pots'. Did you mean 'Post'?
+
+post/Post.vex:9:12
+String is a built-in, and a file imports every built-in it names.
+Import it: from vex import String
+
+post/Post.vex:11:20
+Unknown type 'Comment'.
+
+post/Post.vex:19:72
+Unknown type 'Comment'.
+
+6 errors.
+(does not compile)
