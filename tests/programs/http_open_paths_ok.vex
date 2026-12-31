@@ -1,0 +1,13 @@
+platform console
+
+from vex import HttpServer
+from vex import List
+from vex import Port
+from vex import String
+from vex import Url
+
+variable none: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = List<String>())
+variable whole: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/"])
+variable some: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/return", "/café du coin", "/a.b/...", "/.well-known", "/100%", "/50%off"])
+
+return 0

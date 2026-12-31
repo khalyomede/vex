@@ -1,0 +1,235 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import List
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import Tcp
+from vex import TcpConnectError
+from vex import TcpConnection
+from vex import TcpError
+from vex import Url
+from vex import WebSocket
+from vex import WebSocketClose
+
+// A page of a site, or a program when origin is empty
+type Page {
+    port: Port
+    origin: String
+    limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
+}
+
+function Page.of(origin: String): Page {
+    return Page(port = Port(value = 18380), origin = origin)
+}
+
+function Page.line_end(): String {
+    return [String.carriage_return(), String.line_break()].join(separator = "")
+}
+
+async function (page: Page) rest(connection: TcpConnection, before: Bytes): Result<Bytes, TcpError> {
+    variable came: Maybe<Bytes> = try await connection.receive(within = page.limit)
+
+    return match came {
+        Maybe.Some(bytes: Bytes) -> {
+            return again await page.rest(connection = connection, before = before.append(value = bytes))
+        }
+        Maybe.None -> Result.Ok(value = before)
+    }
+}
+
+function (page: Page) text(bytes: Bytes): String {
+    return match bytes.to_string() {
+        Result.Ok(text: String) -> text
+        Result.Error(error: ConversionError) -> error.message()
+    }
+}
+
+// The status, then the text of a refusal, which the server ends by closing the connection
+async function (page: Page) answer(connection: TcpConnection, bytes: Bytes): Result<String, TcpError> {
+    try await connection.send(bytes = bytes, within = page.limit)
+
+    variable first: Bytes = try await connection.receive_until(byte = 10, within = page.limit, max_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes))
+    variable line_end: String = Page.line_end()
+    variable status: String = page.text(bytes = first).split(separator = line_end).join(separator = "")
+
+    return match status.contains(value = "403") {
+        Boolean.True -> {
+            variable left: Bytes = try await page.rest(connection = connection, before = first)
+            variable parts: List<String> = page.text(bytes = left).split(separator = "${line_end}${line_end}")
+
+            variable said: String = match parts.last() {
+                Maybe.Some(text: String) -> text
+                Maybe.None -> "nothing"
+            }
+
+            yield Result.Ok(value = "${status}: ${said}")
+        }
+        Boolean.False -> Result.Ok(value = status)
+    }
+}
+
+async function (page: Page) asks(start: String, headers: List<String> = List<String>()): Result<Nothing, OutputError> {
+    variable line_end: String = Page.line_end()
+
+    variable origin: String = match page.origin.is_empty() {
+        Boolean.True -> ""
+        Boolean.False -> "Origin: ${page.origin}${line_end}"
+    }
+
+    variable others: String = headers.map(with = function (header: String): String {
+        return "${header}${line_end}"
+    }).join(separator = "")
+
+    variable request: String = "${start} HTTP/1.1${line_end}Host: localhost${line_end}${origin}${others}${line_end}"
+
+    variable said: String = match await Tcp(host = "127.0.0.1", port = page.port).connect(within = page.limit) {
+        Result.Ok(connection: TcpConnection) -> match await page.answer(connection = connection, bytes = request.to_bytes()) {
+            Result.Ok(text: String) -> text
+            Result.Error(error: TcpError) -> error.message()
+        }
+        Result.Error(error: TcpConnectError) -> error.message()
+    }
+
+    return await Output.log(message = "[${page.origin}] ${start} -> ${said}")
+}
+
+async function (page: Page) opens(path: String): Result<Nothing, OutputError> {
+    return await page.asks(start = "GET ${path}", headers = ["Connection: Upgrade", "Upgrade: WebSocket", "Sec-WebSocket-Version: 13", "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="])
+}
+
+async function (page: Page) changes(): Result<Nothing, OutputError> {
+    try await page.asks(start = "POST /books")
+    try await page.asks(start = "PUT /books")
+    try await page.asks(start = "PATCH /books")
+
+    return await page.asks(start = "DELETE /books")
+}
+
+async function (page: Page) reads(): Result<Nothing, OutputError> {
+    try await page.asks(start = "GET /books")
+    try await page.asks(start = "HEAD /books")
+
+    return await page.asks(start = "OPTIONS /books")
+}
+
+type Site {
+    name: String
+}
+
+// Says which requests reach the handler
+function (site: Site) answer(request: HttpRequest): HttpResponse {
+    variable path: String = request.path()
+
+    return match path.ends_with(value = "/live") {
+        Boolean.True -> HttpResponse.websocket(max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+            return WebSocketClose(code = 1000, reason = site.name)
+        })
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = path)
+    }
+}
+
+async function Page.visits(): Result<Nothing, OutputError> {
+    variable own: Page = Page.of(origin = "https://example.com")
+    variable other: Page = Page.of(origin = "https://evil.example")
+    variable nowhere: Page = Page.of(origin = "null")
+    variable program: Page = Page.of(origin = "")
+    variable announced: List<String> = ["Content-Length: 900000", "Expect: 100-continue"]
+
+    try await Output.log(message = "== what changes something")
+    try await own.changes()
+    try await other.changes()
+    try await nowhere.changes()
+    try await program.changes()
+    try await Output.log(message = "== what only reads")
+    try await other.reads()
+    try await nowhere.reads()
+    try await Output.log(message = "== how an origin is compared")
+    try await Page.of(origin = "https://example.com:443").asks(start = "POST /books")
+    try await Page.of(origin = "HTTPS://EXAMPLE.com").asks(start = "POST /books")
+    try await Page.of(origin = "http://localhost:8080").asks(start = "POST /books")
+    try await Page.of(origin = "http://example.com").asks(start = "POST /books")
+    try await Page.of(origin = "https://example.com:8443").asks(start = "POST /books")
+    try await Page.of(origin = "https://www.example.com").asks(start = "POST /books")
+    try await Page.of(origin = "https://example.com.evil.example").asks(start = "POST /books")
+    try await Page.of(origin = "http://localhost").asks(start = "POST /books")
+    try await Output.log(message = "== what is no origin")
+    try await Page.of(origin = "https://example.com/").asks(start = "POST /books")
+    try await Page.of(origin = "https://example.com, https://example.com").asks(start = "POST /books")
+    try await Page.of(origin = "wss://example.com").asks(start = "POST /books")
+    try await Page.of(origin = "example.com").asks(start = "POST /books")
+    try await Page.of(origin = "*").asks(start = "POST /books")
+    try await own.asks(start = "POST /books", headers = ["Origin: https://evil.example"])
+    try await Output.log(message = "== the paths open to every site")
+    try await other.asks(start = "POST /payments/return")
+    try await other.asks(start = "POST /payments/return?id=42")
+    try await other.asks(start = "POST /payments/return/")
+    try await other.asks(start = "POST /payments/return/42")
+    try await other.asks(start = "DELETE /hooks")
+    try await nowhere.asks(start = "POST /hooks")
+    try await Page.of(origin = "*").asks(start = "POST /hooks")
+    try await other.asks(start = "POST /payments%2Freturn%2F42")
+    try await other.asks(start = "POST /payments")
+    try await other.asks(start = "POST /payments/returned")
+    try await other.asks(start = "POST /Payments/Return")
+    try await other.asks(start = "POST //payments/return")
+    try await other.asks(start = "POST /books/payments/return")
+    try await other.asks(start = "POST /payments/return/../../books")
+    try await other.asks(start = "POST /payments/return/%2E%2E/%2e%2e/books")
+    try await other.asks(start = "POST /payments/return%2F..%2Fbooks")
+    try await other.asks(start = "POST /payments/./return")
+    try await other.asks(start = "POST /payments/return/.")
+    try await other.asks(start = "POST /payments/return/...")
+    try await other.asks(start = "POST /payments/return/.hidden")
+    try await Output.log(message = "== a WebSocket")
+    try await own.opens(path = "/live")
+    try await other.opens(path = "/live")
+    try await nowhere.opens(path = "/live")
+    try await program.opens(path = "/live")
+    try await other.opens(path = "/hooks/live")
+    try await Output.log(message = "== a body that never comes")
+    try await other.asks(start = "POST /books", headers = announced)
+    try await own.asks(start = "POST /books", headers = announced)
+
+    return await other.asks(start = "POST /books", headers = ["Transfer-Encoding: chunked"])
+}
+
+variable site: Site = Site(name = "books")
+variable stop: Stop = Stop()
+variable server: HttpServer = HttpServer(port = Port(value = 18380), origins = [Url(value = "https://example.com"), Url(value = "http://localhost:8080")], open_to_every_site = ["/payments/return", "/hooks"], stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+
+variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+    return site.answer(request = request)
+})
+
+variable visited: Result<Nothing, OutputError> = await Page.visits()
+
+await stop.now()
+
+variable served: Result<Nothing, ServeError> = await serving
+
+return match visited {
+    Result.Ok -> match served {
+        Result.Ok -> 0
+        Result.Error -> 1
+    }
+    Result.Error -> 2
+}

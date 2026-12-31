@@ -62,10 +62,10 @@ type Talk {
 variable echo: Echo = Echo(url = Url(value = "ws://127.0.0.1:18096/"), limit = Duration(value = 5, unit = DurationUnit.Seconds))
 variable room: WebSocketRequest = WebSocketRequest(url = echo.url, max_message_size = FileSize(value = 100000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18096), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18096), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 100000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(max_message_size = FileSize(value = 100000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match await echo.answer(socket = socket) {
             Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
             Result.Error(error: WebSocketError) -> {

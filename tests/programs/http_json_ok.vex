@@ -213,7 +213,7 @@ async function (reader: Reader) run(): Result<Nothing, OutputError> {
 
 variable reader: Reader = Reader(name = "reader")
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18097), max_connections = 1000, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18097), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 1024, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return reader.answer(request = request)

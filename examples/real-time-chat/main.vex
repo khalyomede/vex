@@ -26,6 +26,7 @@ from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
     port = Port(value = 80),
+    origins = [Url(value = "http://localhost")],
     max_connections = 10000,
     max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
     header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
@@ -45,7 +46,6 @@ variable served: Result<Nothing, ServeError> = await server.serve(
                 }
 
                 yield HttpResponse.websocket(
-                    origins = [Url(value = "http://localhost")],
                     max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes),
                     ping_every = Duration(value = 30, unit = DurationUnit.Seconds),
                     handler = async function (socket: WebSocket): WebSocketClose {

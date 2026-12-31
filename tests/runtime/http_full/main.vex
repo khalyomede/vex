@@ -32,7 +32,7 @@ async function (site: Site) answer(): HttpResponse {
     }
 
     return match site.path.equals(value = "/socket") {
-        Boolean.True -> HttpResponse.websocket(origins = [Url(value = "https://example.com")], max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+        Boolean.True -> HttpResponse.websocket(max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
             match await socket.receive(within = Duration(value = 30, unit = DurationUnit.Seconds)) {
                 Result.Ok -> Nothing
                 Result.Error -> Nothing
@@ -44,7 +44,7 @@ async function (site: Site) answer(): HttpResponse {
     }
 }
 
-variable server: HttpServer = HttpServer(port = Port(value = 18127), max_connections = 3, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 3, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18127), origins = [Url(value = "https://example.com")], max_connections = 3, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 3, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     return await Site(path = request.path()).answer()

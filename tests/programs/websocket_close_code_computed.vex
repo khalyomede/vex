@@ -6,11 +6,10 @@ from vex import FileSize
 from vex import FileSizeUnit
 from vex import HttpResponse
 from vex import Integer
-from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 
-variable response: HttpResponse = HttpResponse.websocket(origins = [Url(value = "https://example.com")], max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     variable code: Integer = 1000
 
     return WebSocketClose(code = code, reason = "bye")

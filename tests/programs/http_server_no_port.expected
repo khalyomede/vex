@@ -1,4 +1,4 @@
-http_server_no_port.vex:7:31
+http_server_no_port.vex:9:31
 The call to "HttpServer" is missing the argument "port".
-Only what has a default can be left out: max_connections = 1000, header_timeout = Duration(value = 30, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 30, unit = DurationUnit.Seconds).
+Only what has a default can be left out: open_to_every_site = List<String>(), max_connections = 1000, header_timeout = Duration(value = 30, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 30, unit = DurationUnit.Seconds).
 (does not compile)

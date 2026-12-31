@@ -46,6 +46,7 @@ struct vex_Conn {
   char *out;
   size_t out_len, out_at, out_cap;
   int minor;
+  char *why;  /* why a request is not let in, until the server answered it */
   vex_HttpRequest asked;  /* the request, when it asks to upgrade the connection */
   struct vex_WsCell *ws;  /* what the connection became */
 };
@@ -123,6 +124,8 @@ __attribute__((cold)) static void vex_serve_end(vex_Serve *S) {
   }
   if (S->stop) vex_http_stop_release(S->stop);
   S->stop = 0;
+  if (S->settings) vex_http_server_release(S->settings);
+  S->settings = 0;
   vex_release_env(S->handler.env);
   S->handler.env = 0;
 }
@@ -205,7 +208,7 @@ __attribute__((cold)) static int vex_serve_step(vex_Frame *f) {
     S->held = 0;
     for (int n = 0; !S->stop->fired; n++) {
       if (n == 64) return vex_wait_fd(S->fd, POLLIN);
-      if (S->count >= S->settings.connections) {
+      if (S->count >= S->settings->connections) {
         /* No connection is closed until another one needs its place. */
         if (!vex_fd_ready(S->fd, POLLIN)) return vex_wait_fd(S->fd, POLLIN);
         if (!vex_serve_room(S)) return vex_serve_hold(S, INT64_MAX);
@@ -226,7 +229,7 @@ __attribute__((cold)) static int vex_serve_step(vex_Frame *f) {
     close(S->fd);
     S->fd = -1;
     S->stopping = 1;
-    S->deadline = vex_sleep_until(S->settings.stop_limit);
+    S->deadline = vex_sleep_until(S->settings->stop_limit);
     for (vex_Conn *c = S->conns; c; c = c->after)
       if (c->idle) vex_wait_cut(c->task);
       else if (c->ws) vex_ws_hooks.stopping(c->ws);
@@ -252,12 +255,12 @@ static void vex_conn_ended(vex_Frame *f, vex_Task *t);
 static const vex_FrameKind vex_serve_kind = { vex_serve_step, vex_serve_cancel, vex_conn_ended };
 __attribute__((unused)) static vex_Frame *vex_HttpServer_serve(vex_HttpServer settings, vex_Stop stop, vex_AsyncFn_HttpRequest_to_HttpResponse handler) {
   vex_Serve *S = vex_frame_of(sizeof *S, &vex_serve_kind);
-  S->settings = settings;
+  S->settings = vex_http_share(settings);
   S->stop = vex_http_share(stop);
   S->handler = handler;
   S->handler.env = vex_share_env(handler.env);
   S->fd = -1;
-  S->failed = vex_http_listen(settings.port, &S->fd);
+  S->failed = vex_http_listen(settings->port, &S->fd);
   if (S->fd >= 0) {
     S->stop_next = stop->servers;
     stop->servers = S;
@@ -401,6 +404,66 @@ static void vex_conn_write(vex_Conn *c, int status, vex_Map headers, const char 
   vex_conn_out_add(c, "\r\n", 2);
   if (!empty && !c->is_head) vex_conn_out_add(c, body, n);
 }
+/* Whether a list of tokens, like a Connection header, holds this one, in any case. */
+static int vex_http_has_token(const char *list, const char *token) {
+  size_t n = strlen(token);
+  for (const char *p = list; *p;) {
+    while (*p == ' ' || *p == '\t' || *p == ',') p++;
+    const char *e = p;
+    while (*e && *e != ',') e++;
+    const char *t = e;
+    while (t > p && (t[-1] == ' ' || t[-1] == '\t')) t--;
+    if ((size_t)(t - p) == n && strncasecmp(p, token, n) == 0) return 1;
+    p = e;
+  }
+  return 0;
+}
+/* Whether a page of this origin is let in: one of the list has its scheme, its host and its
+   port. A browser writes nothing after them, and "null" for a page with no site. */
+static int vex_origin_ok(vex_List_Url origins, const vex_UrlParts *page) {
+  size_t n = (size_t)(page->host_end - page->host);
+  for (int64_t i = 0; i < origins.length; i++) {
+    vex_UrlParts p;
+    if (!vex_url_parts(((vex_T_Url *)origins.items)[i].f_value, &p)) continue;
+    if (p.scheme == page->scheme && p.port == page->port && (size_t)(p.host_end - p.host) == n && strncasecmp(p.host, page->host, n) == 0) return 1;
+  }
+  return 0;
+}
+/* Whether every site can use a path: it is one of the list, or below it. One that has a "." or a
+   ".." as a part never is, since it leads somewhere else than it says. */
+static int vex_path_open(vex_List_String open, const char *path) {
+  for (const char *p = path; *p;) {
+    size_t n = strcspn(++p, "/");
+    if ((n == 1 || n == 2) && strspn(p, ".") >= n) return 0;
+    p += n;
+  }
+  for (int64_t i = 0; i < open.length; i++) {
+    const char *from = ((const char **)open.items)[i];
+    size_t n = strlen(from);
+    if (n == 1 || (strncmp(path, from, n) == 0 && (!path[n] || path[n] == '/'))) return 1;
+  }
+  return 0;
+}
+/* Why a request is not let in, to free, or 0 when it is: any site can make the browser of its
+   visitor send a POST, a PUT, a PATCH, a DELETE or what opens a WebSocket, with the cookies of
+   the visitor. Browsers then say which site it is, and programs say nothing. */
+static char *vex_from_elsewhere(vex_Conn *c) {
+  const char *origin = vex_text_map_of(c->headers, "origin"), *upgrade = vex_text_map_of(c->headers, "upgrade");
+  const char *method = vex_http_method_names[c->method];
+  if (!origin || !*origin || vex_path_open(c->server->settings->open, c->path)) return 0;
+  int changes = strcmp(method, "GET") != 0 && strcmp(method, "HEAD") != 0 && strcmp(method, "OPTIONS") != 0;
+  if (!changes && !(upgrade && vex_http_has_token(upgrade, "websocket"))) return 0;
+  vex_UrlParts page;
+  int is_site = vex_url_parts(origin, &page) && page.scheme <= 2 && !*page.path;
+  if (is_site && vex_origin_ok(c->server->settings->origins, &page)) return 0;
+  size_t room = strlen(origin) + 200;
+  char *why = vex_malloc(room);
+  if (is_site) snprintf(why, room, "This server takes nothing from the pages of %s: this site is not in its origins.", origin);
+  else if (strcmp(origin, "null") == 0)
+    snprintf(why, room, "This server takes nothing from a page that does not say its site. A page of its own needs the header \"referrer-policy: same-origin\", instead of \"no-referrer\".");
+  else snprintf(why, room, "This server takes nothing from this page: its header \"origin\" is not the start of a site's address, like https://example.com.");
+  return why;
+}
 /* An answer of the server itself, after which it closes the connection. */
 __attribute__((cold)) static void vex_conn_refuse(vex_Conn *c, int code) {
   vex_conn_request_drop(c);
@@ -409,8 +472,11 @@ __attribute__((cold)) static void vex_conn_refuse(vex_Conn *c, int code) {
   c->is_head = 0;
   int status = vex_http_status_of(code);
   vex_Map h = vex_http_headers(VEX_HTTP_PLAIN);
-  vex_conn_write(c, status, h, vex_http_reasons[status], strlen(vex_http_reasons[status]));
+  const char *text = c->why ? c->why : vex_http_reasons[status];
+  vex_conn_write(c, status, h, text, strlen(text));
   vex_text_map_release(h);
+  free(c->why);
+  c->why = 0;
 }
 /* Where the head that starts at p ends, after its empty line: 0 when it is not all in these
    n bytes, all seen then, so none is looked at again when more come. */
@@ -440,20 +506,6 @@ static int vex_http_header_lines(const char *p, const char *e, vex_Map *out) {
     if (!value) return 400;
     vex_http_header_add(out, vex_http_lower(p, (size_t)(colon - p)), value);
     p = eol + 2;
-  }
-  return 0;
-}
-/* Whether a list of tokens, like a Connection header, holds this one, in any case. */
-static int vex_http_has_token(const char *list, const char *token) {
-  size_t n = strlen(token);
-  for (const char *p = list; *p;) {
-    while (*p == ' ' || *p == '\t' || *p == ',') p++;
-    const char *e = p;
-    while (*e && *e != ',') e++;
-    const char *t = e;
-    while (t > p && (t[-1] == ' ' || t[-1] == '\t')) t--;
-    if ((size_t)(t - p) == n && strncasecmp(p, token, n) == 0) return 1;
-    p = e;
   }
   return 0;
 }
@@ -501,15 +553,17 @@ static int vex_conn_head(vex_Conn *c, size_t end) {
       if (length > (INT64_MAX - 9) / 10) return 413;
       length = length * 10 + (*k - '0');
     }
-    if (length > c->server->settings.max_body) return 413;
+    if (length > c->server->settings->max_body) return 413;
   }
   c->body.request = 1;
-  c->body.max = (uint64_t)c->server->settings.max_body;
+  c->body.max = (uint64_t)c->server->settings->max_body;
   c->body.chunked = chunked;
   c->body.left = (uint64_t)length;
   const char *connection = vex_text_map_of(c->headers, "connection");
   c->minor = minor;
   c->keep = minor >= 1 && !(connection && vex_http_has_token(connection, "close"));
+  c->why = vex_from_elsewhere(c);
+  if (c->why) return 403;
   /* A client asking before it sends its body is told to go on. */
   const char *expect = vex_text_map_of(c->headers, "expect");
   if (expect && strcasecmp(expect, "100-continue") == 0 && minor >= 1 && (chunked || length > 0)) {
@@ -569,7 +623,7 @@ __attribute__((cold)) static int vex_conn_step(vex_Frame *f) {
   default: break;
   }
 next_request:
-  c->until = vex_sleep_until(S->settings.header_limit);
+  c->until = vex_sleep_until(S->settings->header_limit);
   c->since = vex_clock;
   c->frame.state = 1;
   if (++c->busy > VEX_CONN_BUSY) return vex_conn_yield(c);
@@ -614,7 +668,7 @@ reading_head:
     goto write;
   }
   vex_conn_drop_front(c, end);
-  c->until = vex_sleep_until(S->settings.header_limit);
+  c->until = vex_sleep_until(S->settings->header_limit);
   c->frame.state = 2;
   {
     const char *came = c->in + c->at, *from = came;
@@ -663,14 +717,14 @@ handled: {
 write:
   c->out_at = 0;
   c->frame.state = 4;
-  c->until = vex_sleep_until(S->settings.header_limit);
+  c->until = vex_sleep_until(S->settings->header_limit);
 writing:
   if (vex_took_too_long()) goto close;
   while (c->out_at < c->out_len) {
     ssize_t n = send(c->fd, c->out + c->out_at, c->out_len - c->out_at, 0);
     if (n > 0) {
       c->out_at += (size_t)n;
-      c->until = vex_sleep_until(S->settings.header_limit);
+      c->until = vex_sleep_until(S->settings->header_limit);
       if (c->out_at < c->out_len && ++c->busy > VEX_CONN_BUSY) return vex_conn_yield(c);
       continue;
     }

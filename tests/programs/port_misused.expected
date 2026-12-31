@@ -1,57 +1,57 @@
-port_misused.vex:22:12
+port_misused.vex:24:12
 Expected Port, but this is Result<Port, InvalidPortError>: it can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
 
-port_misused.vex:26:12
+port_misused.vex:28:12
 Expected Port, but this is an Integer. Port(value = number) checks it, and gives an error when it is not from 1 to 65535.
 
-port_misused.vex:29:36
+port_misused.vex:31:36
 0 is not a port: a port is from 1 to 65535.
 
-port_misused.vex:30:37
+port_misused.vex:32:37
 -1 is not a port: a port is from 1 to 65535.
 
-port_misused.vex:31:37
+port_misused.vex:33:37
 65536 is not a port: a port is from 1 to 65535.
 
-port_misused.vex:32:54
+port_misused.vex:34:54
 Expected Result<Port, InvalidPortError>, but this is Port.
 Every argument is a literal, so the compiler already checked this value: it cannot fail. Write the type Port.
 
-port_misused.vex:33:25
+port_misused.vex:35:25
 Port checks its values, so build it with Port(...), like Port(value = 8080).
 
-port_misused.vex:34:26
+port_misused.vex:36:26
 The call to "Port" is missing the argument "value".
 
-port_misused.vex:35:25
+port_misused.vex:37:25
 Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 8080)
 
-port_misused.vex:36:28
+port_misused.vex:38:28
 70000 is not a port: a port is from 1 to 65535.
 
-port_misused.vex:37:49
+port_misused.vex:39:49
 Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 8080)
 
-port_misused.vex:38:54
+port_misused.vex:40:54
 Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 6379)
 
-port_misused.vex:39:26
+port_misused.vex:41:26
 Expected Integer, but this is Port.
 
-port_misused.vex:40:29
+port_misused.vex:42:29
 A Port has no function "is_less_than". It has: to_string(), equals(value = <Port>).
 
-port_misused.vex:41:24
+port_misused.vex:43:24
 'Port.Https' does not exist: Port is not an enumerable, so it has no variants. Build one with Port(...).
 
-port_misused.vex:42:25
+port_misused.vex:44:25
 Port has no function "https". Make one with its number: Port(value = 8080).
 
-port_misused.vex:43:62
+port_misused.vex:45:62
 Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 80)
 
-port_misused.vex:44:38
+port_misused.vex:46:38
 Server cannot be a table: its field "port" is a Port.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
 

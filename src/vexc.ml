@@ -2856,7 +2856,7 @@ type ty =
   | T_file_writer  (* a file open to add lines at its end, closed after its last use *)
   | T_input_reader  (* where the next line of the console's input is, read once and kept *)
   | T_input_line  (* a line of the console's input, and the reader of the lines after it *)
-  | T_http_server  (* an HTTP server's settings: port, largest body, limits on headers and on stopping *)
+  | T_http_server  (* an HTTP server's settings: port, sites let in, largest body, limits on headers and on stopping *)
   | T_http_request  (* a request, read by the server or built to send: method, path, query, headers, body *)
   | T_http_response  (* a response, given by a handler or read by a client: status, headers, body *)
   | T_stop  (* what stops a server: a signal, or a test calling stop.now() *)
@@ -3485,8 +3485,8 @@ let url_scheme_wrong request p =
 let origin_refusal url =
   if String.contains url '*' then
     Some
-      "No \"*\" stands for several origins, since any site could then open this WebSocket as its visitors, with their cookies.\n\
-       Write each origin of your pages, like Url(value = \"https://example.com\")."
+      "No \"*\" stands for several origins, since any site could then ask this server for anything as its visitors, with their cookies.\n\
+       Write each origin of your pages, like Url(value = \"https://example.com\"). The paths that every site can use go in open_to_every_site."
   else if url = "null" then Some "\"null\" is the origin of every page with no site, so it says nothing about who asks. Write the origins of your pages, like Url(value = \"https://example.com\")."
   else
     match url_read url with
@@ -3496,6 +3496,41 @@ let origin_refusal url =
     | Ok p when p.p_path < String.length url ->
         Some (sprintf "An origin has nothing after its host and its port: write Url(value = \"%s\")." (String.sub url 0 p.p_path))
     | Ok _ -> None
+
+(* The Url that is written there, with the place of its text: Url(value = "..."). *)
+let written_url (e : expr) =
+  match e.desc with
+  | Call ("Url", [ { value = { desc = Text [ Lit url ]; pos }; _ } ]) -> Some (url, pos)
+  | _ -> None
+
+(* An origin written in the list of a server. *)
+let check_origin (origin : expr) =
+  match (written_url origin, origin.desc) with
+  | Some (url, pos), _ -> Option.iter (fail pos) (origin_refusal url)
+  | None, Text [ Lit (("*" | "null") as text) ] -> Option.iter (fail origin.pos) (origin_refusal text)
+  | _ -> ()
+
+let open_paths_written =
+  "The paths of open_to_every_site are written in the code, like open_to_every_site = [\"/payments/return\"]:\n\
+   whoever reads the server then sees each one that the pages of every site can use."
+
+(* Why a text is not a path of open_to_every_site: they are compared with request.path(). *)
+let open_path_refusal path =
+  let parts = String.split_on_char '/' path in
+  let whole = "/" ^ String.concat "/" (List.filter (( <> ) "") parts) in
+  if path = "/" then None
+  else if path = "" then Some "A path starts with \"/\", like \"/payments/return\". \"/\" alone opens the whole server."
+  else if String.exists (fun c -> c = '?' || c = '#') path then
+    Some "Only the path of a request is compared, so the paths of open_to_every_site have no \"?\" and no \"#\"."
+  else if String.contains path '*' then Some "No \"*\" stands for several paths: \"/hooks\" also opens what is below it, and \"/\" opens the whole server."
+  else if List.exists (fun i -> path.[i] = '%' && i + 2 < String.length path && hex_digit path.[i + 1] >= 0 && hex_digit path.[i + 2] >= 0) (List.init (String.length path) Fun.id) then
+    Some "The paths of open_to_every_site are compared with request.path(), where nothing is written like %20 any more. Write the character itself."
+  else if path.[0] <> '/' then Some (sprintf "A path starts with \"/\": write \"%s\"." whole)
+  else if List.mem "." parts || List.mem ".." parts then
+    Some "A request whose path has a \".\" or a \"..\" as a part is never open to every site, so this path would open nothing. Write where it leads."
+  else if List.mem "" (List.tl parts) then
+    Some (sprintf "This path has nothing between two \"/\", or after the last one. Write \"%s\"%s." whole (if whole = "/" then ", which opens the whole server" else ", which opens what is below it too"))
+  else None
 
 (* ---------- WebSockets and built-in errors ---------- *)
 
@@ -4164,6 +4199,11 @@ let websocket_request = T_user ("WebSocketRequest", [])
 let tcp_client = T_user ("Tcp", [])
 
 let websocket_handler = T_func (true, [ ("socket", T_web_socket) ], T_user ("WebSocketClose", []))
+
+(* What HttpServer(...) takes. *)
+let http_server_params =
+  [ ("port", t_port); ("origins", T_list t_url); ("open_to_every_site", T_list T_string); ("max_connections", T_integer); ("max_body_size", T_file_size);
+    ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
 
 (* What a room's join gives each text to: how to close the socket, or None to go on. *)
 let room_on_message = T_func (true, [ ("text", T_string) ], T_maybe (T_user ("WebSocketClose", [])))
@@ -6784,12 +6824,6 @@ let check_redirects args =
              it says how many redirects are followed, one after the other, before giving up.")
     args
 
-(* The Url that is written there, with the place of its text: Url(value = "..."). *)
-let written_url (e : expr) =
-  match e.desc with
-  | Call ("Url", [ { value = { desc = Text [ Lit url ]; pos }; _ } ]) -> Some (url, pos)
-  | _ -> None
-
 (* The URL of a request written in the code starts as this request takes it. *)
 let check_url_scheme request args =
   List.iter
@@ -6847,6 +6881,7 @@ let built_in_defaults =
          ("WebSocketRequest", [ ("tls", "Tls.system()") ]);
          ( "HttpServer",
            [
+             ("open_to_every_site", "List<String>()");
              ("max_connections", "1000");
              ("max_body_size", "FileSize(value = 1, unit = FileSizeUnit.MegaBytes)");
              ("header_timeout", seconds);
@@ -7221,9 +7256,8 @@ and infer_desc ctx env e : Typed.desc * ty =
       (Typed.Record ("Tcp", fields), tcp_client)
   (* An HTTP server's settings. *)
   | Call ("HttpServer", args) ->
-      let params =
-        [ ("port", t_port); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
-      in
+      let params = http_server_params in
+      List.iter (function { arg_name = "origins"; value = { desc = List_lit items; _ }; _ } -> List.iter check_origin items | _ -> ()) args;
       let settings = check_args ~default:(built_in_defaults_for ctx e "HttpServer" params) ctx env e "HttpServer" params args in
       List.iter
         (fun a ->
@@ -7234,6 +7268,15 @@ and infer_desc ctx env e : Typed.desc * ty =
               fail a.value.pos
                 "max_connections is a number written in the code, like max_connections = 1000:\n\
                  it says how many connections the server holds at once, before new ones wait for a place."
+          | "open_to_every_site", Empty_set _ -> ()
+          | "open_to_every_site", List_lit paths ->
+              List.iter
+                (fun (path : expr) ->
+                  match path.desc with
+                  | Text ([] | [ Lit _ ] as text) -> Option.iter (fail path.pos) (open_path_refusal (match text with [ Lit path ] -> path | _ -> ""))
+                  | _ -> fail path.pos open_paths_written)
+                paths
+          | "open_to_every_site", _ -> fail a.value.pos open_paths_written
           | _ -> ())
         args;
       (Typed.Make ("HttpServer", settings), T_http_server)
@@ -7563,7 +7606,7 @@ and infer_desc ctx env e : Typed.desc * ty =
         args;
       made
   (* Takes the connection over for a WebSocket, given to its handler, once the request asked
-     for one from an origin of the list. *)
+     for one. *)
   | Static ("HttpResponse", "websocket", args) ->
       if not (Hashtbl.mem ctx.unions.types "WebSocketClose") then
         fail e.pos
@@ -7571,20 +7614,14 @@ and infer_desc ctx env e : Typed.desc * ty =
            Import them: from vex import WebSocket, then from vex import WebSocketClose";
       List.iter
         (fun a ->
-          match (a.arg_name, a.value.desc) with
-          | "origins", List_lit items ->
-              List.iter
-                (fun (i : expr) ->
-                  match (written_url i, i.desc) with
-                  | Some (url, pos), _ -> Option.iter (fail pos) (origin_refusal url)
-                  | None, Text [ Lit (("*" | "null") as text) ] -> Option.iter (fail i.pos) (origin_refusal text)
-                  | _ -> ())
-                items
-          | _ -> ())
+          if a.arg_name = "origins" then
+            fail a.arg_pos
+              "The origins are given to the HttpServer, which checks them for every request: HttpServer(port = Port(value = 8080), origins = ...).\n\
+               Remove them from here.")
         args;
       let made =
         built_in ctx env e "HttpResponse" "websocket"
-          [ ("origins", T_list t_url); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ]
+          [ ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ]
           args T_http_response
       in
       check_socket_settings args;
@@ -7607,7 +7644,7 @@ and infer_desc ctx env e : Typed.desc * ty =
            did_you_mean m (static_functions "HttpResponse") (sprintf
              "HttpResponse has no function \"%s\". Available: HttpResponse.text(status =, content =), HttpResponse.html(status =, content =),\n\
               HttpResponse.json(status =, content =), HttpResponse.bytes(status =, content =, content_type =),\n\
-              HttpResponse.websocket(origins =, max_message_size =, ping_every =, handler =)." m))
+              HttpResponse.websocket(max_message_size =, ping_every =, handler =)." m))
   | Static ("Stop", "on_signal", args) -> built_in ctx env e "Stop" "on_signal" [] args T_stop
   | Static ((("Stop" | "HttpServer" | "HttpRequest") as n), m, _) ->
       let t = List.assoc n [ ("Stop", T_stop); ("HttpServer", T_http_server); ("HttpRequest", T_http_request) ] in
@@ -7617,7 +7654,7 @@ and infer_desc ctx env e : Typed.desc * ty =
          else
            match n with
            | "Stop" -> did_you_mean m (static_functions "Stop") (sprintf "Stop has no function \"%s\". Available: Stop.on_signal(), or Stop() for a test to call stop.now()." m)
-           | "HttpServer" -> sprintf "HttpServer has no function \"%s\". Make one with HttpServer(port =, max_connections =, max_body_size =, header_timeout =, stop_timeout =)." m
+           | "HttpServer" -> sprintf "HttpServer has no function \"%s\". Make one with HttpServer(port =, origins =, open_to_every_site =, max_connections =, max_body_size =, header_timeout =, stop_timeout =)." m
            | _ -> sprintf "HttpRequest has no function \"%s\". Make one with HttpRequest(method =, url =, body =), and tls = for the certificates it trusts." m)
   (* Random: the system's secure source. Each call gives a new value, so none is known
      while compiling. *)
@@ -9644,6 +9681,10 @@ and check_args ?(give = check) ?(default = []) ctx env (e : expr) callee (params
         fail pos
           ((if braces then sprintf "%s { ... } is missing the field \"%s\"." callee n
             else sprintf "The call to \"%s\" is missing the argument \"%s\"." callee n)
+          ^ (if callee = "HttpServer" && n = "origins" then
+               "\norigins lists the sites whose pages can send something to this server, its own too, like origins = [Url(value = \"http://localhost:8080\")].\n\
+                For a server that only programs call, write origins = List<Url>()."
+             else "")
           ^
           match List.filter_map (fun d -> Option.map (sprintf "%s = %s" d.d_name) d.d_written) missing with
           | [] -> ""
@@ -13461,10 +13502,13 @@ and http_request = {
   r_tls : tls_trust option;
   r_redirects : int64;
 }
+(* A server's settings: the sites let in and the paths open to every site, the largest body in bytes,
+   and its limits in microseconds. *)
+and http_server = { v_port : int64; v_origins : string list; v_open : string list; v_connections : int64; v_max_body : int64; v_header : int64; v_stop : int64 }
 and http_response = { s_status : string; s_broken : bool; s_headers : (string * string) list; s_body : string; s_open : ws_open option }
 
 (* A response taking the connection over for a WebSocket: its settings, and what runs its handler. *)
-and ws_open = { o_origins : string list; o_max : int64; o_ping : int64; o_handler : web_socket -> int * string }
+and ws_open = { o_max : int64; o_ping : int64; o_handler : web_socket -> int * string }
 
 (* A WebSocket: see WebSockets below, and the C runtime's vex_WsCell. *)
 and web_socket = {
@@ -13628,7 +13672,7 @@ and value =
   | V_task of task_cell  (* a spawned task: what it gave, once it ended *)
   | V_channel of chan  (* a channel's receiving end *)
   | V_sender of chan
-  | V_http_server of int64 * int64 * int64 * int64 * int64  (* port, most connections, largest body, header and stop limits in microseconds *)
+  | V_http_server of http_server
   | V_http_request of http_request
   | V_http_response of http_response
   | V_stop of stop
@@ -16153,6 +16197,7 @@ let common_types out =
       T_enum "HttpMethod";
       T_enum "HttpStatus";
       T_enum "HttpHeader";
+      T_list t_url;
       T_func (true, [ ("request", T_http_request) ], T_http_response);
       T_result (T_http_response, T_union "HttpError");
       T_result (T_http_request, T_error "InvalidHeaderError");
@@ -16165,7 +16210,7 @@ let common_types out =
   List.iter (fun (t, _, _, r) -> if there t then need out r) methods;
   let of_library = function T_sql_pool | T_sql_place -> imports_postgresql out.u | T_sqlite _ | T_path -> imports_sqlite out.u | _ -> imports_postgresql out.u in
   List.iter (fun (t, _, _, r) -> if of_library t then need out r) library_methods;
-  if sockets then List.iter (need out) [ T_list t_url; websocket_handler; room_on_message; T_list T_web_socket ];
+  if sockets then List.iter (need out) [ websocket_handler; room_on_message; T_list T_web_socket ];
   List.iter (fun d -> if d.tparams_decl = [] then need out (named_type out d.tdname)) out.c.prog.types
 
 (* ---------- Comparing values and showing them ---------- *)
@@ -16372,8 +16417,8 @@ let rec counted out t =
   | T_tls -> true
   (* A line read from the console, kept until no reader or line uses it. *)
   | T_input_reader | T_input_line -> true
-  (* Requests, responses and stops are blocks of the runtime (see http.c there). *)
-  | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection | T_sql_pool | T_sql_place | T_sqlite _ -> true
+  (* Servers, requests, responses and stops are blocks of the runtime (see http.c there). *)
+  | T_http_server | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection | T_sql_pool | T_sql_place | T_sqlite _ -> true
   (* Bytes are in a block of their own, counted even when empty. *)
   | T_bytes -> true
   | T_async t -> counted out t
@@ -16460,7 +16505,7 @@ let rec sharing ?(apart = false) out t x =
   | T_task _ -> x
   | T_channel _ -> shared "vex_chan_end_share"
   | T_sender _ -> shared "vex_chan_share"
-  | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection | T_sql_pool | T_sql_place -> sprintf "vex_http_share(%s)" x
+  | T_http_server | T_http_request | T_http_response | T_stop | T_web_socket | T_web_socket_room | T_tcp_connection | T_sql_pool | T_sql_place -> sprintf "vex_http_share(%s)" x
   | T_sqlite _ -> sprintf "vex_sqlite_share(%s)" x
   | T_func _ ->
       let f = fresh_name out in
@@ -16502,6 +16547,7 @@ let rec releasing ?(apart = false) out t x =
   | T_task _ -> ""
   | T_channel _ -> released "vex_chan_end_release"
   | T_sender _ -> released "vex_chan_release"
+  | T_http_server -> sprintf "vex_http_server_release(%s); " x
   | T_http_request -> sprintf "vex_http_request_release(%s); " x
   | T_http_response -> sprintf "vex_http_response_release(%s); " x
   | T_stop -> sprintf "vex_http_stop_release(%s); " x
@@ -17274,7 +17320,7 @@ and gen_make fn e name args =
   | (("Date" | "Time" | "Period" | "Port" | "Url") as n), args -> gen_call fn (sprintf "vex_%s_of" n) [] (Hashtbl.find fn.out.u.fields_of n) args
   (* HTTP values: their arguments in written order, given to the runtime, which keeps them. *)
   | "HttpServer", args ->
-      gen_call fn "vex_http_server" [] [ ("port", t_port); ("max_connections", T_integer); ("max_body_size", T_file_size); ("header_timeout", T_duration); ("stop_timeout", T_duration) ] args
+      gen_call fn "vex_http_server" [] http_server_params args
   | "HttpRequest", args ->
       gen_call fn "vex_http_request_new" [] [ ("method", T_enum "HttpMethod"); ("url", t_url); ("body", T_bytes); ("tls", T_tls) ] args
   | "Stop", [] -> "vex_http_stop_new(0)"
@@ -17463,7 +17509,7 @@ and gen_static fn e n m args =
   | "HttpResponse", "bytes", args ->
       gen_call fn "vex_http_response_bytes" [] [ ("status", T_enum "HttpStatus"); ("content", T_bytes); ("content_type", T_string) ] args
   | "HttpResponse", "websocket", args ->
-      gen_call fn "vex_http_response_websocket" [] [ ("origins", T_list t_url); ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ] args
+      gen_call fn "vex_http_response_websocket" [] [ ("max_message_size", T_file_size); ("ping_every", T_duration); ("handler", websocket_handler) ] args
   | "HttpResponse", "json", args ->
       (* The status, then the value, written as JSON like to_json(). *)
       let status = List.find (fun a -> a.arg_name = "status") args and value = List.find (fun a -> a.arg_name = "content") args in
@@ -19893,19 +19939,6 @@ let ws_sha1 text =
   done;
   String.init 20 (fun i -> Char.chr ((h.(i / 4) lsr (24 - (8 * (i mod 4)))) land 255))
 
-(* Whether a page of this origin may connect: one of the list has its scheme, its host and its
-   port. A browser writes nothing after them, and "null" for a page with no site. *)
-let ws_origin_ok origins origin =
-  match url_parts origin with
-  | Ok page when (page.p_scheme = "Http" || page.p_scheme = "Https") && page.p_path = String.length origin ->
-      List.exists
-        (fun o ->
-          match url_parts o with
-          | Ok p -> p.p_scheme = page.p_scheme && p.p_port = page.p_port && String.lowercase_ascii p.p_host = String.lowercase_ascii page.p_host
-          | Error _ -> false)
-        origins
-  | _ -> false
-
 let ws_accept key = base64_of "Standard" (ws_sha1 (key ^ "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
 
 (* A key is 16 bytes in base64. *)
@@ -20506,15 +20539,13 @@ let room_join room ws (on_message : string -> value) =
   go ()
 
 (* The handshake: the socket's settings go on, or the answer refusing it. *)
-let ws_upgrade (o : ws_open) ~minor meth headers =
+let ws_upgrade ~minor meth headers =
   let get n = Option.value ~default:"" (List.assoc_opt n headers) in
   let again = [ ("upgrade", "websocket"); ("connection", "upgrade"); ("sec-websocket-version", "13") ] in
-  let origin = get "origin" in
   if minor < 1 || meth <> "Get" || (not (http_has_token (get "upgrade") "websocket")) || not (http_has_token (get "connection") "upgrade") then
     Error ("UpgradeRequired", again, "Only a WebSocket answers here.")
   else if get "sec-websocket-version" <> "13" then Error ("UpgradeRequired", again, "Only version 13 of WebSocket is known.")
   else if not (ws_key_ok (get "sec-websocket-key")) then Error ("BadRequest", [], "The sec-websocket-key header must be 16 bytes in base64.")
-  else if origin <> "" && not (ws_origin_ok o.o_origins origin) then Error ("Forbidden", [], "This origin is not one of those the WebSocket allows.")
   else Ok (ws_accept (get "sec-websocket-key"))
 
 (* What reading gives, up to a time: how many bytes, 0 once the connection ended. With TLS,
@@ -20660,10 +20691,41 @@ let http_body ?link fd until ~request ~chunked ~size ~max came i n =
     go 0 came n (http_body_take b came i n)
   end
 
+(* Whether a page of this origin is let in: one of the list has its scheme, its host and its port. *)
+let http_origin_ok origins (page : url_parts) =
+  List.exists
+    (fun o ->
+      match url_parts o with
+      | Ok p -> p.p_scheme = page.p_scheme && p.p_port = page.p_port && String.lowercase_ascii p.p_host = String.lowercase_ascii page.p_host
+      | Error _ -> false)
+    origins
+
+(* Whether every site can use a path: it is one of the list, or below it. One that has a "." or a
+   ".." as a part never is, since it leads somewhere else than it says. *)
+let http_path_open opened path =
+  (not (List.exists (fun part -> part = "." || part = "..") (String.split_on_char '/' path)))
+  && List.exists (fun from -> from = "/" || path = from || String.starts_with ~prefix:(from ^ "/") path) opened
+
+(* Why a request is not let in, like in the C runtime: any site can make the browser of its
+   visitor send it, and browsers then say which site it is. *)
+let http_from_elsewhere (server : http_server) h =
+  let get n = List.assoc_opt n h.h_headers in
+  let changes = not (List.mem h.h_method [ "Get"; "Head"; "Options" ]) in
+  match get "origin" with
+  | Some origin when origin <> "" && (changes || http_has_token (Option.value ~default:"" (get "upgrade")) "websocket") && not (http_path_open server.v_open h.h_path) -> (
+      match url_parts origin with
+      | Ok page when (page.p_scheme = "Http" || page.p_scheme = "Https") && page.p_path = String.length origin ->
+          if http_origin_ok server.v_origins page then None else Some (sprintf "This server takes nothing from the pages of %s: this site is not in its origins." origin)
+      | _ when origin = "null" ->
+          Some "This server takes nothing from a page that does not say its site. A page of its own needs the header \"referrer-policy: same-origin\", instead of \"no-referrer\"."
+      | _ -> Some "This server takes nothing from this page: its header \"origin\" is not the start of a site's address, like https://example.com.")
+  | _ -> None
+
 (* One connection's task: requests one after the other, each given to the handler. ended
    closes it when the task is cancelled. idle is told since when it waits for its client to
    send a request, then that it no longer does. *)
-let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_request -> http_response) fd (ended : (unit -> unit) ref) ~idle =
+let http_conn (server : http_server) (stop : stop) (handler : http_request -> http_response) fd (ended : (unit -> unit) ref) ~idle =
+  let max_body = server.v_max_body and header_limit = server.v_header in
   (* What was read and not used yet: len bytes from at, the first seen ones not ending a head. *)
   let data = ref (Bytes.create 4096) and at = ref 0 and len = ref 0 and seen = ref 0 in
   let data_max = http_head_max + 1024 in
@@ -20711,9 +20773,9 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
   in
   let close () = !ended () in
   (* An answer of the server itself, then what the client still sends is dropped for a moment. *)
-  let refuse code =
+  let refuse ?why code =
     let status = Option.get (http_status_variant code) in
-    let reason = http_status_reason status in
+    let reason = Option.value ~default:(http_status_reason status) why in
     if write (http_response_text status [ ("content-type", "text/plain; charset=utf-8") ] reason ~closing:true ~is_head:false) then begin
       (try Unix.shutdown fd Unix.SHUTDOWN_SEND with Unix.Unix_error _ -> ());
       let until = limit_end 1_000_000L in
@@ -20763,6 +20825,9 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
         match http_parse_head (Bytes.sub_string !data !at (end_ - 2)) max_body with
         | Error code -> refuse code
         | Ok (h, go_on) -> (
+            match http_from_elsewhere server h with
+            | Some why -> refuse ~why 403
+            | None ->
             if go_on then ignore (try Unix.single_write_substring fd "HTTP/1.1 100 Continue\r\n\r\n" 0 25 with Unix.Unix_error _ -> 0);
             drop end_;
             let size = if h.h_chunked then None else Some h.h_length in
@@ -20785,7 +20850,7 @@ let http_conn (_, _, max_body, header_limit, _) (stop : stop) (handler : http_re
                 in
                 let response = handler request in
                 let closing = (not h.h_keep) || stop.fired in
-                let opened = Option.map (fun o -> (o, ws_upgrade o ~minor:h.h_minor h.h_method h.h_headers)) response.s_open in
+                let opened = Option.map (fun o -> (o, ws_upgrade ~minor:h.h_minor h.h_method h.h_headers)) response.s_open in
                 match opened with
                 | Some (o, Ok accept) ->
                     let b = Buffer.create 256 in
@@ -20841,7 +20906,7 @@ let http_listen port =
 let http_idle_least = 0.1
 
 (* server.serve: accepts until the Stop fires, then waits for each connection's task. *)
-let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, string) result) =
+let http_serve (server : http_server) (stop : stop) handler (listening : (Unix.file_descr, string) result) =
   match listening with
   | Error name -> Error name
   | Ok fd ->
@@ -20854,7 +20919,6 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
         incr draining;
         signal_stops := stop :: !signal_stops
       end;
-      let _, most, _, _, stop_limit = settings in
       (* Full, like in the C runtime: those waiting for their client to send a request, the
          longest first, with since when, and what closes each; and what wakes the server. *)
       let idles : (float * Unix.file_descr * (unit -> unit)) By_order.t ref = ref By_order.empty in
@@ -20913,7 +20977,7 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
         incr turns;
         if !turns land 63 = 0 then Effect.perform (Wait (Socket (fd, false, infinity, Some stop))) else wait_for (Socket (fd, false, infinity, Some stop));
         if stop.fired then ()
-        else if Int64.of_int !count >= most && not (make_room ()) then hold infinity
+        else if Int64.of_int !count >= server.v_connections && not (make_room ()) then hold infinity
         else
           match lowered (fst (Unix.accept ~cloexec:true fd)) with
           | None -> ()
@@ -20945,14 +21009,14 @@ let http_serve settings (stop : stop) handler (listening : (Unix.file_descr, str
                       if !count = 0 then !none_left ();
                       !wake ();
                       conns := By_order.remove ctl.id !conns)
-                    (fun () -> http_conn settings stop handler c ended ~idle))
+                    (fun () -> http_conn server stop handler c ended ~idle))
           | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR | Unix.ECONNABORTED), _, _) -> ()
           | exception Unix.Unix_error ((Unix.EMFILE | Unix.ENFILE), _, _) -> find_descriptor ()
           | exception Unix.Unix_error _ -> Effect.perform (Wait (Time (steady_time () +. 0.1)))
       done;
       deaf ();
       (* The requests being answered have until stop_timeout, then those left are cancelled. *)
-      if !count > 0 then Effect.perform (Wait (Event (none_left, limit_end stop_limit)));
+      if !count > 0 then Effect.perform (Wait (Event (none_left, limit_end server.v_stop)));
       each_conn (fun ended ctl ->
           cancel_task ctl;
           !ended ());
@@ -22456,8 +22520,8 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
               let r = operand r in
               let listening =
                 match eval !frozen r with
-                | V_http_server (port, _, _, _, _) -> (
-                    match http_listen port with Ok fd -> V_ok (V_socket fd) | Error name -> V_error (V_builtin_error name))
+                | V_http_server server -> (
+                    match http_listen server.v_port with Ok fd -> V_ok (V_socket fd) | Error name -> V_error (V_builtin_error name))
                 | _ -> failwith "serve"
               in
               frozen := ("spawn listening", listening) :: !frozen;
@@ -22548,8 +22612,12 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "Url" -> read (size (arg "value")); make_url (text_arg av "value")
     | "Date" | "Time" | "Period" | "Port" -> make_checked name (List.map (fun (f, _) -> (f, arg f)) (Hashtbl.find u.fields_of name))
     | "HttpServer" -> (
-        match (arg "port", arg "max_connections", arg "max_body_size", arg "header_timeout", arg "stop_timeout") with
-        | port, V_int connections, body, header, stop -> V_http_server (port_of port, connections, total_of body, total_of header, total_of stop)
+        match (arg "origins", arg "open_to_every_site", arg "max_connections") with
+        | V_list (origins, n), V_list (paths, k), V_int connections ->
+            V_http_server
+              { v_port = port_of (arg "port"); v_origins = List.map url_of (Items.to_list origins n);
+                v_open = List.map (function V_string path -> path | _ -> failwith "a path") (Items.to_list paths k); v_connections = connections;
+                v_max_body = total_of (arg "max_body_size"); v_header = total_of (arg "header_timeout"); v_stop = total_of (arg "stop_timeout") }
         | _ -> failwith "HttpServer")
     | "HttpRequest" -> (
         match (arg "method", arg "url", arg "body", arg "tls") with
@@ -22709,19 +22777,19 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_sender ch when m = "send" ->
         let within = total_of (arg "within") in
         chan_send ch (arg "value") within
-    | V_http_server (port, _, _, _, _) when m = "serve" -> (
+    | V_http_server server when m = "serve" -> (
         let stop = match arg "until" with V_stop s -> s | _ -> failwith "serve" in
         let handler = arg "handler" in
         let listening =
           match List.assoc_opt "listening" av with
           | Some (V_ok (V_socket fd)) -> Ok fd
           | Some (V_error (V_builtin_error name)) -> Error name
-          | _ -> http_listen port
+          | _ -> http_listen server.v_port
         in
         let answer request = match apply handler [ V_http_request request ] with V_http_response r -> r | _ -> failwith "handler" in
-        match (rv, http_serve (match rv with V_http_server (a, b, c, d, e) -> (a, b, c, d, e) | _ -> assert false) stop answer listening) with
-        | _, Ok () -> V_ok V_nothing
-        | _, Error name -> error name)
+        match http_serve server stop answer listening with
+        | Ok () -> V_ok V_nothing
+        | Error name -> error name)
     | V_http_request r -> (
         let pairs l = map_of (List.map (fun (k, v) -> (V_string k, V_string v)) l) in
         match m with
@@ -22873,13 +22941,9 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
               match (lookup fs "code", lookup fs "reason") with V_int c, V_string why -> (Int64.to_int c, why) | _ -> failwith "WebSocketClose")
           | _ -> failwith "handler"
         in
-        match (lookup av "origins", lookup av "max_message_size", lookup av "ping_every") with
-        | V_list (origins, n), max, ping ->
-            let origins = List.map url_of (Items.to_list origins n) in
-            V_http_response
-              { s_status = "UpgradeRequired"; s_broken = false; s_headers = []; s_body = "";
-                s_open = Some { o_origins = origins; o_max = total_of max; o_ping = total_of ping; o_handler = run } }
-        | _ -> failwith "websocket")
+        V_http_response
+          { s_status = "UpgradeRequired"; s_broken = false; s_headers = []; s_body = "";
+            s_open = Some { o_max = total_of (lookup av "max_message_size"); o_ping = total_of (lookup av "ping_every"); o_handler = run } })
     | "HttpResponse", m, args -> (
         let av = args_of env args in
         count_given av;

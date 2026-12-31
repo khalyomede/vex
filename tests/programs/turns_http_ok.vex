@@ -13,6 +13,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Integer
+from vex import List
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -65,7 +66,7 @@ async function (runner: Runner) ask(answered: Integer): Result<Integer, RunError
 }
 
 async function (runner: Runner) everything(): Result<Nothing, RunError> {
-    variable server: HttpServer = HttpServer(port = Port(value = 18145), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+    variable server: HttpServer = HttpServer(port = Port(value = 18145), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
     variable stop: Stop = Stop()
 
     // It listens at once, then accepts whenever it has a turn.

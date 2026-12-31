@@ -6,8 +6,8 @@
 
 
 /* HTTP: a server and a client, on the event loop, only in programs that use them.
-   A request (vex_HttpRequest), a response (vex_HttpResponse) and a Stop are counted blocks,
-   shared and released like texts; an HttpServer is only its settings, by value.
+   A request (vex_HttpRequest), a response (vex_HttpResponse), a Stop and an HttpServer, which
+   is only its settings, are counted blocks, shared and released like texts.
    server.serve(until =, handler =) is a frame of the runtime (vex_Serve): it listens, then
    accepts each connection and spawns a task for it, owned by its frame, running another
    frame of the runtime (vex_Conn). That task reads a request, its head within
@@ -15,8 +15,9 @@
    and awaits it, writes the response, and reads the next request on the same connection,
    until the client closes it or asks to. The server's frame frees it once it ended
    (vex_conn_ended), since no Vex code awaits it. Answers the server gives without the handler: 400 to a request it cannot
-   read, 408 to one too slow, 413 to a body over max_body_size, 431 to a head over 16 KB, 501
-   to a method or a transfer coding it does not know, 505 to another version than HTTP/1.x.
+   read, 403 to one from the page of a site that is not in origins (vex_from_elsewhere), 408 to
+   one too slow, 413 to a body over max_body_size, 431 to a head over 16 KB, 501 to a method or
+   a transfer coding it does not know, 505 to another version than HTTP/1.x.
    With max_connections of them, the server is full: it closes the one that waited longest
    for its client to send a request, and accepts no other until there is room, so new ones
    wait in the system's queue, where they cost the program nothing (vex_serve_room).
@@ -355,8 +356,25 @@ static int vex_http_status_like(int code) {
 }
 
 /* Settings and stops. */
-__attribute__((unused)) static vex_HttpServer vex_http_server(vex_T_Port port, int64_t connections, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
-  return (vex_HttpServer){ port.f_value, connections, vex_FileSize_total(max_body), vex_Duration_total(header), vex_Duration_total(stop) };
+/* origins are the sites whose pages can send something to the server, and open the paths that
+   every site can use. */
+struct vex_HttpSettings { int64_t port, connections, max_body, header_limit, stop_limit; vex_List_Url origins; vex_List_String open; };
+__attribute__((unused)) static vex_HttpServer vex_http_server(vex_T_Port port, vex_List_Url origins, vex_List_String open, int64_t connections, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
+  struct vex_HttpSettings *s = vex_alloc(sizeof *s);
+  *s = (struct vex_HttpSettings){ port.f_value, connections, vex_FileSize_total(max_body), vex_Duration_total(header), vex_Duration_total(stop), origins, open };
+  return s;
+}
+__attribute__((unused)) static void vex_http_server_release(vex_HttpServer s) {
+  if (!vex_drop(s)) return;
+  if (s->origins.items && vex_drop(s->origins.items)) {
+    for (int64_t i = 0; i < s->origins.length; i++) vex_apart_release_text(((vex_T_Url *)s->origins.items)[i].f_value);
+    vex_free(s->origins.items);
+  }
+  if (s->open.items && vex_drop(s->open.items)) {
+    for (int64_t i = 0; i < s->open.length; i++) vex_apart_release_text(((const char **)s->open.items)[i]);
+    vex_free(s->open.items);
+  }
+  vex_free(s);
 }
 __attribute__((unused)) static vex_Stop vex_http_stop_new(int on_signal) {
   struct vex_StopCell *s = vex_alloc(sizeof *s);

@@ -1,0 +1,72 @@
+== what changes something
+[https://example.com] POST /books -> HTTP/1.1 200 OK
+[https://example.com] PUT /books -> HTTP/1.1 200 OK
+[https://example.com] PATCH /books -> HTTP/1.1 200 OK
+[https://example.com] DELETE /books -> HTTP/1.1 200 OK
+[https://evil.example] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] PUT /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] PATCH /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] DELETE /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[null] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from a page that does not say its site. A page of its own needs the header "referrer-policy: same-origin", instead of "no-referrer".
+[null] PUT /books -> HTTP/1.1 403 Forbidden: This server takes nothing from a page that does not say its site. A page of its own needs the header "referrer-policy: same-origin", instead of "no-referrer".
+[null] PATCH /books -> HTTP/1.1 403 Forbidden: This server takes nothing from a page that does not say its site. A page of its own needs the header "referrer-policy: same-origin", instead of "no-referrer".
+[null] DELETE /books -> HTTP/1.1 403 Forbidden: This server takes nothing from a page that does not say its site. A page of its own needs the header "referrer-policy: same-origin", instead of "no-referrer".
+[] POST /books -> HTTP/1.1 200 OK
+[] PUT /books -> HTTP/1.1 200 OK
+[] PATCH /books -> HTTP/1.1 200 OK
+[] DELETE /books -> HTTP/1.1 200 OK
+== what only reads
+[https://evil.example] GET /books -> HTTP/1.1 200 OK
+[https://evil.example] HEAD /books -> HTTP/1.1 200 OK
+[https://evil.example] OPTIONS /books -> HTTP/1.1 200 OK
+[null] GET /books -> HTTP/1.1 200 OK
+[null] HEAD /books -> HTTP/1.1 200 OK
+[null] OPTIONS /books -> HTTP/1.1 200 OK
+== how an origin is compared
+[https://example.com:443] POST /books -> HTTP/1.1 200 OK
+[HTTPS://EXAMPLE.com] POST /books -> HTTP/1.1 200 OK
+[http://localhost:8080] POST /books -> HTTP/1.1 200 OK
+[http://example.com] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of http://example.com: this site is not in its origins.
+[https://example.com:8443] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://example.com:8443: this site is not in its origins.
+[https://www.example.com] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://www.example.com: this site is not in its origins.
+[https://example.com.evil.example] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://example.com.evil.example: this site is not in its origins.
+[http://localhost] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of http://localhost: this site is not in its origins.
+== what is no origin
+[https://example.com/] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from this page: its header "origin" is not the start of a site's address, like https://example.com.
+[https://example.com, https://example.com] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from this page: its header "origin" is not the start of a site's address, like https://example.com.
+[wss://example.com] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from this page: its header "origin" is not the start of a site's address, like https://example.com.
+[example.com] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from this page: its header "origin" is not the start of a site's address, like https://example.com.
+[*] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from this page: its header "origin" is not the start of a site's address, like https://example.com.
+[https://example.com] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from this page: its header "origin" is not the start of a site's address, like https://example.com.
+== the paths open to every site
+[https://evil.example] POST /payments/return -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments/return?id=42 -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments/return/ -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments/return/42 -> HTTP/1.1 200 OK
+[https://evil.example] DELETE /hooks -> HTTP/1.1 200 OK
+[null] POST /hooks -> HTTP/1.1 200 OK
+[*] POST /hooks -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments%2Freturn%2F42 -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/returned -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /Payments/Return -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST //payments/return -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /books/payments/return -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/return/../../books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/return/%2E%2E/%2e%2e/books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/return%2F..%2Fbooks -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/./return -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/return/. -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/return/... -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments/return/.hidden -> HTTP/1.1 200 OK
+== a WebSocket
+[https://example.com] GET /live -> HTTP/1.1 101 Switching Protocols
+[https://evil.example] GET /live -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[null] GET /live -> HTTP/1.1 403 Forbidden: This server takes nothing from a page that does not say its site. A page of its own needs the header "referrer-policy: same-origin", instead of "no-referrer".
+[] GET /live -> HTTP/1.1 101 Switching Protocols
+[https://evil.example] GET /hooks/live -> HTTP/1.1 101 Switching Protocols
+== a body that never comes
+[https://evil.example] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://example.com] POST /books -> HTTP/1.1 100 Continue
+[https://evil.example] POST /books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+exit 0

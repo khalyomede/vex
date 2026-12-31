@@ -1,0 +1,6 @@
+https://books.example.com: books 200, films 403, closed 403, opened 200
+https://films.example.com: books 403, films 200, closed 403, opened 200
+http://localhost:3000: books 200, films 403, closed 403, opened 200
+https://evil.example: books 403, films 403, closed 403, opened 200
+null: books 403, films 403, closed 403, opened 200 then stopped, stopped, stopped, stopped, The port is already used by another program.
+exit 0

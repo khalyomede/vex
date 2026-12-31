@@ -14,6 +14,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Integer
+from vex import List
 from vex import Nothing
 from vex import Output
 from vex import Port
@@ -51,7 +52,7 @@ function (client: Client) served(result: Result<Nothing, ServeError>): String {
 }
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18086), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 300, unit = DurationUnit.Milliseconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18086), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 300, unit = DurationUnit.Milliseconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     variable path: String = request.path()

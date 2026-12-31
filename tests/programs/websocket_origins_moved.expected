@@ -1,0 +1,4 @@
+websocket_origins_moved.vex:12:58
+The origins are given to the HttpServer, which checks them for every request: HttpServer(port = Port(value = 8080), origins = ...).
+Remove them from here.
+(does not compile)

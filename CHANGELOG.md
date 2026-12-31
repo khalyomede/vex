@@ -8,8 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **An `HttpServer` refuses what the pages of other sites send**, with the cookies of their visitors. This attack is called CSRF. A `POST`, a `PUT`, a `PATCH`, a `DELETE` or a WebSocket from the page of a site that is not in its `origins` gets a 403, before your handler. `open_to_every_site = ["/payments/return"]` opens some paths to every site, like the page where a bank sends a customer back.
 - **Default values**, for a field or a parameter: `size: Integer = 20`. `Page(number = 1)` then has a size of 20. A default is written in the code, so the compiler checks it once, where it is declared. A field missing in JSON, in a form or in a row stays an error.
-- **An `HttpServer` made with only its port**: `HttpServer(port = Port(value = 8080))`. It then holds up to 1000 connections, reads bodies of up to 1 MB, and gives 30 seconds to `header_timeout` and to `stop_timeout`.
+- **An `HttpServer` made with few settings**: `HttpServer(port = ..., origins = ...)`. It then holds up to 1000 connections, reads bodies of up to 1 MB, and gives 30 seconds to `header_timeout` and to `stop_timeout`.
 - **Limits that can be left out**: `within` is then 30 seconds for the `receive` and the `send` of a channel, and 1 hour for the `receive` of a `WebSocket`.
 - **`Duration.forever()`**, to wait with no limit: `inbox.receive(within = Duration.forever())`.
 - **The default values that a call leaves out**, in gray at its end: in the VS Code extension while you hold `Ctrl+Option` on macOS or `Ctrl+Alt` elsewhere, and in any editor that shows the inlay hints of `vexc --lsp`.
@@ -61,6 +62,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`size.to_string()` replaces `size.to_text()`** on a `FileSize`. The text is the same.
 - **The longest `Duration` is 292,000 years**, instead of 292 million.
 - **An `HttpServer` takes a `Port`**: write `port = Port(value = 8080)` instead of `port = 8080`. A `ServeError` still has an `AddressError`, which now only means that the address cannot be used.
+- **An `HttpServer` needs `origins`**, the sites whose pages can send something to it, your own site too: `origins = [Url(value = "https://example.com"), Url(value = "http://localhost:8080")]`. A server that only programs call takes `origins = List<Url>()`. Without your own site in the list, its forms and its `POST` get a 403.
+- **`HttpResponse.websocket` has no `origins` any more**: move them to the `HttpServer`. A request without them in the list now gets its 403 before the handler.
 - **An `HttpRequest`, a `WebSocketRequest` and `origins` take a `Url`** instead of a `String`: write `url = Url(value = "https://example.com/books")`. A text with a value inside, like `"https://example.com/${id}"`, becomes `Url(value = "https://example.com").with_path(segments = [id])`.
 - **A wrong URL is seen where it is made**, no longer when it is sent. So `HttpError` and `WebSocketConnectError` have a `UrlSchemeError` instead of an `InvalidUrlError` and an `InvalidWebSocketUrlError`: the URL is right, but starts with the wrong thing, like `ws://` in an `HttpRequest`. Written in the request itself, such a URL does not compile.
 - **`origins` are compared by their scheme, their host and their port**. `https://example.com:443` is now the same as `https://example.com`. `"null"` is no longer accepted: any site can make its page send it.

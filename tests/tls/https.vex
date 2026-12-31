@@ -73,7 +73,7 @@ async function (site: Site) answer(request: HttpRequest): HttpResponse {
 
 // Gives back the first message, then says how many like it came before a text.
 function (site: Site) chat(): HttpResponse {
-    return HttpResponse.websocket(origins = List<Url>(), max_message_size = site.largest, ping_every = Duration(value = 1, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(max_message_size = site.largest, ping_every = Duration(value = 1, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match await site.talk(socket = socket) {
             Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
             Result.Error -> WebSocketClose(code = 1000, reason = "")
@@ -319,7 +319,7 @@ async function (site: Site) sockets(own: Tls): Result<Nothing, OutputError> {
 
 variable site: Site = Site(limit = Duration(value = 20, unit = DurationUnit.Seconds), largest = FileSize(value = 10, unit = FileSizeUnit.MegaBytes))
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18260), max_connections = 1000, max_body_size = site.largest, header_timeout = site.limit, stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18260), origins = List<Url>(), max_connections = 1000, max_body_size = site.largest, header_timeout = site.limit, stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return await site.answer(request = request)

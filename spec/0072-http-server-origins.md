@@ -1,7 +1,7 @@
 # 0072: `origins` on an `HttpServer`
 
 - **Version**: 0.4, after [0071](0071-forms-with-files.md)
-- **Status**: accepted
+- **Status**: done
 - **Needs**: nothing
 
 ## Why
@@ -70,7 +70,7 @@ The list:
 The open paths:
 
 - **A path covers itself and what is below it**: `/payments/return` covers `/payments/return/42`, and not `/payments/returned`.
-- **They are written in the code**, like `max_connections`, so a review sees them. The compiler checks that each one starts with `/`, and has no empty part, no `.`, no `..`, no `?` and no `#`.
+- **They are written in the code**, like `max_connections`, so a review sees them. The compiler checks that each one starts with `/`, and has no empty part, no `.`, no `..`, no `?`, no `#`, no `*` and nothing like `%20`.
 - **They are compared with `request.path()`**, the text that the handler reads. A request whose path holds a `.` or a `..` as a part is never open, so `/payments/return/../../books` is checked.
 - **They are open for WebSockets too.**
 
@@ -89,6 +89,10 @@ For `null`:
 
 `This server takes nothing from a page that does not say its site. A page of its own needs the header "referrer-policy: same-origin", instead of "no-referrer".`
 
+For an `Origin` that is not the one of a site, like a `ws://` or two of them:
+
+`This server takes nothing from this page: its header "origin" is not the start of a site's address, like https://example.com.`
+
 ## Compiled, `--run` and the playground
 
 The first two do the same. The playground has no network, so `serve` stops the program there, but the arguments are checked.
@@ -97,6 +101,14 @@ The first two do the same. The playground has no network, so `serve` stops the p
 
 - **Each `HttpServer` needs `origins`.** The compiler shows each place. In this repository, 42 programs of `tests` and `examples` make one.
 - **Each `HttpResponse.websocket` loses `origins`**, which goes to the server. The message says so. In this repository, 31 programs have one. 0.4 already changes this argument, from a `String` to a [`Url`](0070-url.md).
+
+## What changed while building it
+
+- **An open path with a `*`, or with something like `%20`, does not compile.** `/hooks/*` and `/caf%C3%A9` would never match: a path is compared as `request.path()` gives it, where `%C3%A9` is already `é`.
+- **A third message**, for an `Origin` that is not the one of a site.
+- **An empty `Origin` is like none**, as it was for a WebSocket.
+- **A body over `max_body_size` gets its 413**, whatever the origin, and is not read either.
+- **An `HttpServer` was five numbers copied everywhere.** With its lists, it is now kept once in memory and counted, like an `HttpRequest`. Nothing changes in a program.
 
 ## Tests
 

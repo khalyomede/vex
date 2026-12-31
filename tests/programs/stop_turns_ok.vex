@@ -10,6 +10,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Integer
+from vex import List
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -20,6 +21,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Task
+from vex import Url
 
 // stopped by SIGINT after 300 ms
 type Runner {
@@ -37,7 +39,7 @@ async function (runner: Runner) spin(note: String, left: Integer): Result<String
 }
 
 variable runner: Runner = Runner(name = "loop")
-variable server: HttpServer = HttpServer(port = Port(value = 18144), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18144), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 variable started: Result<Nothing, OutputError> = await Output.log(message = "started")
 
 // The signal tells the server to stop, which its task only learns if the loop beside it

@@ -3,7 +3,9 @@ platform console
 from vex import FileSize
 from vex import FileSizeUnit
 from vex import HttpServer
+from vex import List
+from vex import Url
 
-variable server: HttpServer = HttpServer(max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+variable server: HttpServer = HttpServer(origins = List<Url>(), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
 return 0

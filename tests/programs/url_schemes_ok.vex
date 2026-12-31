@@ -17,6 +17,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import InvalidResponseError
+from vex import List
 from vex import NotUtf8TextError
 from vex import Nothing
 from vex import Output
@@ -116,7 +117,7 @@ async function (visitor: Visitor) run(): Result<Nothing, OutputError> {
 // A request that a server received says no URL to send it to, whoever sent it.
 async function (visitor: Visitor) relay(): String {
     variable stop: Stop = Stop()
-    variable server: HttpServer = HttpServer(port = Port(value = 18148), max_connections = 10, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = visitor.limit, stop_timeout = visitor.limit)
+    variable server: HttpServer = HttpServer(port = Port(value = 18148), origins = List<Url>(), max_connections = 10, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = visitor.limit, stop_timeout = visitor.limit)
 
     variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
         return HttpResponse.text(status = HttpStatus.Ok, content = await visitor.get(request = request))

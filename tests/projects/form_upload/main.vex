@@ -88,7 +88,7 @@ variable large: Bytes = [1, 2, 3].aggregate(start = photo, with = function (time
 
 variable gallery: Gallery = Gallery(name = "books")
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18104), max_connections = 1000, max_body_size = FileSize(value = 200, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18104), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 200, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return gallery.add(request = request)

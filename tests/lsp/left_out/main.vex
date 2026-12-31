@@ -6,6 +6,7 @@ from vex import Integer
 from vex import List
 from vex import Port
 from vex import String
+from vex import Url
 
 from app import Library
 
@@ -26,7 +27,8 @@ variable cover: Cover = Cover()
 variable plain: Cover = Cover {}
 
 variable server: HttpServer = HttpServer(
-    port = Port(value = 8080)
+    port = Port(value = 8080),
+    origins = List<Url>()
 )
 
 return 0

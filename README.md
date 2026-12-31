@@ -763,6 +763,7 @@ Every value has a type, and the compiler checks that each value is used as its t
   - [Channels](#channels)
     - [Timeouts](#timeouts)
   - [HTTP server](#http-server)
+    - [Requests from other sites](#requests-from-other-sites)
   - [URLs](#urls)
   - [HTTP requests and responses](#http-requests-and-responses)
   - [Forms](#forms)
@@ -2403,6 +2404,7 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import String
+from vex import Url
 
 type Library {
   name: String
@@ -2426,7 +2428,7 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
 }
 
 variable library: Library = Library(name = "vex")
-variable server: HttpServer = HttpServer(port = Port(value = 8080))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "http://localhost:8080")])
 
 // Runs until Ctrl-C.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
@@ -2452,13 +2454,14 @@ curl 'http://localhost:8080/hello?name=ada'
 - **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
 - **A JSON body** is read into your own type with [`request.json<Book>()`](#json-httprequest), only when its content type says it is JSON, and a value is answered as JSON with [HttpResponse.json](#json-httpresponse-static).
 - **A form** is read into your own type too, with the files it sends: see [Forms](#forms).
-- **Only the [port](#port) is required.** The other settings have a [default value](#default-values):
+- **Only the [port](#port) and `origins` are required.** `origins` lists the sites whose pages can send something to the server: see [Requests from other sites](#requests-from-other-sites). The other settings have a [default value](#default-values):
   - `max_connections`, how many connections it holds at once: 1000;
   - `max_body_size`, the largest body it reads, a [FileSize](#filesize): 1 MB;
   - `header_timeout`, how long a client may take to send its request: 30 seconds;
-  - `stop_timeout`, how long the requests in progress may take to finish once it stops: 30 seconds.
+  - `stop_timeout`, how long the requests in progress may take to finish once it stops: 30 seconds;
+  - `open_to_every_site`, the paths that the pages of every site can use: none.
 - **The port is taken when `serve` is called**, even with `spawn`, so a request sent right after finds the server. `serve` gives a `ServeError` only when it cannot start: `PortInUseError`, `PortPermissionError` or `AddressError`.
-- **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 413 to a body over `max_body_size`; 431 to headers over 16 KB; 400 to a body in chunks where what surrounds them, like extensions and trailers, takes over 16 KB more than the body; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
+- **The server answers some requests itself**, before the handler, and closes the connection after: 400 to a request it cannot read, like a missing `Host` header, two different lengths, or a query with the same key twice; 403 to a request [from another site](#requests-from-other-sites); 413 to a body over `max_body_size`; 431 to headers over 16 KB; 400 to a body in chunks where what surrounds them, like extensions and trailers, takes over 16 KB more than the body; 501 to an unknown method or a transfer encoding other than `chunked`; 505 to a version other than HTTP/1.x; and 408 when the headers take longer than `header_timeout`, then again when the body does. A connection that sent nothing in that time is closed without an answer, and a client hanging up only ends its own connection.
 - **No client keeps the server for itself**: reading a request takes a time in proportion to its size, however it is written or cut. A client that sends without a pause, or that sends many requests at once, still lets the other tasks go on, and `header_timeout` counts for it too.
 - **HTTP/1.1 basics**: a connection stays open for the next request, requests sent one after the other without waiting are answered in order, a body can come in chunks, and `Expect: 100-continue` is answered. A `HEAD` request gets the headers without the body, and HTTP/1.0 is answered then closed.
 - **What a response holds**: the server writes `content-length`, `date`, and `connection: close` when it closes, so they are not in [HttpHeader](#httpheader), and [with_header](#with_header-httpresponse) cannot give them. A 204, a 205 or a 304 has no body. A content type written in the code is checked when compiling; one known only while running that is not a valid content type gives a 500.
@@ -2485,6 +2488,7 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
+from vex import List
 from vex import Nothing
 from vex import Port
 from vex import Result
@@ -2494,7 +2498,7 @@ from vex import Task
 from vex import Url
 
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18080), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, content = "pong")
@@ -2524,9 +2528,39 @@ variable served: Result<Nothing, ServeError> = await serving
 
 [Back to Types](#types)
 
+###### Requests from other sites
+
+A page of any site can make the browser of its visitor send a request to your server, with the cookies of this visitor. So a page of `https://evil.example` could delete a book for someone who is logged in on your site. This attack is called CSRF. An `HttpServer` refuses these requests, and `origins` lists the sites that it trusts:
+
+```typescript
+from vex import HttpServer
+from vex import Port
+from vex import Url
+
+variable server: HttpServer = HttpServer(
+  port = Port(value = 8080),
+  origins = [Url(value = "https://example.com"), Url(value = "http://localhost:8080")],
+  open_to_every_site = ["/payments/return"]
+)
+```
+
+- **Your own site is in the list too.** The server cannot know its address, since a proxy in front has another one. Most programs write two: the address of the site, and the one used on your computer.
+- **A server that only programs call** lets no page in: `origins = List<Url>()`.
+- **What is checked**: each `POST`, `PUT`, `PATCH` and `DELETE`, and each request that opens a [WebSocket](#websockets). A page of a site that is not in the list gets a 403, with a text that says why. The server answers before the handler, and before it reads the body.
+- **A `GET` is not checked**, nor a `HEAD` or an `OPTIONS`: a link from another site to yours is a `GET`. So a `GET` must never change something, like deleting a book or logging out.
+- **A request without the header `origin` is let in.** It comes from a program, like `curl`, and not from a page: browsers always send this header with what is checked.
+- **An origin is a scheme, a host and a port.** `https://example.com` and `https://example.com:443` are the same one, but `https://www.example.com` is another one. An origin written in the list is checked when compiling: it starts with `http://` or `https://`, and has no path. In a URL known only while running, a path is not looked at, and a `ws://` never matches.
+- **A page that does not say its site is refused.** Its origin is `null`, which any site can make its own page send. A page with the header `referrer-policy: no-referrer` sends it too, even to its own site: use `same-origin` instead.
+- **`open_to_every_site` lists the paths that every site can use**, like a public API, or the page where a bank sends a customer back. A path opens what is below it: `/payments/return` opens `/payments/return/42`, but not `/payments/returned`. `"/"` opens the whole server.
+- **These paths are written in the code**, so whoever reads the server sees them all. They are compared with [request.path()](#path-httprequest). A request whose path has a `..` is never open, so `/payments/return/../../books` is checked.
+- **It does not say who the visitor is.** A program can write any `origin`, so the handler still checks who is logged in.
+- **It does not let the pages of another site read your answers.** For this, the handler gives the header `HttpHeader.AccessControlAllowOrigin`.
+
+[Back to Types](#types)
+
 ##### URLs
 
-A [Url](#url) says where a request goes. An [HttpRequest](#httprequest), a [WebSocketRequest](#websocketrequest) and the `origins` of a [WebSocket](#websockets) take one.
+A [Url](#url) says where a request goes. An [HttpRequest](#httprequest), a [WebSocketRequest](#websocketrequest) and the `origins` of an [HttpServer](#httpserver) take one.
 
 One written in the code is checked while compiling, so it gives the `Url` directly. The values of your program are given apart, to functions that write them the way a URL needs:
 
@@ -2785,7 +2819,7 @@ Each of them can be in a `Maybe` or in a `List`, except a `Boolean` in a `List`.
 - **A file that was not chosen is a missing one.** An empty file that has a name is a file.
 - **Nothing is changed in a text**: spaces around it stay, and browsers send `\r\n` for each line of a `<textarea>`.
 - **The name of a file can lie**, and its type too: they are what the client wrote, which is why they are called `sent_name` and `sent_type`. A client can send `../../etc/passwd`, so choose the name on your disk yourself, like in the sample. `folder.join(part = photo.sent_name)` refuses a `/`, but `"uploads/${photo.sent_name}".to_path()` can leave the folder.
-- **A page of any site can send a form to your server**, with the cookies of its visitor, as if they had sent it. `form` does not check it, nor do `body()` and `text()`. Until `HttpServer` refuses them by itself (see the [roadmap](#roadmap)), compare the header `origin` with the address of your site before you change something for a visitor.
+- **A page of any site can send a form to your server**, with the cookies of its visitor, as if they had sent it. The server refuses it with a 403, unless this site is in its `origins`: see [Requests from other sites](#requests-from-other-sites).
 - **`max_body_size` is the limit of a whole form**, with all its files. The files read are copies, so a form can take twice its size in memory until the handler ends. A `List` of many short texts takes more, like with JSON.
 - **A password** is a `String` in the form: make a [Secret](#secret) of it, with `Secret(value = login.password)`.
 
@@ -2865,10 +2899,10 @@ async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocket
 }
 
 variable echo: Echo = Echo(limit = Duration(value = 5, unit = DurationUnit.Seconds))
-variable server: HttpServer = HttpServer(port = Port(value = 8080))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "https://example.com"), Url(value = "http://localhost:3000")])
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-  return HttpResponse.websocket(origins = [Url(value = "https://example.com"), Url(value = "http://localhost:3000")], max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+  return HttpResponse.websocket(max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     return match await echo.answer(socket = socket) {
       Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
       Result.Error -> WebSocketClose(code = 1000, reason = "")
@@ -2891,9 +2925,7 @@ socket.onmessage = event => console.log(event.data)
 socket.onopen = () => socket.send("hello")
 ```
 
-- **`origins` lists the sites whose pages may connect**, each one a [Url](#urls): any site's page can try to open a WebSocket to your server, with its visitor's cookies, and no other rule of the browser stops it. An empty list refuses every page, and there is no `"*"`. A request without an `Origin` comes from a program, not a page, and is let in.
-- **An origin is a scheme, a host and a port**, compared with the header `Origin` that a browser sends. `https://example.com` and `https://example.com:443` are the same one. An origin written in the list is checked when compiling: it starts with `http://` or `https://`, and has no path. In a URL known only while running, a path is not looked at, and a `ws://` never matches.
-- **A page with no site cannot connect**, like a file opened in a browser. Its origin is `null`, which any site can make its own page send.
+- **The `origins` of the server say whose pages can connect**, like for the other requests: see [Requests from other sites](#requests-from-other-sites). A page of any site can try to open a WebSocket to your server, with the cookies of its visitor, and no rule of the browser stops it. Here, the page is on another port than the server, so it is another origin.
 - **A message is a [WebSocketMessage](#websocketmessage)**, a union of `WebSocketText` and `WebSocketBytes`, so a `match` covers both. One larger than `max_message_size`, a [FileSize](#filesize), closes the socket, before any memory is taken for it.
 - **`receive` waits up to 1 hour** when its limit is left out, which is a [default value](#default-values). Someone who only listens can then stay silent for long, and [pings](#websocketrequest) see who is gone much sooner.
 - **At most one message waits** for [receive](#receive-websocket). Until it is received, nothing more is read, so the other side is slowed down instead of filling the memory.
@@ -2902,7 +2934,7 @@ socket.onopen = () => socket.send("hello")
 - **Pings are automatic**: when nothing came for `ping_every`, the server asks the other side whether it is still there, which browsers answer by themselves. When nothing comes for as long again after the ping, the connection is lost. The other side's pings are answered too. A ping and an answer go before the messages still waiting, right after the one on its way, so someone slow to read is not taken for someone who left.
 - **A send that takes longer than `within` cuts the connection**, since half a message may be on its way: it gives a `TimeoutError`, and what comes after it a `ConnectionLostError`. A `receive` that gives up changes nothing.
 - **Stopping the server** closes each WebSocket with the code 1001, so a `receive` gives an error right away. The handlers have until the server's `stop_timeout` to return, and are then cancelled.
-- **The server refuses a request itself**, whatever the handler answered with `HttpResponse.websocket`: 426 when it does not ask for a WebSocket, 400 when its key is not valid, and 403 when its origin is not in the list.
+- **The server refuses a request itself**, whatever the handler answered with `HttpResponse.websocket`: 426 when it does not ask for a WebSocket, and 400 when its key is not valid. One [from another site](#requests-from-other-sites) got its 403 before the handler.
 - **Each open WebSocket counts in the server's `max_connections`**, and is never closed to make room for another one.
 - **To send to everyone connected**, like in a chat, use a [room](#rooms).
 - **What is not there**: messages are not compressed (the permessage-deflate extension is never agreed on), no subprotocol is chosen, and `wss://` is done by a proxy in front, like HTTPS.
@@ -2920,7 +2952,6 @@ from vex import Nothing
 from vex import Result
 from vex import String
 from vex import Task
-from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -2947,7 +2978,7 @@ async function (ticker: Ticker) listen(socket: WebSocket): Result<Nothing, WebSo
 
 variable ticker: Ticker = Ticker(line = "tick")
 
-variable response: HttpResponse = HttpResponse.websocket(origins = [Url(value = "https://example.com")], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
   variable ticking: Task<Result<Nothing, WebSocketError>> = spawn ticker.tick(socket = socket)
 
   // Until the page leaves, or says nothing for an hour.
@@ -3034,7 +3065,6 @@ from vex import List
 from vex import Maybe
 from vex import Result
 from vex import String
-from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -3071,7 +3101,7 @@ function (chat: Chat) answer(request: HttpRequest): HttpResponse {
     Maybe.None -> "Someone"
   }
 
-  return HttpResponse.websocket(origins = [Url(value = "http://localhost:8080")], max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+  return HttpResponse.websocket(max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     return await chat.talk(name = name, socket = socket)
   })
 }
@@ -5624,8 +5654,9 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
+from vex import Url
 
-variable server: HttpServer = HttpServer(port = Port(value = 80))
+variable server: HttpServer = HttpServer(port = Port(value = 80), origins = [Url(value = "http://localhost")])
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.html(content = "<h1>Hello world</h1>", status = HttpStatus.Ok)
@@ -5674,6 +5705,7 @@ from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
   port = Port(value = 80),
+  origins = [Url(value = "http://localhost")],
   max_connections = 10000,
   max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
   header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
@@ -5693,7 +5725,6 @@ variable served: Result<Nothing, ServeError> = await server.serve(
         }
 
         yield HttpResponse.websocket(
-          origins = [Url(value = "http://localhost")],
           max_message_size = FileSize(value = 4, unit = FileSizeUnit.KiloBytes),
           ping_every = Duration(value = 30, unit = DurationUnit.Seconds),
           handler = async function (socket: WebSocket): WebSocketClose {
@@ -11618,12 +11649,14 @@ function (line: InputLine) next(): InputReader
 
 #### HttpServer
 
-An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port = ...)` makes one, and listens on every address of the machine once [served](#serve-httpserver). The other settings have a [default value](#default-values). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535. `max_connections` is a number written in the code, at least 1: a server that holds that many [makes new ones wait](#http-server).
+An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port = ..., origins = ...)` makes one, and listens on every address of the machine once [served](#serve-httpserver). The other settings have a [default value](#default-values). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535. `max_connections` is a number written in the code, at least 1: a server that holds that many [makes new ones wait](#http-server). `origins` lists the sites whose pages can send something to the server, each one a [Url](#url), and `open_to_every_site` the paths that every site can use, written in the code: see [Requests from other sites](#requests-from-other-sites).
 
 <!-- skip -->
 ```typescript
 type HttpServer {
   port: Port
+  origins: List<Url>
+  open_to_every_site: List<String> = List<String>()
   max_connections: Integer = 1000
   max_body_size: FileSize = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
   header_timeout: Duration = Duration(value = 30, unit = DurationUnit.Seconds)
@@ -11638,8 +11671,9 @@ from vex import FileSize
 from vex import FileSizeUnit
 from vex import HttpServer
 from vex import Port
+from vex import Url
 
-variable server: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "http://localhost:8080")], max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 ```
 
 - [serve (HttpServer)](#serve-httpserver)
@@ -11663,8 +11697,9 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
+from vex import Url
 
-variable server: HttpServer = HttpServer(port = Port(value = 8080))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "http://localhost:8080")])
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, content = "hello")
@@ -12088,13 +12123,13 @@ variable response: HttpResponse = HttpResponse.bytes(status = HttpStatus.Ok, con
 
 ##### websocket (HttpResponse, static)
 
-Makes a response that opens a [WebSocket](#websockets), once the request asked for one from an origin of the list. `handler` gets the [socket](#websocket), and ends with the [WebSocketClose](#websocketclose) to send. `origins` lists the sites whose pages may connect, each one a [Url](#url), `max_message_size` is the [size](#filesize) of the largest message received, and a side silent for `ping_every` is asked whether it is still there. An origin, a `max_message_size` of 0 or a `ping_every` of 0 written in the code are checked when compiling.
+Makes a response that opens a [WebSocket](#websockets), once the request asked for one. `handler` gets the [socket](#websocket), and ends with the [WebSocketClose](#websocketclose) to send. `max_message_size` is the [size](#filesize) of the largest message received, and a side silent for `ping_every` is asked whether it is still there. A `max_message_size` of 0 or a `ping_every` of 0 written in the code does not compile. The sites whose pages can connect are the `origins` of the [HttpServer](#httpserver).
 
 Its [status](#status-httpresponse) is `HttpStatus.UpgradeRequired`, what a request that asks for no WebSocket gets. A header given with [with_header](#with_header-httpresponse), like `set-cookie`, is sent when the WebSocket opens.
 
 <!-- skip -->
 ```typescript
-function HttpResponse.websocket(origins: List<Url>, max_message_size: FileSize, ping_every: Duration, handler: async function (socket: WebSocket): WebSocketClose): HttpResponse
+function HttpResponse.websocket(max_message_size: FileSize, ping_every: Duration, handler: async function (socket: WebSocket): WebSocketClose): HttpResponse
 ```
 
 ```typescript
@@ -12105,12 +12140,11 @@ from vex import FileSizeUnit
 from vex import HttpResponse
 from vex import Nothing
 from vex import Result
-from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 
 // Says hello, then closes, even when the hello could not be sent.
-variable response: HttpResponse = HttpResponse.websocket(origins = [Url(value = "https://example.com")], max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
   match await socket.send(text = "hello", within = Duration(value = 5, unit = DurationUnit.Seconds)) {
     Result.Ok -> Nothing
     Result.Error -> Nothing
@@ -14404,13 +14438,12 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`origins` on an `HttpServer`](spec/0072-http-server-origins.md): refusing what the pages of other sites send
-2. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
-3. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-4. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-5. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-6. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
-7. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
+1. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
+2. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+3. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+4. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+5. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+6. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
 
 ### Later
 

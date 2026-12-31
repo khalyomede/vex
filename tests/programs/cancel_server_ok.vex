@@ -69,7 +69,7 @@ async function (site: Site) listen(): String {
 }
 
 function (site: Site) socket(): HttpResponse {
-    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = site.long, handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = site.long, handler = async function (socket: WebSocket): WebSocketClose {
         return match await socket.receive(within = site.long) {
             Result.Ok -> WebSocketClose(code = 1000, reason = "")
             Result.Error -> WebSocketClose(code = 1001, reason = "")
@@ -97,7 +97,7 @@ async function (site: Site) answer(path: String): HttpResponse {
 }
 
 async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
-    variable server: HttpServer = HttpServer(port = Port(value = 18087), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 50, unit = DurationUnit.Milliseconds))
+    variable server: HttpServer = HttpServer(port = Port(value = 18087), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 50, unit = DurationUnit.Milliseconds))
 
     return await server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
         return await site.answer(path = request.path())

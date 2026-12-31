@@ -335,18 +335,20 @@ How they work is in the [README](README.md#forms), and why in [their spec](spec/
 
 **Origins of a server** (2026-12-29)
 
-How they will work is in [their spec](spec/0072-http-server-origins.md).
+How they work is in [their spec](spec/0072-http-server-origins.md).
 
-- **`origins` will be one required list on `HttpServer`**, for every `POST`, `PUT`, `PATCH`, `DELETE` and WebSocket. A page of another site gets a 403 before the handler. Refused: a list that may be left out, since old programs would compile and refuse their own forms while running.
+- **`origins` is one required list on `HttpServer`**, for every `POST`, `PUT`, `PATCH`, `DELETE` and WebSocket. A page of another site gets a 403 before the handler. Refused: a list that may be left out, since old programs would compile and refuse their own forms while running.
 - **Your own site is written in the list.** Refused: comparing `Origin` with `Host`, which nginx changes by default.
-- **`HttpResponse.websocket` will lose its `origins`**, since two lists can differ by mistake.
+- **`HttpResponse.websocket` has no `origins`**, since two lists can differ by mistake.
+- **An origin is compared by its scheme, its host and its port**, which is what an origin is, and there is no `"*"`. A path is refused when the origin is written in the list, and not looked at otherwise, since making an `HttpServer` cannot fail. Replaced: texts compared exactly. Refused: the origin `null`, which any site can make its page send.
 - **`open_to_every_site` lists the paths that any site may send to**, with what is below them, and may be left out. Refused: a function, where a mistake opens the server, and having no such list, which makes a public API impossible.
+- **A path of `open_to_every_site` that could never match does not compile** (2026-12-31), like `/hooks/*` or `/caf%C3%A9`: it would look open, and be refused while running.
 - **`GET`, `HEAD` and `OPTIONS` are not checked**, so a `GET` must change nothing.
 
 ## WebSockets
 
 - **`receive` gives a union**, `WebSocketText` or `WebSocketBytes` (2026-12-21).
-- **`origins` is a required list of [`Url`](#http)**, with no `"*"`. An origin is compared by its scheme, its host and its port, which is what an origin is (2026-12-29). A path is refused when the origin is written in the list, and not looked at otherwise, since an `HttpResponse` cannot fail. Replaced: texts compared exactly. Refused: the origin `null`, which any site can make its page send.
+- **Who can connect is said by the `origins` of the server** (2026-12-29): see [HTTP](#http).
 - **The handler returns the `WebSocketClose` to send**, and its code is checked while compiling.
 - **Pings are automatic**, and `ping_every` is always written.
 - **`receive` waits up to 1 hour when its limit is left out** (2026-12-30): people can listen for long without a word, and pings already see who is gone.

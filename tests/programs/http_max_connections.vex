@@ -6,10 +6,12 @@ from vex import FileSize
 from vex import FileSizeUnit
 from vex import HttpServer
 from vex import Integer
+from vex import List
 from vex import Port
+from vex import Url
 
 variable most: Integer = 100
-variable none: HttpServer = HttpServer(port = Port(value = 8080), max_connections = 0, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
-variable computed: HttpServer = HttpServer(port = Port(value = 8081), max_connections = most, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable none: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), max_connections = 0, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable computed: HttpServer = HttpServer(port = Port(value = 8081), origins = List<Url>(), max_connections = most, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
 return 0

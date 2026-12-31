@@ -1,0 +1,27 @@
+platform console
+
+from vex import HttpServer
+from vex import List
+from vex import Port
+from vex import String
+from vex import Url
+
+variable computed: String = "/payments"
+variable paths: List<String> = ["/payments"]
+variable start: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "payments"])
+variable empty: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", ""])
+variable end: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/"])
+variable middle: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments//return"])
+variable slashes: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "//"])
+variable above: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/../books"])
+variable here: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/."])
+variable query: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments?id=42"])
+variable fragment: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments#top"])
+variable variable_one: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [computed])
+variable within: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/payments/${computed}"])
+variable variable_list: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = paths)
+variable all: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["*"])
+variable below: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks/*"])
+variable encoded: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/caf%C3%A9"])
+
+return 0

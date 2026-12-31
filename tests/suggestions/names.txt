@@ -56,7 +56,7 @@ variable total: Integer = [1].aggregate(start = 0, with = |)
 == the handler of a server (1 shown)
 platform console
 
-variable served: Result<Nothing, ServeError> = await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = |)
+variable served: Result<Nothing, ServeError> = await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = |)
 == a step of the program (12 shown)
 platform console
 

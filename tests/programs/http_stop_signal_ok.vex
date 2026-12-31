@@ -14,6 +14,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Integer
+from vex import List
 from vex import Nothing
 from vex import Output
 from vex import OutputError
@@ -84,7 +85,7 @@ async function (sleeper: Sleeper) answer(request: HttpRequest): HttpResponse {
 // stop_timeout and is answered; /long is cancelled after 2 seconds, then the program
 // ends by the signal.
 variable sleeper: Sleeper = Sleeper(name = "answered")
-variable server: HttpServer = HttpServer(port = Port(value = 18084), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 2, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18084), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 2, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     return await sleeper.answer(request = request)

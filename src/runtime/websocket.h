@@ -25,7 +25,7 @@
    why is set once, with its message: after it, receive gives a message that still waits,
    then this error, and send gives it at once.
    compression (permessage-deflate) and every other extension are never accepted. */
-struct vex_WsOpen { vex_List_Url origins; int64_t max, ping; vex_AsyncFn_WebSocket_to_WebSocketClose handler; };
+struct vex_WsOpen { int64_t max, ping; vex_AsyncFn_WebSocket_to_WebSocketClose handler; };
 typedef struct { vex_Frame frame; vex_T_WebSocketClose result; } vex_ws_A;
 /* A frame to write: its head, then its payload as it is, a counted block (or 0) freed once
    nothing else uses it. A client's head ends with the mask, given to the payload as it is

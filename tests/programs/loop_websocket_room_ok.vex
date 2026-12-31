@@ -99,10 +99,10 @@ async function (echo: Echo) come(left: Integer, texts: Integer): Boolean {
 variable limit: Duration = Duration(value = 10, unit = DurationUnit.Seconds)
 variable site: Site = Site(room = WebSocketRoom(capacity = 4), limit = limit)
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18124), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
+variable server: HttpServer = HttpServer(port = Port(value = 18124), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match await site.room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> {
             await site.room.broadcast(text = text, except = List<WebSocket>())
 

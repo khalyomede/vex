@@ -1,44 +1,44 @@
 == between the parentheses: the whole function, or its parameters
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function (|)) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = function (|)) {
   function -> async function (request: HttpRequest): HttpResponse | async function (request: HttpRequest): HttpResponse {\n    return $1\n\} + 4: from vex import HttpRequest\nfrom vex import HttpResponse\n
   request: HttpRequest | request: HttpRequest + 4: from vex import HttpRequest\n
 == when the ) closes the call around it
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function (|) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = function (|) {
   function -> async function (request: HttpRequest): HttpResponse | async function (request: HttpRequest): HttpResponse {\n    return $1\n\} + 4: from vex import HttpRequest\nfrom vex import HttpResponse\n
   request: HttpRequest | request: HttpRequest + 4: from vex import HttpRequest\n
 == after them
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function ()|) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = function ()|) {
   function -> async function (request: HttpRequest): HttpResponse | async function (request: HttpRequest): HttpResponse {\n    return $1\n\} + 4: from vex import HttpRequest\nfrom vex import HttpResponse\n
 == before them
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function |()) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = function |()) {
   function -> async function (request: HttpRequest): HttpResponse | async function (request: HttpRequest): HttpResponse {\n    return $1\n\} + 4: from vex import HttpRequest\nfrom vex import HttpResponse\n
 == on the word function: its parentheses are replaced too
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = function|()) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = function|()) {
   function -> async function (request: HttpRequest): HttpResponse | async function (request: HttpRequest): HttpResponse {\n    return $1\n\} + 4: from vex import HttpRequest\nfrom vex import HttpResponse\n
 == after async
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async |) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = async |) {
   function -> async function (request: HttpRequest): HttpResponse | async function (request: HttpRequest): HttpResponse {\n    return $1\n\} + 4: from vex import HttpRequest\nfrom vex import HttpResponse\n
 == a parameter already written keeps its name
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest)|) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest)|) {
   function -> async function (request: HttpRequest): HttpResponse | async function (r: HttpRequest): HttpResponse {\n    return $1\n\} + 4: from vex import HttpRequest\nfrom vex import HttpResponse\n
 == before the body
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest): HttpResponse |) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest): HttpResponse |) {
   function -> async function (request: HttpRequest): HttpResponse | async function (r: HttpRequest): HttpResponse {\n    return $1\n\} + 4: from vex import HttpRequest\nfrom vex import HttpResponse\n
 == the type of a parameter: the one wanted comes first (2 shown)
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: |)) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = async function (r: |)) {
   HttpRequest | HttpRequest + 4: from vex import HttpRequest\n
   AccessDeniedError | AccessDeniedError + 2: from vex import AccessDeniedError\n
   ...
 == what it gives (2 shown)
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest): |) {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest): |) {
   HttpResponse | HttpResponse + 4: from vex import HttpResponse\n
   AccessDeniedError | AccessDeniedError + 2: from vex import AccessDeniedError\n
   ...
 == with a body, only its parameters
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (|): HttpResponse {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = async function (|): HttpResponse {
   request: HttpRequest | request: HttpRequest + 4: from vex import HttpRequest\n
 == with a body, what it gives
-return match await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest)| {
+return match await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = async function (r: HttpRequest)| {
   : HttpResponse | : HttpResponse + 4: from vex import HttpResponse\n
 == over several lines
 |

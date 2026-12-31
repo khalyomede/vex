@@ -22,6 +22,8 @@ variable tls: Result<Tls, InvalidCertificateError> = Tls.trusting(|)
 == of a server, all with a default but one
 variable server: HttpServer = HttpServer(|)
   port: Port | port = $1
+  origins: List<Url> | origins = $1
+  open_to_every_site: List<String> = List<String>() | open_to_every_site = ${1:List<String>()} + 1: \nfrom vex import List\nfrom vex import String\n
   max_connections: Integer = 1000 | max_connections = ${1:1000}
   max_body_size: FileSize = FileSize(value = 1, unit = FileSizeUnit.MegaBytes) | max_body_size = ${1:FileSize(value = 1, unit = FileSizeUnit.MegaBytes)} + 1: \nfrom vex import FileSize\nfrom vex import FileSizeUnit\n
   header_timeout: Duration = Duration(value = 30, unit = DurationUnit.Seconds) | header_timeout = ${1:Duration(value = 30, unit = DurationUnit.Seconds)} + 1: \nfrom vex import Duration\nfrom vex import DurationUnit\n

@@ -10,8 +10,9 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
+from vex import Url
 
-variable server: HttpServer = HttpServer(port = Port(value = 80))
+variable server: HttpServer = HttpServer(port = Port(value = 80), origins = [Url(value = "http://localhost")])
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     return HttpResponse.html(content = "<h1>Hello world</h1>", status = HttpStatus.Ok)

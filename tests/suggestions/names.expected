@@ -46,7 +46,7 @@ variable total: Integer = [1].aggregate(start = 0, with = |)
   function -> function (item: Integer, total: ...): ... | function (item: Integer, total: ${1:Type}): ${1:Type} {\n    return $2\n\} + 1: \nfrom vex import Integer\n
   ...
 == the handler of a server (1 shown)
-variable served: Result<Nothing, ServeError> = await HttpServer(port = Port(value = 80)).serve(until = Stop.on_signal(), handler = |)
+variable served: Result<Nothing, ServeError> = await HttpServer(port = Port(value = 80), origins = List<Url>()).serve(until = Stop.on_signal(), handler = |)
   function -> async function (request: HttpRequest): HttpResponse | async function (request: HttpRequest): HttpResponse {\n    return $1\n\} + 1: \nfrom vex import HttpRequest\nfrom vex import HttpResponse\n
   ...
 == a step of the program (12 shown)

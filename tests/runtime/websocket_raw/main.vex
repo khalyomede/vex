@@ -36,7 +36,7 @@ type Site {
 // Compared by their scheme, their host in any case, and their port, written or not. The path
 // and the query of the last two are not looked at: a browser never sends one. No page has a
 // ws:// address.
-function (site: Site) origins(): List<Url> {
+function Site.origins(): List<Url> {
     variable socket: Url = Url(value = "ws://ws.example.com")
 
     return [
@@ -190,7 +190,7 @@ async function (site: Site) answer(socket: WebSocket): WebSocketClose {
     return await site.say(ended = ended)
 }
 
-variable server: HttpServer = HttpServer(port = Port(value = 18091), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 500, unit = DurationUnit.Milliseconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18091), origins = Site.origins(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 500, unit = DurationUnit.Milliseconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     variable site: Site = Site(path = request.path())
@@ -200,7 +200,7 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
         Boolean.False -> Duration(value = 30, unit = DurationUnit.Seconds)
     }
 
-    return HttpResponse.websocket(origins = site.origins(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = ping_every, handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = ping_every, handler = async function (socket: WebSocket): WebSocketClose {
         return await site.answer(socket = socket)
     })
 })

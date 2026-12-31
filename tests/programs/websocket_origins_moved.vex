@@ -9,7 +9,7 @@ from vex import Url
 from vex import WebSocket
 from vex import WebSocketClose
 
-variable response: HttpResponse = HttpResponse.websocket(origins = [Url(value = "*")], max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+variable response: HttpResponse = HttpResponse.websocket(origins = [Url(value = "https://example.com")], max_message_size = FileSize(value = 1, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     return WebSocketClose(code = 1000, reason = "bye")
 })
 

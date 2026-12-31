@@ -1,0 +1,127 @@
+platform console
+
+from vex import Bytes
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpServer
+from vex import HttpStatus
+from vex import Integer
+from vex import InvalidHeaderError
+from vex import InvalidUrlError
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import Port
+from vex import Result
+from vex import ServeError
+from vex import Stop
+from vex import String
+from vex import Task
+from vex import Url
+
+// A server is a value like another: in a field, in a list, and served from there
+type Site {
+    name: String
+    server: HttpServer
+}
+
+// Its origins can come from a text that is only known while running
+function Site.reading(name: String, port: Port, first: String, second: String): Result<Site, InvalidUrlError> {
+    variable own: Url = try Url(value = first)
+    variable other: Url = try Url(value = second)
+    variable server: HttpServer = HttpServer(port = port, origins = [own, other, own], stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+
+    return Result.Ok(value = Site(name = name, server = server))
+}
+
+async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
+    return await site.server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
+        return HttpResponse.text(status = HttpStatus.Ok, content = site.name)
+    })
+}
+
+type Page {
+    origin: String
+}
+
+async function (page: Page) sends(port: Port): String {
+    variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://127.0.0.1").with_port(port = port), body = Bytes(value = [1, 2, 3]))
+
+    return match request.with_header(name = HttpHeader.Origin, value = page.origin) {
+        Result.Ok(with_origin: HttpRequest) -> match await with_origin.send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)) {
+            Result.Ok(response: HttpResponse) -> {
+                variable code: Integer = response.status().code()
+
+                yield "${code}"
+            }
+            Result.Error(error: HttpError) -> error.message()
+        }
+        Result.Error(error: InvalidHeaderError) -> error.message()
+    }
+}
+
+async function (page: Page) visits(): String {
+    variable books: String = await page.sends(port = Port(value = 18381))
+    variable films: String = await page.sends(port = Port(value = 18382))
+    variable closed: String = await page.sends(port = Port(value = 18383))
+    variable opened: String = await page.sends(port = Port(value = 18384))
+
+    return "${page.origin}: books ${books}, films ${films}, closed ${closed}, opened ${opened}"
+}
+
+variable stop: Stop = Stop()
+
+// The path of an origin is not looked at when it is not written in the list
+variable read: Result<Site, InvalidUrlError> = Site.reading(name = "books", port = Port(value = 18381), first = "https://books.example.com", second = "http://localhost:3000/shelf")
+variable other: Result<Site, InvalidUrlError> = Site.reading(name = "films", port = Port(value = 18382), first = "https://films.example.com", second = "ws://localhost:3000")
+variable closed: Site = Site(name = "closed", server = HttpServer(port = Port(value = 18383), origins = List<Url>()))
+variable opened: Site = Site(name = "opened", server = HttpServer(port = Port(value = 18384), origins = List<Url>(), open_to_every_site = ["/"]))
+
+return match read {
+    Result.Ok(books: Site) -> match other {
+        Result.Ok(films: Site) -> {
+            variable sites: List<Site> = [books, films, closed, opened, books]
+
+            variable serving: List<Task<Result<Nothing, ServeError>>> = sites.map(with = function (site: Site): Task<Result<Nothing, ServeError>> {
+                return spawn site.serve(stop = stop)
+            })
+
+            variable pages: List<Page> = ["https://books.example.com", "https://films.example.com", "http://localhost:3000", "https://evil.example", "null"].map(with = function (origin: String): Page {
+                return Page(origin = origin)
+            })
+
+            variable visits: List<Task<String>> = pages.map(with = function (page: Page): Task<String> {
+                return spawn page.visits()
+            })
+
+            variable shown: List<String> = await visits.all()
+            variable lines: String = shown.join(separator = String.line_break())
+
+            await stop.now()
+
+            // The last one cannot listen: its port is taken by the first
+            variable served: List<Result<Nothing, ServeError>> = await serving.all()
+
+            variable ends: String = served.map(with = function (end: Result<Nothing, ServeError>): String {
+                return match end {
+                    Result.Ok -> "stopped"
+                    Result.Error(error: ServeError) -> error.message()
+                }
+            }).join(separator = ", ")
+
+            yield match await Output.log(message = "${lines} then ${ends}") {
+                Result.Ok -> 0
+                Result.Error -> 1
+            }
+        }
+        Result.Error -> 2
+    }
+    Result.Error -> 3
+}

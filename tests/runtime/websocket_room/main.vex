@@ -136,10 +136,10 @@ variable arrivals: Channel<WebSocket> = Channel<WebSocket>(capacity = 1)
 variable texts: Channel<String> = Channel<String>(capacity = 1)
 variable asides: Asides = Asides(room = WebSocketRoom(capacity = 100), arrivals = arrivals.sender(), texts = texts.sender())
 variable talking: Task<Integer> = spawn asides.talk(arrivals = arrivals, texts = texts)
-variable server: HttpServer = HttpServer(port = Port(value = 18131), max_connections = 100, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 30, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 2, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18131), origins = List<Url>(), max_connections = 100, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 30, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 2, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.websocket(origins = List<Url>(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
+    return HttpResponse.websocket(max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
         return match request.path().equals(value = "/asides") {
             Boolean.True -> await asides.listen(socket = socket)
             Boolean.False -> await site.talk(socket = socket)
