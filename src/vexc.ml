@@ -6441,19 +6441,21 @@ let rec fails = function
   | T_map (k, v) | T_entry (k, v) -> fails k || fails v
   | _ -> false
 
-(* A list or a map used only by the functions that look at none of its items: see looks_at_none. *)
+(* A list, a map or an entry used only where nothing looks at what it holds: see names_in. *)
 let rec used_unread name = function
   | T_secret t -> used_unread name t
   | T_map _ -> sprintf "No value of \"%s\" is read" name
+  | T_entry _ -> sprintf "The value of \"%s\" is never read" name
   | _ -> sprintf "\"%s\" is only counted" name
 
-(* A variable whose type is to_handle, and that nothing reads. [used]: it is a list or a map, and
-   something uses it, but not what it holds. *)
-let never_read ctx ~used name t =
+(* A variable or a parameter whose type is to_handle, and that nothing reads. [used]: it is a list,
+   a map or an entry, and something uses it, but not what it holds. [remove]: how to do without it. *)
+let never_read ctx ?(remove = ", or remove this variable") ~used name t =
   let rec how = function
     | T_secret t -> how t
     | T_map _ when fails t -> "length(), is_empty(), keys() and has() do not look at them. Look for one, for example with values() and find, and match it."
     | T_map _ -> "length(), is_empty(), keys() and has() do not look at its values. Look at them, for example with get."
+    | T_entry _ -> "Read it too. Once find or filter chose an entry, its key is enough, since their function reads the value."
     | _ when fails t -> "length() and is_empty() do not look at them. Look for one, for example with find, and match it."
     | _ -> "length() and is_empty() do not look at its items. Look at them, for example with find."
   in
@@ -6465,9 +6467,9 @@ let never_read ctx ~used name t =
   | T_result _ ->
       sprintf "\"%s\" is never read, so its error would be lost. %s\nAn arm with nothing to do gives Nothing: Result.Error -> Nothing" name
         (if is_result ctx.ret_ty then "Use 'try' to pass the error on, or 'match' to handle it." else "Handle it with 'match'.")
-  | T_maybe _ -> sprintf "\"%s\" is never read, so nothing handles its absence. Handle it with 'match', or remove this variable." name
+  | T_maybe _ -> sprintf "\"%s\" is never read, so nothing handles its absence. Handle it with 'match'%s." name remove
   | t when fails t -> sprintf "\"%s\" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it." name
-  | _ -> sprintf "\"%s\" is never read. Use it, or remove this variable." name
+  | _ -> sprintf "\"%s\" is never read. Use it%s." name remove
 
 (* The built-in functions of a value's type, as they are called: plus(value = <Period>). *)
 let shown_functions t =
@@ -6497,12 +6499,17 @@ let value_functions ctx t =
    added again hides the first one: the variable matched, inside an arm that names its type.
    Finding one takes about as long in a program of a thousand variables as in one of ten. *)
 module Scope = struct
-  type t = { found : (int * ty) Names.t; count : int }  (* each name's place, from the first one added, and its type *)
+  (* Each name's place, from the first one added, and its type. [chosen]: the names of what filter
+     or find chose, see looked_at. *)
+  type t = { found : (int * ty) Names.t; count : int; chosen : Name_set.t }
 
-  let empty = { found = Names.empty; count = 0 }
-  let add name ty scope = { found = Names.add name (scope.count, ty) scope.found; count = scope.count + 1 }
+  let empty = { found = Names.empty; count = 0; chosen = Name_set.empty }
+  let add ?(chosen = false) name ty scope =
+    { found = Names.add name (scope.count, ty) scope.found; count = scope.count + 1;
+      chosen = (if chosen then Name_set.add else Name_set.remove) name scope.chosen }
   let with_all names scope = List.fold_left (fun scope (name, ty) -> add name ty scope) scope names
   let has name scope = Names.mem name scope.found
+  let is_chosen name scope = Name_set.mem name scope.chosen
   let find name scope = Option.map snd (Names.find_opt name scope.found)
   (* Without those that the search of the cursor adds, which have a space. *)
   let names scope = List.filter (fun n -> not (String.contains n ' ')) (List.map fst (Names.bindings scope.found))
@@ -6775,15 +6782,24 @@ let await_first env (call : expr) given =
     (sprintf "This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:\nvariable %s: %s = await %s"
        name (show_ty given) (written_value call))
 
-(* Every name an expression or statements use, in nested functions too. What a function is called
-   on is left out when [but] is true of it, and of the name of this function. *)
-let names_in but =
+(* The functions of a list or a map that look at none of its items, or of its values. *)
+let looks_at_none m = List.mem m [ "length"; "is_empty"; "keys"; "has" ]
+
+(* Every name an expression or statements use, in nested functions too. With [read], those of
+   lists, maps and entries that may hold errors are left out where nothing looks at them:
+   written.is_empty(), prices.has(key = name), but name, and entry.key. *)
+let names_in ~read =
+  let rec named (e : expr) =
+    match e.desc with Var _ -> true | Method (x, "reveal", []) | Field (x, "value") -> named x | _ -> false
+  in
   let rec in_expr acc (e : expr) =
     match e.desc with
-    | Method (r, m, args) when but r m -> in_args acc args
+    | Method (x, m, args) when read && looks_at_none m && named x -> in_args acc args
+    | Field (x, "key") when read && named x -> acc
     | Int _ | Float _ | Nothing_value | Variant (_, _, None) | Empty_set _ | Static_of (_, _, None) -> acc
     | Static_of (_, _, Some args) -> in_args acc args
-    | Text parts -> List.fold_left (fun acc -> function Interp it -> it.var :: acc | Lit _ -> acc) acc parts
+    | Text parts ->
+        List.fold_left (fun acc -> function Interp { fields = "key" :: _; _ } when read -> acc | Interp it -> it.var :: acc | Lit _ -> acc) acc parts
     | Var n -> n :: acc
     | Call (n, args) -> in_args (n :: acc) args
     | Construct (_, args) | Static (_, _, args) -> in_args acc args
@@ -6800,23 +6816,26 @@ let names_in but =
   in
   (in_expr, in_stmts)
 
-let names_in_expr, names_in_stmts = names_in (fun _ _ -> false)
+let names_in_stmts = snd (names_in ~read:false)
+let names_read = names_in ~read:true
 
-(* The functions of a list or a map that look at none of its items, or of its values. *)
-let looks_at_none m = List.mem m [ "length"; "is_empty"; "keys"; "has" ]
+(* What a name whose type is to_handle still hides: None when it is read, or Some used, whether
+   something uses it without looking at what it holds. [is_in] looks for it among the names that
+   one of these two finds. Any use of what filter or find chose reads it: see looked_at. *)
+let left_unread ~chosen is_in =
+  if is_in names_read then None
+  else
+    let used = is_in (names_in ~read:false) in
+    if chosen && used then None else Some used
 
-(* The same names, without those of written.is_empty() or prices.has(key = name), but name: for a
-   list or a map that may hold errors, this does not look at them. *)
-let names_read_in_expr, names_read_in_stmts =
-  let rec named (e : expr) = match e.desc with Var _ -> true | Method (x, "reveal", []) -> named x | _ -> false in
-  names_in (fun x m -> looks_at_none m && named x)
-
-(* Whether a function looked at each item of this list: the one of filter chose them. So counting
-   them is enough, like in failures.is_empty(). *)
-let rec looked_at (e : Typed.expr) =
+(* Whether a function looked at what this holds: the one of filter or of find chose it, and has to
+   read its parameter. So counting it is enough, like in failures.is_empty(), and so is entry.key. *)
+let rec looked_at env (e : Typed.expr) =
   match e.desc with
-  | Typed.Method ({ ty = T_list _; _ }, "filter", _) -> true
-  | Typed.Await (Async_call x) -> looked_at x
+  | Typed.Var n -> Scope.is_chosen n env
+  | Typed.Method ({ ty = T_list _; _ }, ("filter" | "find"), _) -> true
+  | Typed.Method (({ ty = T_list _; _ } as x), ("first" | "last" | "get"), _) -> looked_at env x
+  | Typed.Await (Async_call x) -> looked_at env x
   | _ -> false
 
 (* Whether another place can still read this value: it is in a variable, or in a field. *)
@@ -6825,6 +6844,9 @@ let rec readable_later (e : Typed.expr) =
   | Typed.Var _ | Typed.Field _ -> true
   | Typed.Method (({ ty = T_secret _; _ } as x), "reveal", _) -> readable_later x
   | _ -> false
+
+(* An expression can be checked several times: each mistake is listed once. *)
+let list_unused mistake = if not (List.mem mistake !unused_names) then unused_names := mistake :: !unused_names
 
 (* The value of an arm like Result.Error(error: DivisionError), when the arm never uses it. *)
 let unused_value name pattern = sprintf "\"%s\" is never used in this arm. Leave it out: %s -> ..." name pattern
@@ -8010,6 +8032,10 @@ and infer_desc ctx env e : Typed.desc * ty =
                (String.concat ", " (List.map (fun (n, _) -> n ^ " = ...") params)))
       | T_user ("SqlColumn", _) as t when not (in_library e.pos || (match x.ty with T_user ("SqlTable", _) -> false | _ -> true)) ->
           sql_column ctx e.pos x f t
+      | _ when f = "key" && (match x.ty with T_entry _ as t -> to_handle t | _ -> false) && not (readable_later x || looked_at env x) ->
+          fail e.pos
+            (sprintf "This reads only the key of %s, so %s would be lost. Keep the entry in a variable, and read its value too."
+               (with_article (show_ty x.ty)) (if fails x.ty then "the errors it holds" else "what may be absent in it"))
       | ft -> (Typed.Field (x, f), ft))
   | Call (name, args) when (match Scope.find name env with Some (T_func _) -> true | _ -> false) -> (
       match Option.get (Scope.find name env) with
@@ -8380,7 +8406,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       let on_value (args, ret) = (Typed.Method (value, m, args), ret) in
       (* The same, for a list or a map. One used where it is made has no name to read it with later. *)
       let unless_lost given =
-        if looks_at_none m && to_handle t && not (readable_later value || looked_at value) then fail e.pos (lost_at_once env receiver t m);
+        if looks_at_none m && to_handle t && not (readable_later value || looked_at env value) then fail e.pos (lost_at_once env receiver t m);
         given
       in
       match t with
@@ -8440,7 +8466,7 @@ and infer_desc ctx env e : Typed.desc * ty =
               let args = check_args ~default:(built_in_defaults_for ctx e "Sender.send" params) ctx env e (target ^ ".send") params args in
               on_value (args, T_async (T_result (T_nothing, T_error "TimeoutError")))
           | _ -> fail e.pos (did_you_mean m (value_functions_of "Sender") (sprintf "A Sender has no function \"%s\". It has: send(value = ..., within = ...)." m)))
-      | T_list item -> on_value (unless_lost (list_method ctx env e (target ^ "." ^ m) item m args))
+      | T_list item -> on_value (unless_lost (list_method ~chosen:(looked_at env value) ctx env e (target ^ "." ^ m) item m args))
       | T_map (k, v) -> on_value (unless_lost (map_method ctx env e (target ^ "." ^ m) k v m args))
       | T_set t -> on_value (set_method ctx env e (target ^ "." ^ m) t m args)
       | T_secret inner -> (
@@ -9535,6 +9561,8 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
         | _ -> None)
     | _ -> None
   in
+  (* What a Maybe holds, when filter or find chose it. *)
+  let chosen = match st with T_maybe _ -> looked_at env value | _ -> false in
   let arm_env (a, t) =
     let env = match narrowed (a, t) with Some (x, t) -> Scope.add x t env | None -> env in
     match (a.binding, a.pattern) with
@@ -9568,22 +9596,18 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
         if Scope.has b env then
           fail bpos
             (sprintf "\"%s\" already exists. Names cannot be reused, so pick another one." b);
-        Scope.add b t env
+        Scope.add ~chosen b t env
   in
   (* An arm naming a value it never uses leaves the name out, unless the value may be an error,
-     or absent: the arm names it and reads it, or it would hide that. An expression can be
-     checked several times: each mistake is listed once. *)
+     or absent: the arm names it and reads it, or it would hide that. *)
   let check_used ((a : arm), t) =
-    let add mistake = if not (List.mem mistake !unused_names) then unused_names := mistake :: !unused_names in
     match (a.binding, a.pattern) with
     | Some (b, bpos, _), P_variant (n, v) ->
-        let among in_expr in_stmts = List.mem b (match a.body with Value e -> in_expr [] e | Block (stmts, _) -> in_stmts [] stmts) in
-        let used = among names_in_expr names_in_stmts in
+        let is_in (in_expr, in_stmts) = List.mem b (match a.body with Value e -> in_expr [] e | Block (stmts, _) -> in_stmts [] stmts) in
         let pattern = n ^ "." ^ v in
-        if to_handle t then (
-          if not (among names_read_in_expr names_read_in_stmts) then add (bpos, unhandled_value ~used (Some b) pattern t))
-        else if not used then add (bpos, unused_value b pattern)
-    | None, P_variant (n, v) when to_handle t -> add (a.arm_pos, unhandled_value None (n ^ "." ^ v) t)
+        if to_handle t then Option.iter (fun used -> list_unused (bpos, unhandled_value ~used (Some b) pattern t)) (left_unread ~chosen is_in)
+        else if not (is_in (names_in ~read:false)) then list_unused (bpos, unused_value b pattern)
+    | None, P_variant (n, v) when to_handle t -> list_unused (a.arm_pos, unhandled_value None (n ^ "." ^ v) t)
     | _ -> ()
   in
   (* The values given by the arms of a match that stands alone, though nothing uses them. *)
@@ -9927,8 +9951,9 @@ and named_args pos callee names (args : arg list) : string -> expr =
 (* Functions of a List<item>. The ones taking a function call it with the items, in order,
    one after the other; given an async function, they are async too. This gives the
    arguments and the type of the call, like map_method and set_method. *)
-and list_method ctx env e callee item m args : Typed.arg list * ty =
+and list_method ?(chosen = false) ctx env e callee item m args : Typed.arg list * ty =
   let u = ctx.unions in
+  let callback ?gives = callback ?gives ~chosen ~indexed:true in
   let arg = named_args e.pos callee in
   let async_if is_async t = if is_async then T_async t else t in
   let none t = let (_ : string -> expr) = arg [] args in ([], t) in
@@ -9942,7 +9967,7 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
   | "first" | "last" -> none (T_maybe item)
   | "find" ->
       let f = arg [ "with" ] args "with" in
-      let given, r, is_async = callback ~gives:T_boolean ~indexed:true ctx env f [ item ] in
+      let given, r, is_async = callback ~gives:T_boolean ctx env f [ item ] in
       if r <> T_boolean then
         fail f.pos (sprintf "find gives the first item for which its function gives Boolean.True, but this function returns %s." (show_ty r));
       (as_written args [ ("with", given) ], async_if is_async (T_maybe item))
@@ -9985,11 +10010,11 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
           fail e.pos
             (sprintf "Only a List<String> can be joined, but this is a List<%s>. Make texts first, with map." (show_ty t)))
   | "map" ->
-      let given, r, is_async = callback ~indexed:true ctx env (arg [ "with" ] args "with") [ item ] in
+      let given, r, is_async = callback ctx env (arg [ "with" ] args "with") [ item ] in
       (as_written args [ ("with", given) ], async_if is_async (T_list r))
   | "filter" ->
       let f = arg [ "with" ] args "with" in
-      let given, r, is_async = callback ~gives:T_boolean ~indexed:true ctx env f [ item ] in
+      let given, r, is_async = callback ~gives:T_boolean ctx env f [ item ] in
       if r <> T_boolean then
         fail f.pos (sprintf "filter keeps the items for which its function gives Boolean.True, but this function returns %s." (show_ty r));
       (as_written args [ ("with", given) ], async_if is_async (T_list item))
@@ -10001,9 +10026,9 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
       let total_of r = match r with T_result (v, _) -> v | r -> r in
       let given, r, is_async =
         match f.desc with
-        | Lambda { l_params = _ :: (_, _, te) :: _; _ } -> callback ~indexed:true ctx env f [ item; resolve u te ]
-        | Var n when is_cursor n || is_any f -> callback ~indexed:true ctx env f [ item; not_known ]
-        | _ -> callback ~indexed:true ctx env f [ item; item ]
+        | Lambda { l_params = _ :: (_, _, te) :: _; _ } -> callback ctx env f [ item; resolve u te ]
+        | Var n when is_cursor n || is_any f -> callback ctx env f [ item; not_known ]
+        | _ -> callback ctx env f [ item; item ]
       in
       let total = total_of r in
       (match f.desc with
@@ -10018,7 +10043,7 @@ and list_method ctx env e callee item m args : Typed.arg list * ty =
      lost. Any other value that its function gives would be. *)
   | "each" -> (
       let f = arg [ "with" ] args "with" in
-      let given, r, is_async = callback ~gives:(T_result (T_nothing, not_known)) ~indexed:true ctx env f [ item ] in
+      let given, r, is_async = callback ~gives:(T_result (T_nothing, not_known)) ctx env f [ item ] in
       let returned = match f.desc with Lambda l -> l.l_ret.tpos | _ -> f.pos in
       match r with
       | T_result (T_nothing, _) -> (as_written args [ ("with", given) ], async_if is_async r)
@@ -10086,11 +10111,32 @@ and set_method ctx env e callee t m args : Typed.arg list * ty =
             difference(value = <Set>), values()."
            m))
 
+(* The parameters that may hold an error, or be absent, and that the body of their function never
+   reads, once it is checked with no error: a stored value would have to be read too. [asked_by]:
+   the contract that asks for this function, whose parameters then stay. *)
+and unread_params ctx env ?asked_by ~remove params body =
+  let shared c name t =
+    sprintf "\nThe contract %s asks for this parameter, so it stays.%s" c
+      (match t with
+       | (T_maybe v | T_result (v, _)) when not (to_handle v) ->
+           let some, none = match t with T_maybe _ -> ("Maybe.Some", "Maybe.None") | _ -> ("Result.Ok", "Result.Error") in
+           sprintf " When it changes nothing, both cases share an arm:\nmatch %s {\n    %s\n    %s -> ...\n}" name some none
+       | _ -> "")
+  in
+  List.iter
+    (fun (name, ppos, t) ->
+      if to_handle t then
+        left_unread ~chosen:(Scope.is_chosen name env) (fun (_, in_stmts) -> List.mem name (in_stmts [] body))
+        |> Option.iter (fun used ->
+               let hint = Option.fold ~none:"" ~some:(fun c -> shared c name t) asked_by in
+               list_unused (ppos, never_read ctx ~remove ~used name t ^ hint)))
+    params
+
 (* An anonymous function given to a list function, a Test, a field or a parameter.
    It receives [inputs] in order, then, when [indexed], the index of the item, if it has a parameter
    more to take it. Gives it, what it returns, and whether it is async. [gives] is what it must
-   return, for who asks at the cursor. *)
-and callback ?(gives = not_known) ?(indexed = false) ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
+   return, for who asks at the cursor. [chosen]: filter or find chose the first value it receives. *)
+and callback ?(gives = not_known) ?(indexed = false) ?(chosen = false) ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
   let u = ctx.unions in
   let count = List.length inputs in
   let plural = if count = 1 then "1 value" else sprintf "%d values" count in
@@ -10142,7 +10188,10 @@ and callback ?(gives = not_known) ?(indexed = false) ctx env (f : expr) (inputs 
           body = l.l_body; fend = l.l_end }
       in
       let inner = { ctx with current = Some pseudo; ret_ty = ret; returned = []; async_ok = l.l_async; no_spawn = false } in
-      let l_body = check_stmts inner (Scope.with_all (List.map (fun (n, _, t) -> (n, t)) params) env) l.l_body l.l_end in
+      let given = snd (List.fold_left (fun (first, env) (n, _, t) -> (false, Scope.add ~chosen:(first && chosen) n t env)) (true, env) params) in
+      let before = !errors and unknown = !unknown_names in
+      let l_body = check_stmts inner given l.l_body l.l_end in
+      if !errors == before && !unknown_names == unknown then unread_params inner given ~remove:"" params l.l_body;
       (* Inside an arm naming a type, the variable matched has the arm's type: it hides the
          union's, so only it is captured. *)
       let l_captures = Scope.among (names_in_stmts [] l.l_body) env in
@@ -10338,7 +10387,8 @@ and check_stmt ctx env (st : stmt) : Typed.stmt * Scope.t =
       (match (t, e.desc) with
        | T_nothing, Match _ -> fail npos (sprintf "This match gives Nothing, so \"%s\" would hold no value. Let the match stand alone: match ... { ... }" name)
        | _ -> ());
-      (Typed.Variable (name, npos, check ctx env e t), Scope.add name t env)
+      let value = check ctx env e t in
+      (Typed.Variable (name, npos, value), Scope.add ~chosen:(looked_at env value) name t env)
   (* A match that stands alone: its arms do something, or Nothing, and give no value. *)
   | Expr_stmt ({ desc = Match _; _ } as e) -> (Typed.Expr_stmt (check ctx env e T_nothing), env)
   | Expr_stmt { desc = Nothing_value; pos; _ } -> fail pos "Nothing does nothing here. Remove it."
@@ -10417,9 +10467,7 @@ and steps_before ctx env stmts : (Typed.stmt list -> Typed.stmt list) * Scope.t 
           match st with
           | Variable (_, name, npos, _, _) when !errors == before -> (
               match Scope.find name env with
-              | Some t when to_handle t ->
-                  let counting_is_enough = match step with [ Typed.Variable (_, _, value) ] -> looked_at value | _ -> false in
-                  (name, npos, t, counting_is_enough, !unknown_names, rest) :: stored
+              | Some t when to_handle t -> (name, npos, t, Scope.is_chosen name env, !unknown_names, rest) :: stored
               | _ -> stored)
           | _ -> stored
         in
@@ -10429,13 +10477,11 @@ and steps_before ctx env stmts : (Typed.stmt list -> Typed.stmt list) * Scope.t 
   let env, checked, stored, end_ = go env [] [] stmts in
   let whole last =
     List.iter
-      (fun (name, npos, t, counting_is_enough, unknown, rest) ->
+      (fun (name, npos, t, chosen, unknown, rest) ->
         (* It is often read soon after, so the statements are looked at one by one. *)
-        let among names = List.exists (fun st -> List.mem name (names [] [ st ])) rest in
-        let used = lazy (among names_in_stmts) in
-        if !unknown_names == unknown && not (among names_read_in_stmts || (counting_is_enough && Lazy.force used)) then
-          let unread = (npos, never_read ctx ~used:(Lazy.force used) name t) in
-          if not (List.mem unread !unused_names) then unused_names := unread :: !unused_names)
+        if !unknown_names == unknown then
+          left_unread ~chosen (fun (_, in_stmts) -> List.exists (fun st -> List.mem name (in_stmts [] [ st ])) rest)
+          |> Option.iter (fun used -> list_unused (npos, never_read ctx ~used name t)))
       stored;
     List.rev_append checked last
   in
@@ -11164,21 +11210,31 @@ and check_program (prog : program) : checked =
     prog.types;
   List.iter (fun (f : Typed.func) -> read_defaults f.of_type f.type_params f.params f.decl.defaults) (List.rev !funcs);
   (* The steps of a function, or of the program when it is None. *)
-  let checked_steps f ret owner env steps close =
+  let checked_steps ?(params = []) ?asked_by f ret owner env steps close =
     let ctx = context f ret owner in
     failed_names := [];
     recover [] @@ fun () ->
-    let before = List.length !errors in
-    let steps = check_stmts ctx env steps close in
-    if List.length !errors = before then check_tasks steps;
-    steps
+    let before = List.length !errors and unknown = !unknown_names in
+    let checked = check_stmts ctx env steps close in
+    if List.length !errors = before then begin
+      check_tasks checked;
+      if !unknown_names == unknown then unread_params ctx env ?asked_by ~remove:(if asked_by = None then ", or remove this parameter" else "") params steps
+    end;
+    checked
+  in
+  (* The contract that asks for this function. *)
+  let asked_by (f : Typed.func) =
+    let asks (c, _) = match Hashtbl.find_opt unions.sigs_of c with Some sigs -> List.mem_assoc f.decl.fname sigs | None -> false in
+    let implemented = if f.on = None then [] else Option.value ~default:[] (List.assoc_opt f.of_type keepers) in
+    Option.map fst (List.find_opt asks implemented)
   in
   let funcs = List.rev !funcs in
   List.iter
     (fun (f : Typed.func) ->
       f.steps <-
         (with_type_params f.type_params @@ fun () ->
-         checked_steps (Some f.decl) f.ret (Some f.of_type) (Scope.with_all (Option.to_list f.on @ f.params) Scope.empty) f.decl.body f.decl.fend))
+         let params = List.map2 (fun (n, t) (_, ppos, _) -> (n, ppos, t)) f.params f.decl.params in
+         checked_steps ~params ?asked_by:(asked_by f) (Some f.decl) f.ret (Some f.of_type) (Scope.with_all (Option.to_list f.on @ f.params) Scope.empty) f.decl.body f.decl.fend))
     funcs;
   let main = checked_steps None T_exit_code None Scope.empty prog.main prog.main_end in
   check_growth !generic_uses

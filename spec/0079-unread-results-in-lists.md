@@ -3,7 +3,7 @@
 - **Version**: 0.4
 - **Status**: done
 - **Needs**: nothing
-- **Related**: [0078](0078-each.md), whose `each` gives one error back instead of a list, and [0026](0026-unused-variables.md), for a parameter that holds a `Result`
+- **Related**: [0078](0078-each.md), whose `each` gives one error back instead of a list, and [0080](0080-unread-parameters.md), for a parameter that holds a `Result`
 
 Done on 2026-12-31.
 
@@ -53,9 +53,9 @@ They are the suggestions of the first version of this spec.
 
 1. **What about `append`?** It gives the same items in another list, so it does not read them: what it gives must be read. The same goes for every other function that gives a list of `Result`s, but `filter`.
 2. **What about `get`, `first` and `last`?** They look at one item, and the errors of the others are lost: an example of the README did this until 2026-12-31. They still count, since a program can have a reason to look at only one.
-3. **What about a function that never reads its item**, given to `map` or to `filter`? It is a parameter that holds a `Result`, so it belongs to [0026](0026-unused-variables.md).
+3. **What about a function that never reads its item**, given to `map` or to `filter`? It is a parameter that holds a `Result`, so it belongs to [0080](0080-unread-parameters.md).
 
 ## Not covered
 
-- `entry.key`, on an `Entry` whose value is a `Result`, looks at the key only, and still counts as reading the entry. Refusing it would also refuse a good program: `prices.entries().find(...)`, whose function looks at the values, then `entry.key`, to say which one failed.
+- `entry.key`, on an `Entry` whose value is a `Result`, looks at the key only. [0080](0080-unread-parameters.md) is about it.
 - A function of yours that gives a list made by `filter`: `shop.failed().length()` does not compile, since its type does not say that each item was looked at. Count in that function, or give what the errors say instead of the `Result`s.

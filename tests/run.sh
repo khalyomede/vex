@@ -882,11 +882,19 @@ samples() {
     vexc --format "$file" > /dev/null 2>&1
     said=$(vexc "$file" 2>&1)
     code=$?
-    # Each error is its place, then its message, and an empty line before the next one.
+    # Each error is its place, then its message, and an empty line before the next one. A
+    # parameter that is never read has the same message as a variable, but is a mistake here.
     if [ $code -eq 1 ]; then
-      said=$(printf '%s\n' "$said" | awk '
-        BEGIN { RS = ""; FS = "\n"; ORS = "\n\n" }
-        $2 ~ /^"[^"]*" is never read, so / || /^[0-9]+ errors\.$/ { next }
+      said=$(printf '%s\n' "$said" | awk -v file="$file" '
+        BEGIN {
+          while ((getline text < file) > 0) lines[++count] = text
+          RS = ""; FS = "\n"; ORS = "\n\n"
+        }
+        function names_a_variable(place,  at) {
+          split(place, at, ":")
+          return substr(lines[at[2]], 1, at[3] - 1) ~ /^ *variable $/
+        }
+        $2 ~ /^"[^"]*" is never read, so / && names_a_variable($1) || /^[0-9]+ errors\.$/ { next }
         { print }')
       if [ -z "$said" ]; then code=0; fi
     fi

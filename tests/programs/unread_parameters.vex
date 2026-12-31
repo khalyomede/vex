@@ -1,0 +1,136 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type Shop {
+    name: String
+}
+
+// Ignored: the error is lost, or nothing handles its absence.
+function (shop: Shop) label(order: Result<Integer, ConversionError>): String {
+    return shop.name
+}
+
+// Here, its error can be passed on.
+function (shop: Shop) save(order: Result<Integer, ConversionError>, name: String): Result<Nothing, ConversionError> {
+    return Result.Ok
+}
+
+function Shop.named(name: Maybe<String>, count: Integer): Shop {
+    return Shop(name = "Shop ${count}")
+}
+
+function (shop: Shop) report(orders: List<Result<Integer, ConversionError>>, stock: Map<String, Maybe<Integer>>): String {
+    return "${shop.name}"
+}
+
+// Used, but nothing looks at what they hold.
+function (shop: Shop) count(orders: List<Result<Integer, ConversionError>>, stock: Map<String, Maybe<Integer>>): Boolean {
+    return stock.has(key = shop.name).and(value = orders.is_empty())
+}
+
+function (shop: Shop) key(entry: Entry<String, Result<Integer, ConversionError>>): String {
+    return "${shop.name} ${entry.key}"
+}
+
+function (shop: Shop) key_length(entry: Entry<String, Maybe<Integer>>): Integer {
+    return entry.key.length()
+}
+
+function (shop: Shop) value_length(entry: Entry<String, List<Result<Integer, ConversionError>>>): Integer {
+    return entry.value.length()
+}
+
+function (shop: Shop) entry(text: String): Entry<String, Result<Integer, ConversionError>> {
+    return Entry(key = shop.name, value = text.to_integer())
+}
+
+// A function that a contract asks for keeps its parameters, and reads them too.
+contract Notice {
+    text(order: String, discount: Maybe<Integer>): String
+    failed(order: Result<Integer, ConversionError>, all: List<Maybe<Integer>>): String
+}
+
+type PhoneNotice implements Notice {
+    name: String
+}
+
+function (notice: PhoneNotice) text(order: String, discount: Maybe<Integer>): String {
+    return "${order} is on its way."
+}
+
+function (notice: PhoneNotice) failed(order: Result<Integer, ConversionError>, all: List<Maybe<Integer>>): String {
+    return notice.name
+}
+
+// This one, it does not ask for.
+function (notice: PhoneNotice) short(discount: Maybe<Integer>): String {
+    return notice.name
+}
+
+enumerable Way implements Notice {
+    Mail
+    Phone
+}
+
+function (way: Way) text(order: String, discount: Maybe<Integer>): String {
+    return order
+}
+
+function (way: Way) failed(order: Result<Integer, ConversionError>, all: List<Maybe<Integer>>): String {
+    return match all.is_empty() {
+        Boolean.True -> "none"
+        Boolean.False -> "some"
+    }
+}
+
+variable shop: Shop = Shop(name = "Books")
+variable typed: String = "x"
+variable orders: List<Result<Integer, ConversionError>> = [typed.to_integer()]
+variable stock: Map<String, Result<Integer, ConversionError>> = ["pear": typed.to_integer()]
+
+// In a function without a name too, that of filter and of find included.
+variable ones: List<Integer> = orders.map(with = function (order: Result<Integer, ConversionError>): Integer {
+    return 1
+})
+
+variable all: List<Result<Integer, ConversionError>> = orders.filter(with = function (order: Result<Integer, ConversionError>): Boolean {
+    return Boolean.True
+})
+
+variable total: Result<Integer, OverflowError> = orders.aggregate(start = 0, with = function (order: Result<Integer, ConversionError>, sum: Integer): Result<Integer, OverflowError> {
+    return sum.plus(value = 1)
+})
+
+variable names: List<String> = stock.entries().map(with = function (entry: Entry<String, Result<Integer, ConversionError>>): String {
+    return entry.key
+})
+
+variable pears: List<Entry<String, Result<Integer, ConversionError>>> = stock.entries().filter(with = function (entry: Entry<String, Result<Integer, ConversionError>>): Boolean {
+    return entry.key.equals(value = "pear")
+})
+
+// The key of an entry, in an arm, in a variable, and where it is made.
+variable first: String = match stock.entries().first() {
+    Maybe.Some(entry: Entry<String, Result<Integer, ConversionError>>) -> entry.key
+    Maybe.None -> "none"
+}
+
+variable made: Entry<String, Result<Integer, ConversionError>> = shop.entry(text = typed)
+variable made_key: String = made.key
+variable at_once: String = shop.entry(text = typed).key
+
+return match total {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -4304,6 +4304,67 @@ variable names: String = shapes.map(with = function (shape: Shape): String { ret
 
 The example [Printing shapes](#printing-shapes) prints the area of any shape.
 
+A type may not need every parameter that the contract asks for. One that holds a [Maybe](#absent-values-maybe) or a [Result](#errors-result) must still be read, so nobody wonders whether it was forgotten:
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import Nothing
+from vex import String
+
+contract Notice {
+  text(order: String, discount: Maybe<Integer>): String
+}
+
+type MailNotice implements Notice {
+  name: String
+}
+
+function (notice: MailNotice) text(order: String, discount: Maybe<Integer>): String {
+  return match discount {
+    Maybe.Some(percent: Integer) -> "Dear ${notice.name}, ${order} is on its way, with ${percent} % off."
+    Maybe.None -> "Dear ${notice.name}, ${order} is on its way."
+  }
+}
+
+// A text message is short: it never shows the discount.
+type PhoneNotice implements Notice {
+  number: String
+}
+
+function (notice: PhoneNotice) text(order: String, discount: Maybe<Integer>): String {
+  match discount {
+    Maybe.Some -> Nothing
+    Maybe.None -> Nothing
+  }
+
+  return "${order} is on its way."
+}
+```
+
+> **A quicker way**: when both cases give the same value, they can share an arm. The function does the same, and still says that it saw the discount.
+
+```typescript
+from vex import Integer
+from vex import Maybe
+from vex import String
+
+contract Notice {
+  text(order: String, discount: Maybe<Integer>): String
+}
+
+type PhoneNotice implements Notice {
+  number: String
+}
+
+function (notice: PhoneNotice) text(order: String, discount: Maybe<Integer>): String {
+  return match discount {
+    Maybe.Some
+    Maybe.None -> "${order} is on its way."
+  }
+}
+```
+
 An [enumerable](#enumerables) keeps promises the same way, with one function for all its variants:
 
 ```typescript
@@ -4812,7 +4873,27 @@ variable text: String = match Shop(name = "Books").save(quantity = "x") {
 }
 ```
 
-It is the same for a [Maybe](#absent-values-maybe) in an arm, and for a list, a set, a map or a [Secret](#secret) that holds Results or Maybes.
+It is the same for a [Maybe](#absent-values-maybe) in an arm, and for a list, a map or a [Secret](#secret) that holds Results or Maybes.
+
+A parameter is read too, so a function cannot ignore an error that it is given:
+
+<!-- error -->
+```typescript
+from vex import ConversionError
+from vex import Integer
+from vex import Result
+from vex import String
+
+type Shop {
+  name: String
+}
+
+function (shop: Shop) label(order: Result<Integer, ConversionError>): String {
+  return shop.name
+}
+```
+
+Read it, or remove it. A function that a [contract](#contracts) asks for keeps its parameters, and so does a function without a name: when one changes nothing, both cases [share an arm](#contracts), or a [match that stands alone](#match-that-stands-alone) says that nothing is done with it.
 
 [Back to Error handling](#error-handling)
 
@@ -8651,7 +8732,7 @@ variable prices: Map<String, Decimal> = [
 - **Keys from outside are safe**: in a compiled program, nobody can choose keys that make a map slow, like in the JSON a client sends. A key is found by a hash (SipHash) with a secret, drawn at random once in each run of the program. The order of the entries never depends on it.
 - **A map never changes**: `with` and `without` give a new map. `without` copies the map. `with` copies it only when it is still used afterwards, like [append](#append-list) does for a list, so a large map can be built one key at a time.
 - **An empty map** is written with what it will hold: `Map<String, Integer>()`.
-- **An entry** is a key with its value, given by [entries](#entries-map): `entry.key` and `entry.value`. It is written `Entry(key = "apple", value = 1.20)`.
+- **An entry** is a key with its value, given by [entries](#entries-map): `entry.key` and `entry.value`. It is written `Entry(key = "apple", value = 1.20)`. When its value is a [Result](#errors-result) or a [Maybe](#absent-values-maybe), reading the key is not enough, unless [find](#find-list) or [filter](#filter-list) chose the entry: their function has read the value.
 
 - [length (Map)](#length-map)
 - [is_empty (Map)](#is_empty-map)

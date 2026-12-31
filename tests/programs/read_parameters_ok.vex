@@ -1,0 +1,134 @@
+platform console
+
+from vex import Boolean
+from vex import ConversionError
+from vex import Entry
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import String
+
+type Shop {
+    name: String
+}
+
+function (shop: Shop) label(order: Result<Integer, ConversionError>): String {
+    return match order {
+        Result.Ok(quantity: Integer) -> "${shop.name}: ${quantity}"
+        Result.Error -> "${shop.name}: wrong"
+    }
+}
+
+// Given to another function, which reads it.
+function (shop: Shop) labels(first: Result<Integer, ConversionError>, second: Result<Integer, ConversionError>): String {
+    return [shop.label(order = first), shop.label(order = second)].join(separator = ", ")
+}
+
+// Not needed, and it says so.
+function (shop: Shop) greet(discount: Maybe<Integer>): String {
+    match discount {
+        Maybe.Some -> Nothing
+        Maybe.None -> Nothing
+    }
+
+    return "Welcome to ${shop.name}"
+}
+
+function (shop: Shop) is_wrong(price: Entry<String, Result<Integer, ConversionError>>): Boolean {
+    return match price.value {
+        Result.Ok -> Boolean.False
+        Result.Error -> Boolean.True
+    }
+}
+
+// Read in one place, a list can be counted in the others.
+function (shop: Shop) report(orders: List<Result<Integer, ConversionError>>): String {
+    variable wrong: List<Result<Integer, ConversionError>> = orders.filter(with = function (order: Result<Integer, ConversionError>): Boolean {
+        return match order {
+            Result.Ok -> Boolean.False
+            Result.Error -> Boolean.True
+        }
+    })
+
+    variable count: Integer = wrong.length()
+    variable all: Integer = orders.length()
+
+    return "${shop.name}: ${count} of ${all} wrong"
+}
+
+// Two functions that a contract asks for: one reads the discount, the other does the same without it.
+contract Notice {
+    text(order: String, discount: Maybe<Integer>): String
+}
+
+type MailNotice implements Notice {
+    name: String
+}
+
+function (notice: MailNotice) text(order: String, discount: Maybe<Integer>): String {
+    return match discount {
+        Maybe.Some(percent: Integer) -> "Dear ${notice.name}, ${order} is sent, ${percent} % off."
+        Maybe.None -> "Dear ${notice.name}, ${order} is sent."
+    }
+}
+
+type PhoneNotice implements Notice {
+    name: String
+}
+
+function (notice: PhoneNotice) text(order: String, discount: Maybe<Integer>): String {
+    return match discount {
+        Maybe.Some
+        Maybe.None -> "${order} is sent."
+    }
+}
+
+variable notices: List<Notice> = [MailNotice(name = "Ada"), PhoneNotice(name = "Ada")]
+
+variable told: String = notices.map(with = function (notice: Notice): String {
+    return notice.text(order = "Dune", discount = Maybe.Some(value = 10))
+}).join(separator = " / ")
+
+variable shop: Shop = Shop(name = "Fruits")
+variable one: String = "1"
+variable two: String = "x"
+variable three: String = "y"
+variable prices: Map<String, Result<Integer, ConversionError>> = ["apple": one.to_integer(), "pear": two.to_integer(), "plum": three.to_integer()]
+
+// The function of find looked at the value of this entry, so its key is enough.
+variable first_wrong: String = match prices.entries().find(with = function (price: Entry<String, Result<Integer, ConversionError>>): Boolean {
+    return shop.is_wrong(price = price)
+}) {
+    Maybe.Some(price: Entry<String, Result<Integer, ConversionError>>) -> price.key
+    Maybe.None -> "none"
+}
+
+// The same in a variable, and for each entry that filter chose.
+variable wrong: List<Entry<String, Result<Integer, ConversionError>>> = prices.entries().filter(with = function (price: Entry<String, Result<Integer, ConversionError>>): Boolean {
+    return shop.is_wrong(price = price)
+})
+
+variable names: List<String> = wrong.map(with = function (price: Entry<String, Result<Integer, ConversionError>>, index: Integer): String {
+    return "${index} ${price.key}"
+})
+
+variable all_names: String = names.join(separator = ", ")
+variable last: Maybe<Entry<String, Result<Integer, ConversionError>>> = wrong.last()
+
+variable last_wrong: String = match last {
+    Maybe.Some(price: Entry<String, Result<Integer, ConversionError>>) -> price.key
+    Maybe.None -> "none"
+}
+
+variable labels: String = shop.labels(first = one.to_integer(), second = two.to_integer())
+variable report: String = shop.report(orders = prices.values())
+variable greeting: String = shop.greet(discount = Maybe.None)
+
+return match await Output.log(message = "${first_wrong} | ${all_names} | ${last_wrong} | ${labels} | ${report} | ${greeting} | ${told}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}
