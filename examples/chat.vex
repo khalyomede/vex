@@ -24,6 +24,7 @@ from vex import String
 from vex import Task
 from vex import TimeoutError
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -195,7 +196,7 @@ type Site {
 }
 
 function (site: Site) answer(request: HttpRequest): HttpResponse {
-    return match request.path().equals(value = "/chat") {
+    return match request.path().equals(value = UrlPath(segments = ["chat"])) {
         Boolean.True -> {
             variable name: String = match request.query().get(key = "name") {
                 Maybe.Some(value: String) -> value
@@ -211,7 +212,7 @@ function (site: Site) answer(request: HttpRequest): HttpResponse {
                 })
             }
         }
-        Boolean.False -> match request.path().equals(value = "/") {
+        Boolean.False -> match request.path().equals(value = UrlPath.root()) {
             Boolean.True -> HttpResponse.html(status = HttpStatus.Ok, content = site.page)
             Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, content = "Nothing here.")
         }

@@ -3,11 +3,11 @@ platform console
 from vex import HttpServer
 from vex import List
 from vex import Port
-from vex import String
 from vex import Url
+from vex import UrlPath
 
-variable none: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = List<String>())
-variable whole: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/"])
-variable some: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/return", "/café du coin", "/a.b/...", "/.well-known", "/100%", "/50%off"])
+variable none: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = List<UrlPath>())
+variable whole: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath.root()])
+variable some: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["hooks"]), UrlPath(segments = ["payments", "return"]), UrlPath(segments = ["café du coin"]), UrlPath(segments = ["a.b", "..."]), UrlPath(segments = [".well-known"]), UrlPath(segments = ["100%"]), UrlPath(segments = ["50%off"]), UrlPath(segments = ["a&b=c+d"])])
 
 return 0

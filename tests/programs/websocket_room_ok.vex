@@ -22,6 +22,7 @@ from vex import String
 from vex import Task
 from vex import TimeoutError
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -220,7 +221,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     }
 
     return HttpResponse.websocket(max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
-        return match request.path().equals(value = "/wander") {
+        return match request.path().equals(value = UrlPath(segments = ["wander"])) {
             Boolean.True -> await site.wander(socket = socket)
             Boolean.False -> await site.chat(name = name, socket = socket)
         }

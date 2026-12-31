@@ -28,6 +28,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 from vex import UrlScheme
 
 // What a value holds reaches a server as it is, in a path and in a query, and never becomes
@@ -38,13 +39,17 @@ type Site {
 }
 
 function (site: Site) describe(request: HttpRequest): String {
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
+
+    variable segments: String = path.segments().map(with = function (segment: String): String {
+        return "[${segment}]"
+    }).join(separator = "")
 
     variable query: String = request.query().entries().map(with = function (entry: Entry<String, String>): String {
         return "[${entry.key}]=[${entry.value}]"
     }).join(separator = " ")
 
-    return "${path} | ${query}"
+    return "${path} ${segments} | ${query}"
 }
 
 async function (site: Site) ask(url: Url): String {
@@ -68,7 +73,7 @@ async function (site: Site) ask(url: Url): String {
 async function (site: Site) each(values: List<String>, index: Integer): Result<Nothing, OutputError> {
     return match values.get(index = index) {
         Maybe.Some(value: String) -> {
-            variable url: Url = site.url.with_path(segments = ["books", value, "end"]).with_query(values = ["first": value, "last": "end"])
+            variable url: Url = site.url.with_path(path = UrlPath(segments = ["books", value, "end"])).with_query(values = ["first": value, "last": "end"])
             variable said: String = await site.ask(url = url)
 
             try await Output.log(message = said)
@@ -108,6 +113,10 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
             "quoted" <b>'
             """,
         "a;b,c|d^e`f{g}[h]",
+        ".",
+        "..",
+        "...",
+        "a/../b",
         ""
     ], index = 0)
 

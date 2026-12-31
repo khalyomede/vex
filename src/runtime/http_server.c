@@ -429,19 +429,23 @@ static int vex_origin_ok(vex_List_Url origins, const vex_UrlParts *page) {
   }
   return 0;
 }
-/* Whether every site can use a path: it is one of the list, or below it. One that has a "." or a
-   ".." as a part never is, since it leads somewhere else than it says. */
-static int vex_path_open(vex_List_String open, const char *path) {
+/* Whether every site can use a path: it starts with one of the list. One that has a "." or a ".."
+   between two "/" never is, even when they are those of a value, written %2F: it leads somewhere
+   else than it says. A UrlPath writes both %2E when they are a whole segment. */
+static int vex_path_open(vex_List_UrlPath open, const char *path) {
+  if (!open.length) return 0;
   for (const char *p = path; *p;) {
-    size_t n = strcspn(++p, "/");
-    if ((n == 1 || n == 2) && strspn(p, ".") >= n) return 0;
-    p += n;
+    int dots = 0, others = 0;
+    for (p += *p == '/' ? 1 : 3; *p && *p != '/' && strncmp(p, "%2F", 3) != 0;) {
+      int written = strncmp(p, "%2E", 3) == 0;
+      if (written || *p == '.') dots++;
+      else others = 1;
+      p += written ? 3 : 1;
+    }
+    if (!others && (dots == 1 || dots == 2)) return 0;
   }
-  for (int64_t i = 0; i < open.length; i++) {
-    const char *from = ((const char **)open.items)[i];
-    size_t n = strlen(from);
-    if (n == 1 || (strncmp(path, from, n) == 0 && (!path[n] || path[n] == '/'))) return 1;
-  }
+  for (int64_t i = 0; i < open.length; i++)
+    if (vex_UrlPath_starts_with((vex_T_UrlPath){ path }, ((vex_T_UrlPath *)open.items)[i])) return 1;
   return 0;
 }
 /* Why a request is not let in, to free, or 0 when it is: any site can make the browser of its

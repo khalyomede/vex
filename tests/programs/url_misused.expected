@@ -7,13 +7,13 @@ Expected Url, but this is a String. Url(value = text) checks it, and gives an er
 
 url_misused.vex:36:24
 The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
-Give the value apart, so that it stays one: Url(value = "https://example.com").with_path(segments = ["books", id]), or with_query(values = ...).
+Give the value apart, so that it stays one: Url(value = "https://example.com").with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
 When a value is the host, write Url.from_parts(...).
 
 url_misused.vex:40:12
 Expected Url, but this is a String.
 The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
-Give the value apart, so that it stays one: Url(value = "https://example.com").with_path(segments = ["books", id]), or with_query(values = ...).
+Give the value apart, so that it stays one: Url(value = "https://example.com").with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
 When a value is the host, write Url.from_parts(...).
 
 url_misused.vex:49:35
@@ -59,11 +59,11 @@ Between [ and ], a URL has an IPv6 address, like "http://[::1]:8080".
 
 url_misused.vex:62:35
 A URL has no space: such characters are written with "%", like %20 for a space.
-with_path and with_query write them for you: Url(value = "https://example.com").with_path(segments = ["my books"])
+with_path and with_query write them for you: Url(value = "https://example.com").with_path(path = UrlPath(segments = ["my books"]))
 
 url_misused.vex:63:42
 A URL has no "é": such characters are written with "%", like %20 for a space.
-with_path and with_query write them for you: Url(value = "https://example.com").with_path(segments = ["my books"])
+with_path and with_query write them for you: Url(value = "https://example.com").with_path(path = UrlPath(segments = ["my books"]))
 
 url_misused.vex:69:37
 In a URL, "%" comes before two hexadecimal digits, like %20 for a space. A "%" itself is written %25.
@@ -73,7 +73,7 @@ What is written with "%" in this URL is not a text in UTF-8.
 
 url_misused.vex:71:35
 The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
-Give the value apart, so that it stays one: Url(value = "https://example.com").with_path(segments = ["books", id]), or with_query(values = ...).
+Give the value apart, so that it stays one: Url(value = "https://example.com").with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
 When a value is the host, write Url.from_parts(...).
 
 url_misused.vex:74:22
@@ -91,7 +91,7 @@ Expected Url, but this is a String. Texts are never converted: write Url(value =
 url_misused.vex:78:83
 Expected Url, but this is a String.
 The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
-Give the value apart, so that it stays one: Url(value = "https://example.com").with_path(segments = ["books", id]), or with_query(values = ...).
+Give the value apart, so that it stays one: Url(value = "https://example.com").with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
 When a value is the host, write Url.from_parts(...).
 
 url_misused.vex:79:52
@@ -117,39 +117,45 @@ url_misused.vex:87:77
 A URL starts with http://, https://, ws:// or wss://, like "https://example.com/books".
 
 url_misused.vex:90:28
-A Url has no function "query_text". It has: scheme(), host(), port(), path(), query(), with_port(port = <Port>), with_path(segments = <List<String>>), with_query(values = <Map<String, String>>), to_string(), equals(value = <Url>).
+A Url has no function "query_text". It has: scheme(), host(), port(), path(), query(), with_port(port = <Port>), with_path(path = <UrlPath>), with_query(values = <Map<String, String>>), to_string(), equals(value = <Url>).
 
 url_misused.vex:91:35
-A Url has no function "starts_with". It has: scheme(), host(), port(), path(), query(), with_port(port = <Port>), with_path(segments = <List<String>>), with_query(values = <Map<String, String>>), to_string(), equals(value = <Url>).
+A Url has no function "starts_with". It has: scheme(), host(), port(), path(), query(), with_port(port = <Port>), with_path(path = <UrlPath>), with_query(values = <Map<String, String>>), to_string(), equals(value = <Url>).
 
-url_misused.vex:92:81
-Expected List<String>, but this is String.
+url_misused.vex:92:77
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books"])
 
-url_misused.vex:93:74
-Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 80)
+url_misused.vex:93:71
+"Url.with_path" has no argument named "segments". Its arguments are: path.
 
 url_misused.vex:94:25
-Url has no function "parse". Build one with its text, Url(value = "https://example.com/books"), or with its parts, Url.from_parts(...).
+Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
 
-url_misused.vex:95:27
-host is a function of Url values, so it is called on a value: value.host(...).
+url_misused.vex:95:74
+Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 80)
 
 url_misused.vex:96:25
+Url has no function "parse". Build one with its text, Url(value = "https://example.com/books"), or with its parts, Url.from_parts(...).
+
+url_misused.vex:97:27
+host is a function of Url values, so it is called on a value: value.host(...).
+
+url_misused.vex:98:25
 'Url.Https' does not exist: Url is not an enumerable, so it has no variants. Build one with its text, Url(value = "https://example.com/books"), or with its parts, Url.from_parts(...).
 
-url_misused.vex:97:30
+url_misused.vex:99:30
 'UrlScheme.Ftp' does not exist. The variants of UrlScheme are: Http, Https, Ws, Wss.
 
-url_misused.vex:98:23
+url_misused.vex:100:23
 Expected Url, but this is Result<Url, InvalidUrlError>: it can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
 
-url_misused.vex:99:50
+url_misused.vex:101:50
 The call to "Url.from_parts" is missing the argument "port".
 
-url_misused.vex:100:34
+url_misused.vex:102:34
 Page cannot be a table: its field "url" is a Url.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
 
-45 errors.
+47 errors.
 (does not compile)

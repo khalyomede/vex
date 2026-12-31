@@ -15,16 +15,16 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
-from vex import String
 from vex import Url
+from vex import UrlPath
 
 // /echo gives the body back, the rest says which path it was.
 variable server: HttpServer = HttpServer(port = Port(value = 18081), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 300, unit = DurationUnit.Milliseconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
 
-    return match path.equals(value = "/echo") {
+    return match path.equals(value = UrlPath(segments = ["echo"])) {
         Boolean.True -> HttpResponse.bytes(status = HttpStatus.Created, content = request.body(), content_type = "text/plain")
         Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = "at ${path}")
     }

@@ -1,0 +1,29 @@
+http_path_misused.vex:16:25
+Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+
+http_path_misused.vex:17:57
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["hello"])
+
+http_path_misused.vex:18:56
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath.root()
+
+http_path_misused.vex:19:56
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books", id])
+
+http_path_misused.vex:20:62
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books"])
+
+http_path_misused.vex:21:59
+Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+
+http_path_misused.vex:22:25
+A UrlPath has no function "ends_with". It has: segments(), starts_with(value = <UrlPath>), to_string(), equals(value = <UrlPath>).
+
+http_path_misused.vex:23:30
+A UrlPath has no function "split". It has: segments(), starts_with(value = <UrlPath>), to_string(), equals(value = <UrlPath>).
+
+http_path_misused.vex:24:87
+Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+
+9 errors.
+(does not compile)

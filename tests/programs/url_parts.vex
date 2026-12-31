@@ -1,8 +1,8 @@
 platform console
 
+from vex import Boolean
 from vex import DuplicateKeyError
 from vex import Entry
-from vex import List
 from vex import Map
 from vex import Nothing
 from vex import Output
@@ -11,10 +11,16 @@ from vex import Port
 from vex import Result
 from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import UrlScheme
 
 // What each function of a Url gives, and what with_path, with_query and with_port write.
-type Reader {}
+type Reader {
+    several: String
+    dot: String
+    dots: String
+    symbols: String
+}
 
 function (reader: Reader) query(url: Url): String {
     return match url.query() {
@@ -38,17 +44,32 @@ function (reader: Reader) describe(url: Url): String {
     variable scheme: String = reader.scheme(url = url)
     variable host: String = url.host()
     variable port: Port = url.port()
-    variable path: String = url.path()
+    variable path: UrlPath = url.path()
+
+    variable segments: String = path.segments().map(with = function (segment: String): String {
+        return "[${segment}]"
+    }).join(separator = "")
+
     variable query: String = reader.query(url = url)
 
     return """
         ${url}
-          ${scheme} | ${host} | ${port} | ${path} | ${query}
+          ${scheme} | ${host} | ${port} | ${path} ${segments} | ${query}
         """
 }
 
 async function (reader: Reader) show(url: Url): Result<Nothing, OutputError> {
     return await Output.log(message = reader.describe(url = url))
+}
+
+// The path of a URL, given back to it.
+async function (reader: Reader) show_again(url: Url): Result<Nothing, OutputError> {
+    try await reader.show(url = url)
+
+    variable made: Url = url.with_path(path = url.path())
+    variable same: Boolean = made.path().equals(value = url.path())
+
+    return await Output.log(message = "  given back: ${made} ${same}")
 }
 
 async function (reader: Reader) show_all(): Result<Nothing, OutputError> {
@@ -76,14 +97,23 @@ async function (reader: Reader) show_all(): Result<Nothing, OutputError> {
     try await reader.show(url = Url(value = "https://example.com/books?page=1&page=2"))
     try await reader.show(url = Url(value = "https://example.com/books?a%62=1&ab=2"))
 
+    // The same path is always written the same way, and a "/" that is written %2F stays in its segment.
+    try await reader.show_again(url = Url(value = "https://example.com/a:b/%61%3ab/100%25/~x"))
+    try await reader.show_again(url = Url(value = "https://example.com//a//b/?q=/a"))
+    try await reader.show_again(url = Url(value = "https://example.com/a%2fb/%2F/%2e/..#c"))
+    try await reader.show_again(url = Url(value = "https://example.com/"))
+    try await reader.show_again(url = Url(value = "https://example.com//"))
+    try await reader.show_again(url = Url(value = "https://example.com/.a/b./.../..c/-_~"))
+
     variable site: Url = Url(value = "https://example.com/old?a=1#end")
+    variable none: String = ""
 
     // What a value holds never becomes another part of the URL.
-    try await reader.show(url = site.with_path(segments = ["books", "a/b?c#d&e=f%g+h i", "été", "€", "🎉"]))
-    try await reader.show(url = site.with_path(segments = [".", "..", "...", ".git", "a..b"]))
-    try await reader.show(url = site.with_path(segments = List<String>()))
-    try await reader.show(url = site.with_path(segments = ["books", ""]))
-    try await reader.show(url = site.with_path(segments = ["", "", "evil.com"]))
+    try await reader.show(url = site.with_path(path = UrlPath(segments = ["books", reader.several, "été", "€", "🎉"])))
+    try await reader.show(url = site.with_path(path = UrlPath(segments = [reader.dot, reader.dots, "...", ".git", "a..b"])))
+    try await reader.show(url = site.with_path(path = UrlPath.root()))
+    try await reader.show(url = site.with_path(path = UrlPath(segments = ["books", ""])))
+    try await reader.show(url = site.with_path(path = UrlPath(segments = [none, none, "evil.com"])))
 
     try await reader.show(url = site.with_query(values = [
         "q": "a&b=c d+e#f/g?h%i",
@@ -94,7 +124,7 @@ async function (reader: Reader) show_all(): Result<Nothing, OutputError> {
 
     try await reader.show(url = site.with_query(values = Map<String, String>()))
     try await reader.show(url = Url(value = "https://example.com").with_query(values = ["page": "2"]))
-    try await reader.show(url = site.with_path(segments = ["books"]).with_query(values = ["page": "2"]).with_port(port = Port(value = 8443)))
+    try await reader.show(url = site.with_path(path = UrlPath(segments = ["books"])).with_query(values = ["page": "2"]).with_port(port = Port(value = 8443)))
 
     // The port that is there already is replaced, and written also when it is the usual one.
     try await reader.show(url = Url(value = "http://[::1]:8080/a").with_port(port = Port(value = 80)))
@@ -102,10 +132,10 @@ async function (reader: Reader) show_all(): Result<Nothing, OutputError> {
     try await reader.show(url = Url(value = "ws://localhost:1").with_port(port = Port(value = 65535)))
 
     // Characters that need no change.
-    return await reader.show(url = site.with_path(segments = ["AZaz09-._~", "!'()*,;:@$"]))
+    return await reader.show(url = site.with_path(path = UrlPath(segments = ["AZaz09-._~", reader.symbols])))
 }
 
-return match await Reader().show_all() {
+return match await Reader(several = "a/b?c#d&e=f%g+h i", dot = ".", dots = "..", symbols = "!'()*,;:@$").show_all() {
     Result.Ok -> 0
     Result.Error -> 1
 }

@@ -25,6 +25,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 
 // A server is a value like another: in a field, in a list, and served from there
 type Site {
@@ -82,7 +83,7 @@ variable stop: Stop = Stop()
 variable read: Result<Site, InvalidUrlError> = Site.reading(name = "books", port = Port(value = 18381), first = "https://books.example.com", second = "http://localhost:3000/shelf")
 variable other: Result<Site, InvalidUrlError> = Site.reading(name = "films", port = Port(value = 18382), first = "https://films.example.com", second = "ws://localhost:3000")
 variable closed: Site = Site(name = "closed", server = HttpServer(port = Port(value = 18383), origins = List<Url>()))
-variable opened: Site = Site(name = "opened", server = HttpServer(port = Port(value = 18384), origins = List<Url>(), open_to_every_site = ["/"]))
+variable opened: Site = Site(name = "opened", server = HttpServer(port = Port(value = 18384), origins = List<Url>(), open_to_every_site = [UrlPath.root()]))
 
 return match read {
     Result.Ok(books: Site) -> match other {

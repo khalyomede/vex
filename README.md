@@ -2405,6 +2405,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Url
+from vex import UrlPath
 
 type Library {
   name: String
@@ -2412,9 +2413,9 @@ type Library {
 
 // Greets on /hello, with the name from the query, and finds nothing anywhere else.
 async function (library: Library) answer(request: HttpRequest): HttpResponse {
-  variable path: String = request.path()
+  variable path: UrlPath = request.path()
 
-  return match path.equals(value = "/hello") {
+  return match path.equals(value = UrlPath(segments = ["hello"])) {
     Boolean.True -> {
       variable name: String = match request.query().get(key = "name") {
         Maybe.Some(value: String) -> value
@@ -2450,7 +2451,7 @@ curl 'http://localhost:8080/hello?name=ada'
 # vex says hello to ada
 ```
 
-- **Routing is a `match`**: `match` has no text patterns, so the handler compares `path()` with [equals](#equals-string).
+- **Routing is a `match`**: the handler compares `path()`, a [UrlPath](#urlpath), with `equals` or [starts_with](#starts_with-urlpath). See [how to read an id in it](#path-httprequest).
 - **The handler never fails**: it gives an `HttpResponse`, not a `Result`, so each error it meets is answered, like with `HttpStatus.InternalServerError`.
 - **A JSON body** is read into your own type with [`request.json<Book>()`](#json-httprequest), only when its content type says it is JSON, and a value is answered as JSON with [HttpResponse.json](#json-httpresponse-static).
 - **A form** is read into your own type too, with the files it sends: see [Forms](#forms).
@@ -2536,11 +2537,12 @@ A page of any site can make the browser of its visitor send a request to your se
 from vex import HttpServer
 from vex import Port
 from vex import Url
+from vex import UrlPath
 
 variable server: HttpServer = HttpServer(
   port = Port(value = 8080),
   origins = [Url(value = "https://example.com"), Url(value = "http://localhost:8080")],
-  open_to_every_site = ["/payments/return"]
+  open_to_every_site = [UrlPath(segments = ["payments", "return"])]
 )
 ```
 
@@ -2551,8 +2553,8 @@ variable server: HttpServer = HttpServer(
 - **A request without the header `origin` is let in.** It comes from a program, like `curl`, and not from a page: browsers always send this header with what is checked.
 - **An origin is a scheme, a host and a port.** `https://example.com` and `https://example.com:443` are the same one, but `https://www.example.com` is another one. An origin written in the list is checked when compiling: it starts with `http://` or `https://`, and has no path. In a URL known only while running, a path is not looked at, and a `ws://` never matches.
 - **A page that does not say its site is refused.** Its origin is `null`, which any site can make its own page send. A page with the header `referrer-policy: no-referrer` sends it too, even to its own site: use `same-origin` instead.
-- **`open_to_every_site` lists the paths that every site can use**, like a public API, or the page where a bank sends a customer back. A path opens what is below it: `/payments/return` opens `/payments/return/42`, but not `/payments/returned`. `"/"` opens the whole server.
-- **These paths are written in the code**, so whoever reads the server sees them all. They are compared with [request.path()](#path-httprequest). A request whose path has a `..` is never open, so `/payments/return/../../books` is checked.
+- **`open_to_every_site` lists the paths that every site can use**, like a public API, or the page where a bank sends a customer back. Each one is a [UrlPath](#urlpath), and opens what is below it: `/payments/return` opens `/payments/return/42`, but not `/payments/returned`. `[UrlPath.root()]` opens the whole server.
+- **These paths are written in the code**, so whoever reads the server sees them all. They are compared with [request.path()](#path-httprequest), like [starts_with](#starts_with-urlpath) does. A request whose path has a `..` is never open, so `/payments/return/../../books` is checked.
 - **It does not say who the visitor is.** A program can write any `origin`, so the handler still checks who is logged in.
 - **It does not let the pages of another site read your answers.** For this, the handler gives the header `HttpHeader.AccessControlAllowOrigin`.
 
@@ -2566,6 +2568,7 @@ One written in the code is checked while compiling, so it gives the `Url` direct
 
 ```typescript
 from vex import Url
+from vex import UrlPath
 
 variable library: Url = Url(value = "https://example.com/books")
 
@@ -2573,7 +2576,7 @@ variable library: Url = Url(value = "https://example.com/books")
 variable search: Url = library.with_query(values = ["title": "Dune&author=Herbert"])
 
 // https://example.com/books/Dune%20Messiah
-variable book: Url = library.with_path(segments = ["books", "Dune Messiah"])
+variable book: Url = library.with_path(path = UrlPath(segments = ["books", "Dune Messiah"]))
 ```
 
 So a value always stays one value. This title holds a `&`, and the server reads it whole, instead of a parameter `author` that the program never wrote.
@@ -2608,7 +2611,7 @@ function (host: String) status_page(): Result<Url, InvalidUrlError> {
 - **The host** has letters from a to z, digits, `-`, `.` and `_`, or is an address, like `127.0.0.1` or `[::1]`. A name with other letters also has a form without them, which starts with `xn--`: write this one.
 - **No user name and no password**: URLs are often written in logs. Send them in a header, with `HttpHeader.Authorization`.
 - **Two URLs are equal when their texts are.** `https://example.com` and `https://example.com:443` lead to the same place, but are not equal.
-- **`..` can still lead to the folder above.** `with_path` writes it `%2E%2E`, but many servers read that as `..` too. Check a segment that comes from a user when this matters.
+- **`..` can still lead to the folder above.** A [UrlPath](#urlpath) writes it `%2E%2E`, but many servers read that as `..` too. Check a segment that comes from a user when this matters.
 - **In JSON, it is a text**, checked when it is read. In a database, it is not the type of a column: write its `to_string()`.
 
 [Back to Types](#types)
@@ -2676,11 +2679,12 @@ from vex import Maybe
 from vex import Result
 from vex import String
 from vex import Url
+from vex import UrlPath
 
 variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books?page=2"), body = Bytes(value = []))
 
-// "/books"
-variable path: String = request.path()
+// /books
+variable path: UrlPath = request.path()
 
 // "2"
 variable page: String = match request.query().get(key = "page") {
@@ -5698,6 +5702,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -5717,7 +5722,7 @@ variable general_room: WebSocketRoom = WebSocketRoom(capacity = 64)
 variable served: Result<Nothing, ServeError> = await server.serve(
   until = Stop.on_signal(),
   handler = async function (request: HttpRequest): HttpResponse {
-    return match request.path().equals(value = "/chat") {
+    return match request.path().equals(value = UrlPath(segments = ["chat"])) {
       Boolean.True -> {
         variable name: String = match request.query().get(key = "name") {
           Maybe.Some(value: String) -> value
@@ -11650,14 +11655,14 @@ function (line: InputLine) next(): InputReader
 
 #### HttpServer
 
-An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port = ..., origins = ...)` makes one, and listens on every address of the machine once [served](#serve-httpserver). The other settings have a [default value](#default-values). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535. `max_connections` is a number written in the code, at least 1: a server that holds that many [makes new ones wait](#http-server). `origins` lists the sites whose pages can send something to the server, each one a [Url](#url), and `open_to_every_site` the paths that every site can use, written in the code: see [Requests from other sites](#requests-from-other-sites).
+An HttpServer holds a server's settings: see [HTTP server](#http-server). `HttpServer(port = ..., origins = ...)` makes one, and listens on every address of the machine once [served](#serve-httpserver). The other settings have a [default value](#default-values). `max_body_size` is a [FileSize](#filesize), and the two limits of time are [Durations](#duration). A port written in the code is checked when compiling, from 1 to 65535. `max_connections` is a number written in the code, at least 1: a server that holds that many [makes new ones wait](#http-server). `origins` lists the sites whose pages can send something to the server, each one a [Url](#url), and `open_to_every_site` the paths that every site can use, each one a [UrlPath](#urlpath) written in the code: see [Requests from other sites](#requests-from-other-sites).
 
 <!-- skip -->
 ```typescript
 type HttpServer {
   port: Port
   origins: List<Url>
-  open_to_every_site: List<String> = List<String>()
+  open_to_every_site: List<UrlPath> = List<UrlPath>()
   max_connections: Integer = 1000
   max_body_size: FileSize = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
   header_timeout: Duration = Duration(value = 30, unit = DurationUnit.Seconds)
@@ -11748,25 +11753,47 @@ function (request: HttpRequest) method(): HttpMethod
 
 ##### path (HttpRequest)
 
-Gives the path, without the query, its `%` escapes decoded: `/caf%C3%A9?x=1` gives `/café`.
+Gives the path, without the query, as a [UrlPath](#urlpath): `/books/42?page=2` gives the segments `books` and `42`. They are plain texts, so `/caf%C3%A9` gives `café`.
 
 <!-- skip -->
 ```typescript
-function (request: HttpRequest) path(): String
+function (request: HttpRequest) path(): UrlPath
 ```
+
+The first segments say which page it is, and the next one can be an id:
 
 ```typescript
-from vex import Bytes
-from vex import HttpMethod
+from vex import Boolean
 from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import Maybe
 from vex import String
-from vex import Url
+from vex import UrlPath
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books?page=2"), body = Bytes(value = []))
+type Library {
+  name: String
+}
 
-// "/books"
-variable path: String = request.path()
+function (library: Library) nothing(): HttpResponse {
+  return HttpResponse.text(status = HttpStatus.NotFound, content = "${library.name} has nothing here.")
+}
+
+// /books/42 is the book 42, and /books/AC%2FDC the book AC/DC.
+function (library: Library) answer(request: HttpRequest): HttpResponse {
+  variable path: UrlPath = request.path()
+
+  return match path.segments().get(index = 1) {
+    Maybe.Some(id: String) -> match path.equals(value = UrlPath(segments = ["books", id])) {
+      Boolean.True -> HttpResponse.text(status = HttpStatus.Ok, content = "The book ${id}.")
+      Boolean.False -> library.nothing()
+    }
+    Maybe.None -> library.nothing()
+  }
+}
 ```
+
+The whole path is compared, so `/books/42/reviews` is not the book `42`.
 
 [Back to HttpRequest](#httprequest)
 
@@ -12711,7 +12738,7 @@ function (text: String) read_url(): Result<Url, InvalidUrlError> {
 
 Makes a URL from its parts, for one whose host is only known while running. Fails with an `InvalidUrlError` when the host is not one: a host that holds a `/`, a `?`, a `#`, a `@` or a `:` never changes the rest of the URL. An IPv6 address is written without its brackets, like `::1`.
 
-With `Maybe.None`, the URL says no port. An empty `path` or an empty `query` writes nothing, and the other values are written like by [with_path](#with_path-url) and [with_query](#with_query-url).
+With `Maybe.None`, the URL says no port. An empty `path` or an empty `query` writes nothing. The segments of the path are written like by [UrlPath](#urlpath), and the query like by [with_query](#with_query-url).
 
 <!-- skip -->
 ```typescript
@@ -12796,19 +12823,26 @@ variable port: Port = Url(value = "https://example.com/books").port()
 
 ##### path (Url)
 
-Gives the path, with what `%` stands for: `%20` is a space. A URL with no path gives `/`. Like for an [HttpRequest](#path-httprequest), a `/` inside a segment, written `%2F`, then looks like any other.
+Gives the path, as a [UrlPath](#urlpath). A URL with no path gives `/`.
+
+A path is always written the same way there, so `/a:b` and `/a%3Ab` are equal. The text of the URL does not change.
 
 <!-- skip -->
 ```typescript
-function (url: Url) path(): String
+function (url: Url) path(): UrlPath
 ```
 
 ```typescript
+from vex import List
 from vex import String
 from vex import Url
+from vex import UrlPath
 
-// "/books/Dune Messiah"
-variable path: String = Url(value = "https://example.com/books/Dune%20Messiah?page=2").path()
+// /books/Dune%20Messiah
+variable path: UrlPath = Url(value = "https://example.com/books/Dune%20Messiah?page=2").path()
+
+// ["books", "Dune Messiah"]
+variable segments: List<String> = path.segments()
 ```
 
 [Back to Url](#url)
@@ -12856,21 +12890,25 @@ variable books: Url = Url(value = "https://example.com/books").with_port(port = 
 
 ##### with_path (Url)
 
-Gives the same URL with another path, which replaces the first one. Each segment is one value: its spaces, its accents and its `/` are written with `%`. An empty list gives no path, and an empty text at the end of the list gives a path that ends with `/`.
+Gives the same URL with another path, which replaces the first one. It takes a [UrlPath](#urlpath), so a value stays one segment. [UrlPath.root()](#root-urlpath-static) writes no path.
 
 <!-- skip -->
 ```typescript
-function (url: Url) with_path(segments: List<String>): Url
+function (url: Url) with_path(path: UrlPath): Url
 ```
 
 ```typescript
+from vex import String
 from vex import Url
+from vex import UrlPath
+
+variable title: String = "AC/DC"
 
 // https://example.com/books/AC%2FDC
-variable book: Url = Url(value = "https://example.com").with_path(segments = ["books", "AC/DC"])
+variable book: Url = Url(value = "https://example.com").with_path(path = UrlPath(segments = ["books", title]))
 
-// https://example.com/books/
-variable books: Url = Url(value = "https://example.com").with_path(segments = ["books", ""])
+// https://example.com
+variable home: Url = book.with_path(path = UrlPath.root())
 ```
 
 [Back to Url](#url)
@@ -12955,7 +12993,7 @@ variable link: String = "AC/DC".link()
 - **Two paths are equal when their segments are.** `/a%2Fb` has one segment and `/a/b` has two, so they are not equal.
 - **It is not a [Path](#path)**, which is for files.
 - **It has no form in JSON, and is not the type of a column** in a database: write its `to_string()`.
-- **For now, a request and a [Url](#url) do not use it.** [request.path()](#path-httprequest) gives a String, and [with_path](#with_path-url) takes a list of segments.
+- **It is used wherever a path goes**: [request.path()](#path-httprequest) and [url.path()](#path-url) give one, and [with_path](#with_path-url) and the [open_to_every_site](#requests-from-other-sites) of a server take one.
 
 - [root (UrlPath, static)](#root-urlpath-static)
 - [segments (UrlPath)](#segments-urlpath)
@@ -14571,13 +14609,12 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`UrlPath` where a path goes](spec/0077-url-path.md): in a `Url`, in `request.path()` and in the paths open to every site
-2. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
-3. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-4. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-5. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-6. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
-7. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
+1. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
+2. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+3. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+4. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+5. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+6. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
 
 ### Later
 

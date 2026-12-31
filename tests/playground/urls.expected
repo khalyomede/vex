@@ -7,7 +7,7 @@ https://example.com/%C3%A9t%C3%A9/a%2Fb/%E6%97%A5%E6%9C%AC%E8%AA%9E%20%F0%9F%8E%
 "wss://[::1]:65535/chat"
 The text "https://example.com/été" at $ is not a URL like https://example.com/books.
 café crème
-2001:db8::1 8080 /café | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | Example.com 443 /
+2001:db8::1 8080 /caf%C3%A9 | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | Example.com 443 /
 exit 0
 left: todos 0, errors 0, unused names 0
 == run again ==
@@ -16,6 +16,6 @@ https://example.com/%C3%A9t%C3%A9/a%2Fb/%E6%97%A5%E6%9C%AC%E8%AA%9E%20%F0%9F%8E%
 "wss://[::1]:65535/chat"
 The text "https://example.com/été" at $ is not a URL like https://example.com/books.
 café crème
-2001:db8::1 8080 /café | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | Example.com 443 /
+2001:db8::1 8080 /caf%C3%A9 | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | Example.com 443 /
 exit 0
 left: todos 0, errors 0, unused names 0

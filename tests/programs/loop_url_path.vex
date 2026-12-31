@@ -22,7 +22,7 @@ function (counter: Counter) round(left: Integer): String {
     variable outside: Boolean = counter.base.starts_with(value = path)
     variable last: String = path.segments().join(separator = "|")
     variable root: UrlPath = UrlPath.root()
-    variable url: Url = Url(value = "https://example.com").with_path(segments = path.segments())
+    variable url: Url = Url(value = "https://example.com").with_path(path = UrlPath(segments = path.segments()))
     variable text: String = path.to_string()
 
     return "${path} ${same} ${inside} ${outside} ${last} ${root} ${url} ${text}"

@@ -21,6 +21,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketRoom
@@ -140,7 +141,7 @@ variable server: HttpServer = HttpServer(port = Port(value = 18131), origins = L
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     return HttpResponse.websocket(max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
-        return match request.path().equals(value = "/asides") {
+        return match request.path().equals(value = UrlPath(segments = ["asides"])) {
             Boolean.True -> await asides.listen(socket = socket)
             Boolean.False -> await site.talk(socket = socket)
         }

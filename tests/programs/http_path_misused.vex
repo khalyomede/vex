@@ -1,0 +1,26 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import HttpStatus
+from vex import List
+from vex import String
+from vex import Url
+
+// What a server that reads the path as a text has to change.
+variable id: String = "42"
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com/books/42"), body = Bytes(value = []))
+variable path: String = request.path()
+variable hello: Boolean = request.path().equals(value = "/hello")
+variable home: Boolean = request.path().equals(value = "/")
+variable book: Boolean = request.path().equals(value = "/books/${id}")
+variable below: Boolean = request.path().starts_with(value = "/books/")
+variable above: Boolean = "/books/42".starts_with(value = request.path())
+variable end: Boolean = request.path().ends_with(value = "/42")
+variable cut: List<String> = request.path().split(separator = "/")
+variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, content = request.path())
+
+return 0

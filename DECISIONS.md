@@ -316,13 +316,15 @@ How they work is in the [README](README.md#urls), and why in [their spec](spec/0
   - only the scheme and the host, with the rest given by `with_port`, `with_path` and `with_query`.
 - **The domain will be an enumerable, `Domain.Com`** (2026-12-29), from the list of IANA, like `Timezone`. So a misspelled one, like `.con`, does not compile. Refused: the host as one text, `Host(value = "example.com")`. The costs are known: `localhost`, an IP address and a private name have no domain, so it can be left out, and a new domain needs a new `vexc`, or `to_url()`.
 - **`Tcp` and `PostgreSqlConnection` will take a whole `Url`** (2026-12-29), so one type says where to connect everywhere. It starts with `tcp://` or `postgresql://`, two new schemes, and holds the port. A path or a query is an error, since neither type can use one. Refused: a type `Host`, with only a `base` and a `domain`, and a `port` next to the URL, since the two could differ. Replaced: the host as a `String`, where `"exa mple.com/evil"` compiles.
-- **The path of a URL is a type, `UrlPath(segments = ["books", id])`** (2026-12-31), in [its spec](spec/0077-url-path.md). It will be used in a `Url`, in `with_path`, in `request.path()` and in `open_to_every_site`. So a wrong path no longer compiles, and a server lets in what its handler sees. The costs are known: comparing a path is longer, and servers written for 0.3 have to change. Replaced: a text that starts with `/`, like `path = Maybe.Some(value = "/books")`. Refused:
+- **The path of a URL is a type, `UrlPath(segments = ["books", id])`** (2026-12-31), in [its spec](spec/0077-url-path.md): in a `Url`, in `with_path`, in `request.path()` and in `open_to_every_site`. So a wrong path no longer compiles, and a server lets in what its handler sees. The costs are known: comparing a path is longer, and servers written for 0.3 have to change. Replaced: a text that starts with `/`, like `path = Maybe.Some(value = "/books")`. Refused:
   - `Path`: it is for files, and accepts `../../books` or `/payments?id=42`;
   - one text, `UrlPath(value = "/books")`, where a missing `/` or a `//` is one more mistake to look for;
   - the name `parts`: a URL has segments, and a `Path` of files has parts;
   - keeping `request.path()` a `String`.
 - **Making a `UrlPath` never fails** (2026-12-31). A `/` in a value is written `%2F`, as `with_path` does. A `/` in a text written in the code does not compile, since it is a mistake there: the message gives the right list. Refused: a `Result`, with an error to handle for each path with an id.
-- **The path `/` is `UrlPath.root()`** (2026-12-31), and an empty list written in the code does not compile. In `open_to_every_site`, it will open the whole server, so a review must see it.
+- **The path `/` is `UrlPath.root()`** (2026-12-31), and an empty list written in the code does not compile. In `open_to_every_site`, it opens the whole server, so a review must see it.
+- **A path is always written the same way** (2026-12-31): `/a:b` and `/a%3Ab` are equal, and `to_string()` gives `/a%3Ab` for both. Otherwise two paths with the same segments would not be equal. The text of a `Url` never changes.
+- **The message for `path.starts_with(value = "/books/")` leaves out the last `/`** (2026-12-31), and says to write `UrlPath(segments = ["books"])`. With an empty text at the end, it would compile and never be true for `/books/42`. This is a line that servers written for 0.3 have.
 
 **Forms** (2026-12-29)
 
@@ -348,7 +350,8 @@ How they work is in [their spec](spec/0072-http-server-origins.md).
 - **`HttpResponse.websocket` has no `origins`**, since two lists can differ by mistake.
 - **An origin is compared by its scheme, its host and its port**, which is what an origin is, and there is no `"*"`. A path is refused when the origin is written in the list, and not looked at otherwise, since making an `HttpServer` cannot fail. Replaced: texts compared exactly. Refused: the origin `null`, which any site can make its page send.
 - **`open_to_every_site` lists the paths that any site may send to**, with what is below them, and may be left out. Refused: a function, where a mistake opens the server, and having no such list, which makes a public API impossible.
-- **A path of `open_to_every_site` that could never match does not compile** (2026-12-31), like `/hooks/*` or `/caf%C3%A9`: it would look open, and be refused while running.
+- **They are compared as `starts_with` of [`UrlPath`](#http) does** (2026-12-31), so the server and the handler read the same path. A path that has a `.` or a `..` is never open, also when it is inside a segment, as in `a%2F..%2Fb`: a program behind may read it as a folder.
+- **A path of `open_to_every_site` that could never match does not compile** (2026-12-31), like one with a `*`, a `?` or an empty text at its end: it would look open, and be refused while running.
 - **`GET`, `HEAD` and `OPTIONS` are not checked**, so a `GET` must change nothing.
 
 ## WebSockets

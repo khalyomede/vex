@@ -11,6 +11,7 @@ from vex import Result
 from vex import Stop
 from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import WebSocketRoom
 
 type OddError implements Error {
@@ -59,7 +60,7 @@ type Chat {
 }
 
 function Chat.new(room: WebSocketRoom, stop: Stop, first: HttpRequest): Result<Chat, NoRoomError> {
-    return match first.path().equals(value = "/chat") {
+    return match first.path().equals(value = UrlPath(segments = ["chat"])) {
         Boolean.True -> Result.Ok(value = Chat { room = room, stop = stop, first = first })
         Boolean.False -> Result.Error(value = NoRoomError())
     }
@@ -74,7 +75,7 @@ variable same: String = match Even(number = odd) {
 }
 
 variable chat: Chat = Chat(room = WebSocketRoom(capacity = 4), stop = Stop(), first = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost/chat"), body = Bytes(value = [])))
-variable path: String = chat.first.path()
+variable path: UrlPath = chat.first.path()
 
 return match await Output.log(message = "${even.number} ${same} ${path}") {
     Result.Ok -> 0

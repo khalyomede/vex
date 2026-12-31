@@ -1,59 +1,77 @@
 http://example.com
-  http | example.com | 80 | / | 
+  http | example.com | 80 | /  | 
 https://example.com/
-  https | example.com | 443 | / | 
+  https | example.com | 443 | /  | 
 ws://localhost:8080/chat
-  ws | localhost | 8080 | /chat | 
+  ws | localhost | 8080 | /chat [chat] | 
 wss://example.com:443/chat?room=1
-  wss | example.com | 443 | /chat | [room]=[1]
+  wss | example.com | 443 | /chat [chat] | [room]=[1]
 HTTPS://Example.COM/Books
-  https | Example.COM | 443 | /Books | 
+  https | Example.COM | 443 | /Books [Books] | 
 http://127.0.0.1:18080/books
-  http | 127.0.0.1 | 18080 | /books | 
+  http | 127.0.0.1 | 18080 | /books [books] | 
 http://[::1]:8080/books
-  http | ::1 | 8080 | /books | 
+  http | ::1 | 8080 | /books [books] | 
 http://[2001:db8::ff00:42:8329]
-  http | 2001:db8::ff00:42:8329 | 80 | / | 
+  http | 2001:db8::ff00:42:8329 | 80 | /  | 
 http://[::ffff:192.168.0.1]/
-  http | ::ffff:192.168.0.1 | 80 | / | 
+  http | ::ffff:192.168.0.1 | 80 | /  | 
 https://example.com/my%20books/caf%C3%A9+th%c3%a9?q=a+b%2Bc&name=%C3%A9t%C3%A9&empty=&alone&&x=1=2
-  https | example.com | 443 | /my books/café+thé | [q]=[a b+c] [name]=[été] [empty]=[] [alone]=[] [x]=[1=2]
+  https | example.com | 443 | /my%20books/caf%C3%A9%2Bth%C3%A9 [my books][café+thé] | [q]=[a b+c] [name]=[été] [empty]=[] [alone]=[] [x]=[1=2]
 https://example.com/a%2Fb?c%26d=e%3Df#part?not=query
-  https | example.com | 443 | /a/b | [c&d]=[e=f]
+  https | example.com | 443 | /a%2Fb [a/b] | [c&d]=[e=f]
 https://example.com?page=2#top
-  https | example.com | 443 | / | [page]=[2]
+  https | example.com | 443 | /  | [page]=[2]
 https://example.com#top
-  https | example.com | 443 | / | 
+  https | example.com | 443 | /  | 
 https://example.com/?
-  https | example.com | 443 | / | 
+  https | example.com | 443 | /  | 
 https://example.com/books?page=1&page=2
-  https | example.com | 443 | /books | Two entries have the same key.
+  https | example.com | 443 | /books [books] | Two entries have the same key.
 https://example.com/books?a%62=1&ab=2
-  https | example.com | 443 | /books | Two entries have the same key.
+  https | example.com | 443 | /books [books] | Two entries have the same key.
+https://example.com/a:b/%61%3ab/100%25/~x
+  https | example.com | 443 | /a%3Ab/a%3Ab/100%25/~x [a:b][a:b][100%][~x] | 
+  given back: https://example.com/a%3Ab/a%3Ab/100%25/~x true
+https://example.com//a//b/?q=/a
+  https | example.com | 443 | //a//b/ [][a][][b][] | [q]=[/a]
+  given back: https://example.com//a//b/?q=/a true
+https://example.com/a%2fb/%2F/%2e/..#c
+  https | example.com | 443 | /a%2Fb/%2F/%2E/%2E%2E [a/b][/][.][..] | 
+  given back: https://example.com/a%2Fb/%2F/%2E/%2E%2E#c true
+https://example.com/
+  https | example.com | 443 | /  | 
+  given back: https://example.com true
+https://example.com//
+  https | example.com | 443 | // [][] | 
+  given back: https://example.com// true
+https://example.com/.a/b./.../..c/-_~
+  https | example.com | 443 | /.a/b./.../..c/-_~ [.a][b.][...][..c][-_~] | 
+  given back: https://example.com/.a/b./.../..c/-_~ true
 https://example.com/books/a%2Fb%3Fc%23d%26e%3Df%25g%2Bh%20i/%C3%A9t%C3%A9/%E2%82%AC/%F0%9F%8E%89?a=1#end
-  https | example.com | 443 | /books/a/b?c#d&e=f%g+h i/été/€/🎉 | [a]=[1]
+  https | example.com | 443 | /books/a%2Fb%3Fc%23d%26e%3Df%25g%2Bh%20i/%C3%A9t%C3%A9/%E2%82%AC/%F0%9F%8E%89 [books][a/b?c#d&e=f%g+h i][été][€][🎉] | [a]=[1]
 https://example.com/%2E/%2E%2E/.../.git/a..b?a=1#end
-  https | example.com | 443 | /./../.../.git/a..b | [a]=[1]
+  https | example.com | 443 | /%2E/%2E%2E/.../.git/a..b [.][..][...][.git][a..b] | [a]=[1]
 https://example.com?a=1#end
-  https | example.com | 443 | / | [a]=[1]
+  https | example.com | 443 | /  | [a]=[1]
 https://example.com/books/?a=1#end
-  https | example.com | 443 | /books/ | [a]=[1]
+  https | example.com | 443 | /books/ [books][] | [a]=[1]
 https://example.com///evil.com?a=1#end
-  https | example.com | 443 | ///evil.com | [a]=[1]
+  https | example.com | 443 | ///evil.com [][][evil.com] | [a]=[1]
 https://example.com/old?q=a%26b%3Dc%20d%2Be%23f%2Fg%3Fh%25i&a%20name%20%26%20more=%C3%A9t%C3%A9&empty=&=no%20name#end
-  https | example.com | 443 | /old | [q]=[a&b=c d+e#f/g?h%i] [a name & more]=[été] [empty]=[] []=[no name]
+  https | example.com | 443 | /old [old] | [q]=[a&b=c d+e#f/g?h%i] [a name & more]=[été] [empty]=[] []=[no name]
 https://example.com/old#end
-  https | example.com | 443 | /old | 
+  https | example.com | 443 | /old [old] | 
 https://example.com?page=2
-  https | example.com | 443 | / | [page]=[2]
+  https | example.com | 443 | /  | [page]=[2]
 https://example.com:8443/books?page=2#end
-  https | example.com | 8443 | /books | [page]=[2]
+  https | example.com | 8443 | /books [books] | [page]=[2]
 http://[::1]:80/a
-  http | ::1 | 80 | /a | 
+  http | ::1 | 80 | /a [a] | 
 http://[::1]:81?a=1
-  http | ::1 | 81 | / | [a]=[1]
+  http | ::1 | 81 | /  | [a]=[1]
 ws://localhost:65535
-  ws | localhost | 65535 | / | 
+  ws | localhost | 65535 | /  | 
 https://example.com/AZaz09-._~/%21%27%28%29%2A%2C%3B%3A%40%24?a=1#end
-  https | example.com | 443 | /AZaz09-._~/!'()*,;:@$ | [a]=[1]
+  https | example.com | 443 | /AZaz09-._~/%21%27%28%29%2A%2C%3B%3A%40%24 [AZaz09-._~][!'()*,;:@$] | [a]=[1]
 exit 0

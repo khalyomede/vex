@@ -5,23 +5,35 @@ from vex import List
 from vex import Port
 from vex import String
 from vex import Url
+from vex import UrlPath
 
-variable computed: String = "/payments"
-variable paths: List<String> = ["/payments"]
-variable start: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "payments"])
-variable empty: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", ""])
-variable end: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/"])
-variable middle: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments//return"])
-variable slashes: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "//"])
-variable above: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/../books"])
-variable here: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/."])
-variable query: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments?id=42"])
-variable fragment: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments#top"])
-variable variable_one: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [computed])
-variable within: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/payments/${computed}"])
+variable computed: String = "payments"
+variable segments: List<String> = ["payments"]
+variable payments: UrlPath = UrlPath(segments = ["payments"])
+variable paths: List<UrlPath> = [payments]
+variable texts: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks", "/payments/return"])
+variable start: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["payments"])
+variable empty_text: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [""])
+variable slash: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/"])
+variable end: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["hooks"]), UrlPath(segments = ["payments", ""])])
+variable middle: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["hooks"]), UrlPath(segments = ["payments", "", "return"])])
+variable together: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["payments/return"])])
+variable nothing: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = [])])
+variable above: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["payments", "..", "books"])])
+variable here: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["payments", "."])])
+variable query: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["hooks"]), UrlPath(segments = ["payments?id=42"])])
+variable fragment: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["payments#top"])])
+variable variable_path: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [payments])
+variable variable_segment: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = [computed])])
+variable variable_segments: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = segments)])
+variable within: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["payments", "id-${computed}"])])
 variable variable_list: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = paths)
+variable one: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = UrlPath(segments = ["hooks"]))
+variable root_alone: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = UrlPath.root())
 variable all: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["*"])
-variable below: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks/*"])
-variable encoded: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/caf%C3%A9"])
+variable below_text: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = ["/hooks/*"])
+variable below: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["hooks", "*"])])
+variable encoded: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = [UrlPath(segments = ["caf%C3%A9"])])
+variable old_empty: HttpServer = HttpServer(port = Port(value = 8080), origins = List<Url>(), open_to_every_site = List<String>())
 
 return 0

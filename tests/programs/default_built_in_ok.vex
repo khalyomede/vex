@@ -12,10 +12,11 @@ from vex import String
 from vex import Time
 from vex import Tls
 from vex import Url
+from vex import UrlPath
 
 // Their new never fails: only the type that each call gives matters
 type Site {
-    path: String
+    path: UrlPath
 }
 
 function Site.new(request: HttpRequest): Result<Site, EmptyRangeError> {
@@ -41,7 +42,7 @@ variable other: Shop = Shop(opening = Time(hour = 9, minute = 30, second = 0, mi
 variable plain: Site = Site(request = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com/a"), body = Bytes(value = [])))
 
 variable written: String = match Site(request = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com/b"), body = Bytes(value = []), tls = Tls.system())) {
-    Result.Ok(site: Site) -> site.path
+    Result.Ok(site: Site) -> site.path.to_string()
     Result.Error(error: EmptyRangeError) -> error.message()
 }
 

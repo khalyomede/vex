@@ -105,6 +105,7 @@ RESULT(Port, vex_T_Port);
 MAYBE(Port);
 RESULT(Url, vex_T_Url);
 LIST(Url);
+LIST(UrlPath);
 RESULT(Map_String_String, vex_Map);
 RESULT(Instant, int64_t);
 #define VEX_ZONE_CHANGES 1

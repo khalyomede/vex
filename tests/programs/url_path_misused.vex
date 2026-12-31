@@ -80,6 +80,11 @@ variable text_accent: UrlPath = "/caf%C3%A9/"
 variable text_above: UrlPath = "/../books"
 variable compared: Boolean = books.equals(value = "/books")
 variable list: UrlPath = ["books"]
+variable starts: Boolean = books.starts_with(value = "/books/")
+variable starts_with_id: Boolean = books.starts_with(value = "/books/${id}//")
+variable starts_with_root: Boolean = books.starts_with(value = "/")
+variable starts_with_nobody: Boolean = books.starts_with(value = "/books/${nobody}")
+variable starts_with_variable: Boolean = books.starts_with(value = id)
 variable back: String = books
 
 // Its functions.
@@ -98,7 +103,7 @@ variable of_value: UrlPath = UrlPath(value = "/books")
 variable no_argument: UrlPath = UrlPath()
 variable not_a_list: UrlPath = UrlPath(segments = "books")
 variable unknown_name: UrlPath = UrlPath(segments = ["books/${nobody}"])
-variable url: Url = Url(value = "https://example.com").with_path(segments = books)
+variable url: Url = Url(value = "https://example.com").with_path(path = ["books"])
 
 // Where it does not go.
 variable json: String = books.to_json()

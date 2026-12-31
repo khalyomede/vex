@@ -3412,7 +3412,7 @@ let url_parts url : (url_parts, string) result =
       in
       Error
         (sprintf "A URL has no %s: such characters are written with \"%%\", like %%20 for a space.\n\
-                  with_path and with_query write them for you: Url(value = \"https://example.com\").with_path(segments = [\"my books\"])" found)
+                  with_path and with_query write them for you: Url(value = \"https://example.com\").with_path(path = UrlPath(segments = [\"my books\"]))" found)
   in
   let query = index_from url path (fun c -> c = '?' || c = '#') in
   let fragment = index_from url query (fun c -> c = '#') in
@@ -3432,9 +3432,6 @@ let url_read url =
     Error
       (if broken 0 then "In a URL, \"%\" comes before two hexadecimal digits, like %20 for a space. A \"%\" itself is written %25."
        else "What is written with \"%\" in this URL is not a text in UTF-8.")
-
-(* The path of a URL, decoded. *)
-let url_path url p = if p.p_path = p.p_query then "/" else Option.value ~default:"" (url_decode (String.sub url p.p_path (p.p_query - p.p_path)) false)
 
 (* The names and the values of a query, which is empty or starts with "?": None when a name
    comes twice, or one does not decode. *)
@@ -3470,6 +3467,15 @@ let url_encode text =
   Buffer.contents b
 
 let url_path_of segments = String.concat "" (List.map (fun s -> "/" ^ url_encode s) segments)
+
+(* A path as a URL or a request has it, which starts with "/" or is empty, as the text of a UrlPath:
+   the same path is always written the same way there. None when it does not decode. *)
+let url_path_read raw =
+  let segments = if raw = "" then [] else List.map (fun s -> url_decode s false) (List.tl (String.split_on_char '/' raw)) in
+  if List.mem None segments then None else Some (match url_path_of (List.map Option.get segments) with "" -> "/" | path -> path)
+
+(* The path of a URL, as the text of a UrlPath. *)
+let url_path url p = Option.get (url_path_read (String.sub url p.p_path (p.p_query - p.p_path)))
 let url_query_of = function [] -> "" | values -> "?" ^ String.concat "&" (List.map (fun (k, v) -> url_encode k ^ "=" ^ url_encode v) values)
 
 (* What each kind of request takes, for its UrlSchemeError and for the compiler. *)
@@ -3514,28 +3520,6 @@ let check_origin (origin : expr) =
 let has_percent_code text =
   let is_digit i = i < String.length text && hex_digit text.[i] >= 0 in
   List.exists (fun i -> text.[i] = '%' && is_digit (i + 1) && is_digit (i + 2)) (List.init (String.length text) Fun.id)
-
-let open_paths_written =
-  "The paths of open_to_every_site are written in the code, like open_to_every_site = [\"/payments/return\"]:\n\
-   whoever reads the server then sees each one that the pages of every site can use."
-
-(* Why a text is not a path of open_to_every_site: they are compared with request.path(). *)
-let open_path_refusal path =
-  let parts = String.split_on_char '/' path in
-  let whole = "/" ^ String.concat "/" (List.filter (( <> ) "") parts) in
-  if path = "/" then None
-  else if path = "" then Some "A path starts with \"/\", like \"/payments/return\". \"/\" alone opens the whole server."
-  else if String.exists (fun c -> c = '?' || c = '#') path then
-    Some "Only the path of a request is compared, so the paths of open_to_every_site have no \"?\" and no \"#\"."
-  else if String.contains path '*' then Some "No \"*\" stands for several paths: \"/hooks\" also opens what is below it, and \"/\" opens the whole server."
-  else if has_percent_code path then
-    Some "The paths of open_to_every_site are compared with request.path(), where nothing is written like %20 any more. Write the character itself."
-  else if path.[0] <> '/' then Some (sprintf "A path starts with \"/\": write \"%s\"." whole)
-  else if List.mem "." parts || List.mem ".." parts then
-    Some "A request whose path has a \".\" or a \"..\" as a part is never open to every site, so this path would open nothing. Write where it leads."
-  else if List.mem "" (List.tl parts) then
-    Some (sprintf "This path has nothing between two \"/\", or after the last one. Write \"%s\"%s." whole (if whole = "/" then ", which opens the whole server" else ", which opens what is below it too"))
-  else None
 
 (* ---------- WebSockets and built-in errors ---------- *)
 
@@ -4212,7 +4196,7 @@ let websocket_handler = T_func (true, [ ("socket", T_web_socket) ], T_user ("Web
 
 (* What HttpServer(...) takes. *)
 let http_server_params =
-  [ ("port", t_port); ("origins", T_list t_url); ("open_to_every_site", T_list T_string); ("max_connections", T_integer); ("max_body_size", T_file_size);
+  [ ("port", t_port); ("origins", T_list t_url); ("open_to_every_site", T_list t_url_path); ("max_connections", T_integer); ("max_body_size", T_file_size);
     ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
 
 (* What a room's join gives each text to: how to close the socket, or None to go on. *)
@@ -4642,10 +4626,10 @@ let methods =
     (t_url, "scheme", [], T_enum "UrlScheme");
     (t_url, "host", [], T_string);
     (t_url, "port", [], t_port);
-    (t_url, "path", [], T_string);
+    (t_url, "path", [], t_url_path);
     (t_url, "query", [], T_result (T_map (T_string, T_string), T_error "DuplicateKeyError"));
     (t_url, "with_port", [ ("port", t_port) ], t_url);
-    (t_url, "with_path", [ ("segments", T_list T_string) ], t_url);
+    (t_url, "with_path", [ ("path", t_url_path) ], t_url);
     (t_url, "with_query", [ ("values", T_map (T_string, T_string)) ], t_url);
     (t_url, "to_string", [], T_string);
     (t_url_path, "segments", [], T_list T_string);
@@ -4686,7 +4670,7 @@ let methods =
       T_async (T_result (T_nothing, T_union "ServeError")) );
     (T_http_request, "method", [], T_enum "HttpMethod");
     (* Read from the request, decoded: "/caf%C3%A9" is "/café". *)
-    (T_http_request, "path", [], T_string);
+    (T_http_request, "path", [], t_url_path);
     (T_http_request, "query", [], T_map (T_string, T_string));
     (* Names in lowercase; a header given twice has its values joined with ", ". *)
     (T_http_request, "headers", [], T_map (T_string, T_string));
@@ -6858,7 +6842,7 @@ let check_url_scheme request args =
 (* A text with a value inside it is not a URL that can be trusted. *)
 let url_with_values =
   "The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.\n\
-   Give the value apart, so that it stays one: Url(value = \"https://example.com\").with_path(segments = [\"books\", id]), or with_query(values = ...).\n\
+   Give the value apart, so that it stays one: Url(value = \"https://example.com\").with_path(path = UrlPath(segments = [\"books\", id])), or with_query(values = ...).\n\
    When a value is the host, write Url.from_parts(...)."
 
 (* ---------- The segments of a UrlPath written in the code ----------
@@ -6960,8 +6944,45 @@ let check_segments ~is_text (e : expr) =
         items
   | _ -> ()
 
-(* A text where a UrlPath is wanted: how to write it. *)
-let path_of_text ~is_text (e : expr) =
+(* The paths of open_to_every_site, which are compared with request.path(): one that could never
+   match would look open, and be refused while running. *)
+let no_star =
+  "No \"*\" stands for several paths: UrlPath(segments = [\"hooks\"]) also opens what is below it, and UrlPath.root() opens the whole server."
+
+let check_open_path (path : expr) =
+  let written =
+    "The paths of open_to_every_site are written in the code, like open_to_every_site = [UrlPath(segments = [\"payments\", \"return\"])]:\n\
+     whoever reads the server then sees each one that the pages of every site can use."
+  in
+  match path.desc with
+  | Static ("UrlPath", "root", _) -> ()
+  | Call ("UrlPath", [ { value = { desc = List_lit segments; _ }; _ } ]) ->
+      List.iteri
+        (fun i (segment : expr) ->
+          match segment.desc with
+          | Text [ Lit text ] when text <> "" ->
+              if String.contains text '*' then fail segment.pos no_star;
+              if String.exists (fun c -> c = '?' || c = '#') text then
+                fail segment.pos "Only the path of a request is compared, so the paths of open_to_every_site have no \"?\" and no \"#\"."
+          | Text ([] | [ Lit _ ]) ->
+              let others = List.filteri (fun j _ -> j < i) segments in
+              fail segment.pos
+                (sprintf "This path ends with \"/\", so it would not open what is below it. Write it without the empty text%s"
+                   (match meant_path ~is_text:(fun _ -> false) others with Some path -> ": " ^ path | None -> "."))
+          | _ -> fail segment.pos written)
+        segments
+  | _ -> fail path.pos written
+
+(* A text where a UrlPath is wanted: how to write it. One for starts_with loses the "/" at its end,
+   since whole segments are compared: "/books/" would be the start of nothing that is below. *)
+let path_of_text ?(is_start = false) ~is_text (e : expr) =
+  let rec no_end parts =
+    match List.rev parts with
+    | Lit text :: before when String.ends_with ~suffix:"/" text && (text <> "/" || before <> []) ->
+        no_end (List.rev (Lit (String.sub text 0 (String.length text - 1)) :: before))
+    | _ -> parts
+  in
+  let e = match e.desc with Text parts when is_start -> { e with desc = Text (no_end parts) } | _ -> e in
   let start = "Expected UrlPath, but this is a String." in
   let like = "A path is made from its segments, what is between two \"/\", like UrlPath(segments = [\"books\", id])." in
   match e.desc with
@@ -7023,7 +7044,7 @@ let built_in_defaults =
          ("WebSocketRequest", [ ("tls", "Tls.system()") ]);
          ( "HttpServer",
            [
-             ("open_to_every_site", "List<String>()");
+             ("open_to_every_site", "List<UrlPath>()");
              ("max_connections", "1000");
              ("max_body_size", "FileSize(value = 1, unit = FileSizeUnit.MegaBytes)");
              ("header_timeout", seconds);
@@ -7409,7 +7430,13 @@ and infer_desc ctx env e : Typed.desc * ty =
   (* An HTTP server's settings. *)
   | Call ("HttpServer", args) ->
       let params = http_server_params in
-      List.iter (function { arg_name = "origins"; value = { desc = List_lit items; _ }; _ } -> List.iter check_origin items | _ -> ()) args;
+      List.iter
+        (function
+          | { arg_name = "origins"; value = { desc = List_lit items; _ }; _ } -> List.iter check_origin items
+          | { arg_name = "open_to_every_site"; value = { desc = List_lit paths; _ }; _ } ->
+              List.iter (fun (path : expr) -> match path.desc with Text [ Lit text ] when String.contains text '*' -> fail path.pos no_star | _ -> ()) paths
+          | _ -> ())
+        args;
       let settings = check_args ~default:(built_in_defaults_for ctx e "HttpServer" params) ctx env e "HttpServer" params args in
       List.iter
         (fun a ->
@@ -7421,14 +7448,8 @@ and infer_desc ctx env e : Typed.desc * ty =
                 "max_connections is a number written in the code, like max_connections = 1000:\n\
                  it says how many connections the server holds at once, before new ones wait for a place."
           | "open_to_every_site", Empty_set _ -> ()
-          | "open_to_every_site", List_lit paths ->
-              List.iter
-                (fun (path : expr) ->
-                  match path.desc with
-                  | Text ([] | [ Lit _ ] as text) -> Option.iter (fail path.pos) (open_path_refusal (match text with [ Lit path ] -> path | _ -> ""))
-                  | _ -> fail path.pos open_paths_written)
-                paths
-          | "open_to_every_site", _ -> fail a.value.pos open_paths_written
+          | "open_to_every_site", List_lit paths -> List.iter check_open_path paths
+          | "open_to_every_site", _ -> check_open_path a.value
           | _ -> ())
         args;
       (Typed.Make ("HttpServer", settings), T_http_server)
@@ -8047,6 +8068,11 @@ and infer_desc ctx env e : Typed.desc * ty =
       (* The functions built in for these types, like status.code() or date.weekday(). *)
       | T_enum _ | T_user _ when List.exists (fun (r, name, _, _) -> r = t && name = m) methods ->
           let _, _, params, ret = List.find (fun (r, name, _, _) -> r = t && name = m) methods in
+          (match args with
+           | [ { arg_name = "value"; value = { desc = Text _; _ } as text } ] when t = t_url_path && m = "starts_with" ->
+               ignore (infer ctx env text);
+               fail text.pos (path_of_text ~is_start:true ~is_text:(shows_text ctx env) text)
+           | _ -> ());
           on_value (check_args ctx env e (target ^ "." ^ m) params args, ret)
       (* Opens a WebSocket, given to a handler, whose result open gives. *)
       | t when t = websocket_request && not (Hashtbl.mem ctx.methods_tbl ("WebSocketRequest", m)) ->
@@ -8882,7 +8908,8 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
                (show_full u expected) (show_full u t))
       | _ ->
           fail e.pos
-            (sprintf "Expected %s, but this is %s." (show_full u expected) (show_full u t)))
+            (sprintf "Expected %s, but this is %s.%s" (show_full u expected) (show_full u t)
+               (if t = t_url_path && expected = T_string then " to_string() gives its text, and segments() what is between its \"/\"." else "")))
 
 (* Arms of a discriminated union (Result, Boolean). [variants] gives each variant the
    type its binding gets. Returns each arm with that type. *)
@@ -13914,7 +13941,8 @@ let v_url text = V_record ("Url", [ ("value", V_string text) ])
 let url_of = function V_record ("Url", [ (_, V_string text) ]) -> text | _ -> failwith "a Url"
 
 (* UrlPath(...): the text of a path from its segments, "/" when it has none; then the opposite. *)
-let v_url_path segments = V_record ("UrlPath", [ ("value", V_string (if segments = [] then "/" else url_path_of segments)) ])
+let v_path_text text = V_record ("UrlPath", [ ("value", V_string text) ])
+let v_url_path segments = v_path_text (if segments = [] then "/" else url_path_of segments)
 let text_of_path = function V_record ("UrlPath", [ (_, V_string text) ]) -> text | _ -> failwith "a UrlPath"
 
 let segments_of path =
@@ -14752,13 +14780,13 @@ let builtin_method rv m av =
       | "scheme" -> V_enum ("UrlScheme", p.p_scheme)
       | "host" -> V_string p.p_host
       | "port" -> v_port (Int64.of_int p.p_port)
-      | "path" -> V_string (url_path url p)
+      | "path" -> v_path_text (url_path url p)
       | "query" -> (
           match url_query (String.sub url p.p_query (p.p_fragment - p.p_query)) with
           | Some values -> V_ok (map_of (List.map (fun (k, v) -> (V_string k, V_string v)) values))
           | None -> V_error (V_builtin_error "DuplicateKeyError"))
       | "with_port" -> v_url (sprintf "%s:%Ld%s" (start p.p_host_end) (port_of (List.assoc "port" av)) (rest p.p_path))
-      | "with_path" -> v_url (start p.p_path ^ url_path_of (texts_of (List.assoc "segments" av)) ^ rest p.p_query)
+      | "with_path" -> v_url (start p.p_path ^ (match text_of_path (List.assoc "path" av) with "/" -> "" | path -> path) ^ rest p.p_query)
       | "with_query" -> v_url (start p.p_query ^ url_query_of (text_pairs_of (List.assoc "values" av)) ^ rest p.p_fragment)
       | "to_string" -> V_string url
       | _ -> failwith ("Url." ^ m))
@@ -16367,6 +16395,7 @@ let common_types out =
       T_enum "HttpStatus";
       T_enum "HttpHeader";
       T_list t_url;
+      T_list t_url_path;
       T_func (true, [ ("request", T_http_request) ], T_http_response);
       T_result (T_http_response, T_union "HttpError");
       T_result (T_http_request, T_error "InvalidHeaderError");
@@ -19875,7 +19904,7 @@ let tls_write_until link fd until text =
 let http_target t =
   let q = index_from t 0 (fun c -> c = '?' || c = '#') in
   let e = index_from t q (fun c -> c = '#') in
-  match (url_decode (String.sub t 0 q) false, url_query (String.sub t q (e - q))) with
+  match (url_path_read (String.sub t 0 q), url_query (String.sub t q (e - q))) with
   | Some path, Some query -> Some (path, query)
   | _ -> None
 
@@ -20872,11 +20901,12 @@ let http_origin_ok origins (page : url_parts) =
       | Error _ -> false)
     origins
 
-(* Whether every site can use a path: it is one of the list, or below it. One that has a "." or a
-   ".." as a part never is, since it leads somewhere else than it says. *)
+(* Whether every site can use a path: it starts with one of the list. One that has a "." or a ".."
+   between two "/" never is, even when they are those of a value, written %2F: it leads somewhere
+   else than it says. *)
 let http_path_open opened path =
-  (not (List.exists (fun part -> part = "." || part = "..") (String.split_on_char '/' path)))
-  && List.exists (fun from -> from = "/" || path = from || String.starts_with ~prefix:(from ^ "/") path) opened
+  let leads_elsewhere segment = List.exists (fun part -> part = "." || part = "..") (String.split_on_char '/' segment) in
+  (not (List.exists leads_elsewhere (segments_of path))) && List.exists (fun start -> path_starts_with ~start path) opened
 
 (* Why a request is not let in, like in the C runtime: any site can make the browser of its
    visitor send it, and browsers then say which site it is. *)
@@ -22258,7 +22288,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_string s | V_symbol s | V_path s -> (String.length s / 4) + 1
     | V_bytes h -> (h.h_length / 4) + 1
     | (V_list _ | V_map _ | V_set _) as v -> count_items v
-    | V_http_request { r_body = s; _ } | V_http_response { s_body = s; _ } -> (String.length s / 4) + 1
+    | V_http_request { r_body = s; _ } | V_http_response { s_body = s; _ } | V_record ("UrlPath", [ (_, V_string s) ]) -> (String.length s / 4) + 1
     | _ -> 0
   in
   let count_given av = if checking then List.iter (fun (_, v) -> read (size v)) av in
@@ -22286,7 +22316,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
   let count_result m v =
     match (m, match v with V_ok v -> v | v -> v) with
     | ("to_string" | "to_bytes" | "text" | "body"), _ -> ()
-    | _, (V_string s | V_path s) -> build (String.length s)
+    | _, (V_string s | V_path s | V_record ("UrlPath", [ (_, V_string s) ])) -> build (String.length s)
     | _, V_bytes h | "slice", V_some (V_bytes h) -> build h.h_length
     | ("append" | "with"), v -> build ~each:24 (min 32 (size v))
     | _, ((V_list _ | V_set _) as v) -> build ~each:8 (size v)
@@ -22798,7 +22828,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | V_list (origins, n), V_list (paths, k), V_int connections ->
             V_http_server
               { v_port = port_of (arg "port"); v_origins = List.map url_of (Items.to_list origins n);
-                v_open = List.map (function V_string path -> path | _ -> failwith "a path") (Items.to_list paths k); v_connections = connections;
+                v_open = List.map text_of_path (Items.to_list paths k); v_connections = connections;
                 v_max_body = total_of (arg "max_body_size"); v_header = total_of (arg "header_timeout"); v_stop = total_of (arg "stop_timeout") }
         | _ -> failwith "HttpServer")
     | "HttpRequest" -> (
@@ -22984,7 +23014,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         let pairs l = map_of (List.map (fun (k, v) -> (V_string k, V_string v)) l) in
         match m with
         | "method" -> V_enum ("HttpMethod", r.r_method)
-        | "path" -> V_string r.r_path
+        | "path" -> v_path_text r.r_path
         | "query" -> pairs r.r_query
         | "headers" -> pairs r.r_headers
         | "body" -> v_bytes r.r_body

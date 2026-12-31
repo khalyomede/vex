@@ -25,6 +25,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 
 type App {
     name: String
@@ -32,9 +33,9 @@ type App {
 
 // Answers each path: /hello greets, /echo gives the body back, the rest is not found.
 async function (app: App) answer(request: HttpRequest): HttpResponse {
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
 
-    return match path.equals(value = "/hello") {
+    return match path.equals(value = UrlPath(segments = ["hello"])) {
         Boolean.True -> {
             variable name: String = match request.query().get(key = "name") {
                 Maybe.Some(value: String) -> value
@@ -43,7 +44,7 @@ async function (app: App) answer(request: HttpRequest): HttpResponse {
 
             yield HttpResponse.text(status = HttpStatus.Ok, content = "${app.name} says hello to ${name}")
         }
-        Boolean.False -> match path.equals(value = "/echo") {
+        Boolean.False -> match path.equals(value = UrlPath(segments = ["echo"])) {
             Boolean.True -> HttpResponse.bytes(status = HttpStatus.Created, content = request.body(), content_type = "application/octet-stream")
             Boolean.False -> HttpResponse.text(status = HttpStatus.NotFound, content = "nothing at ${path}")
         }
@@ -84,13 +85,13 @@ async function (client: Client) post(url: Url, text: String): Result<Nothing, Ou
 }
 
 async function (client: Client) run(): Result<Nothing, OutputError> {
-    try await client.get(url = client.base.with_path(segments = ["hello"]).with_query(values = ["name": "ada"]))
-    try await client.get(url = client.base.with_path(segments = ["hello"]))
-    try await client.get(url = client.base.with_path(segments = ["café"]))
-    try await client.post(url = client.base.with_path(segments = ["echo"]), text = "ping")
+    try await client.get(url = client.base.with_path(path = UrlPath(segments = ["hello"])).with_query(values = ["name": "ada"]))
+    try await client.get(url = client.base.with_path(path = UrlPath(segments = ["hello"])))
+    try await client.get(url = client.base.with_path(path = UrlPath(segments = ["café"])))
+    try await client.post(url = client.base.with_path(path = UrlPath(segments = ["echo"])), text = "ping")
 
     // Over max_body_size: the server answers 413 itself.
-    try await client.post(url = client.base.with_path(segments = ["echo"]), text = "a body longer than sixteen bytes")
+    try await client.post(url = client.base.with_path(path = UrlPath(segments = ["echo"])), text = "a body longer than sixteen bytes")
 
     // A key given twice in the query: 400, before the handler.
     return await client.get(url = Url(value = "http://127.0.0.1:18080/hello?name=ada&name=bob"))

@@ -45,7 +45,7 @@ variable started: Result<Nothing, OutputError> = await Output.log(message = "sta
 // The signal tells the server to stop, which its task only learns if the loop beside it
 // gives it a turn: the program then stops, in the middle of the loop.
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
-    return HttpResponse.text(status = HttpStatus.Ok, content = request.path())
+    return HttpResponse.text(status = HttpStatus.Ok, content = request.path().to_string())
 })
 
 variable ended: Result<String, OverflowError> = await runner.spin(note = "", left = 50000000)

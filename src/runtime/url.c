@@ -233,10 +233,6 @@ static const char *vex_Url_host(vex_T_Url url) {
   return vex_string_part(p.host, (size_t)(p.host_end - p.host));
 }
 static vex_T_Port vex_Url_port(vex_T_Url url) { return (vex_T_Port){ vex_url_of(url).port }; }
-static const char *vex_Url_path(vex_T_Url url) {
-  vex_UrlParts p = vex_url_of(url);
-  return p.path == p.query ? vex_string_part("/", 1) : vex_url_decode(p.path, (size_t)(p.query - p.path), 0);
-}
 static Result_Map_String_String_Error vex_Url_query(vex_T_Url url) {
   vex_UrlParts p = vex_url_of(url);
   Result_Map_String_String_Error r = { .ok = 1 };
@@ -245,14 +241,17 @@ static Result_Map_String_String_Error vex_Url_query(vex_T_Url url) {
 }
 static const char *vex_Url_to_string(vex_T_Url url) { return vex_apart_share(url.f_value); }
 
-/* Writes a text in a part of a URL, where every character that could mean something else is
-   written %XX, as in RFC 3986: at p, or nowhere when p is 0. How long it is. */
+/* What is never written %XX, as in RFC 3986: every other character could mean something else. */
+static inline int vex_url_kept(unsigned char c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' || c == '~';
+}
+/* Writes a text in a part of a URL: at p, or nowhere when p is 0. How long it is. */
 static size_t vex_url_put(char *p, const char *text) {
   /* "." and "..", alone between two "/", would be the folder itself and the one above. */
   int dots = strcmp(text, ".") == 0 || strcmp(text, "..") == 0;
   size_t n = 0;
   for (const unsigned char *c = (const unsigned char *)text; *c; c++) {
-    int kept = (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || (*c >= '0' && *c <= '9') || (*c == '.' && !dots) || *c == '-' || *c == '_' || *c == '~';
+    int kept = vex_url_kept(*c) && !dots;
     if (p && kept) p[n] = (char)*c;
     else if (p) {
       p[n] = '%';
@@ -281,18 +280,53 @@ static vex_T_UrlPath vex_UrlPath_of(vex_List_String segments) {
   path[n] = '\0';
   return (vex_T_UrlPath){ path };
 }
-static vex_List_String vex_UrlPath_segments(vex_T_UrlPath path) {
-  const char *s = path.f_value;
-  if (!s[1]) return (vex_List_String){ 0, 0 };
+/* The segments of a path that starts with "/" and has n characters: 0 when one does not decode. */
+static int vex_url_segments(const char *s, size_t n, vex_List_String *segments) {
+  const char *end = s + n;
   int64_t length = 0, i = 0;
-  for (const char *c = s; *c; c++) length += *c == '/';
+  for (const char *c = s; c < end; c++) length += *c == '/';
   const char **items = vex_alloc((size_t)length * sizeof *items);
-  while (*s) {
-    size_t n = strcspn(++s, "/");
-    items[i++] = vex_url_decode(s, n, 0);
-    s += n;
+  while (s < end) {
+    const char *from = s + 1, *next = memchr(from, '/', (size_t)(end - from));
+    s = next ? next : end;
+    if (!(items[i] = vex_url_decode(from, (size_t)(s - from), 0))) {
+      while (i) vex_apart_release_text(items[--i]);
+      vex_free(items);
+      return 0;
+    }
+    i++;
   }
-  return (vex_List_String){ length, items };
+  *segments = (vex_List_String){ length, items };
+  return 1;
+}
+static vex_List_String vex_UrlPath_segments(vex_T_UrlPath path) {
+  vex_List_String segments = { 0, 0 };
+  if (path.f_value[1]) vex_url_segments(path.f_value, strlen(path.f_value), &segments);
+  return segments;
+}
+/* How a UrlPath writes the n characters of a path that a URL or a request has, which starts with
+   "/" or is empty: 0 when it does not decode. Most of them are written that way already: letters,
+   digits, "-", "_", "~", and "." but in the segments "." and "..". */
+static const char *vex_url_path_read(const char *s, size_t n) {
+  size_t from = 1, i = 1;
+  if (n <= 1) return VEX_TEXT("/");
+  for (;; i++) {
+    if (i == n || s[i] == '/') {
+      if (i - from <= 2 && i > from && s[from] == '.' && s[i - 1] == '.') break;
+      if (i == n) return vex_string_part(s, n);
+      from = i + 1;
+    } else if (!vex_url_kept((unsigned char)s[i])) break;
+  }
+  vex_List_String segments;
+  if (!vex_url_segments(s, n, &segments)) return 0;
+  const char *path = vex_UrlPath_of(segments).f_value;
+  for (int64_t k = 0; k < segments.length; k++) vex_apart_release_text(((const char **)segments.items)[k]);
+  vex_free(segments.items);
+  return path;
+}
+static vex_T_UrlPath vex_Url_path(vex_T_Url url) {
+  vex_UrlParts p = vex_url_of(url);
+  return (vex_T_UrlPath){ vex_url_path_read(p.path, (size_t)(p.query - p.path)) };
 }
 /* Whether the segments of a path start with those of value: every path starts with "/", which has
    none. */
@@ -336,9 +370,15 @@ static vex_T_Url vex_url_made(const char *start, size_t n, const vex_List_String
   memcpy(url + n + in_path + in_query, rest, last + 1);
   return (vex_T_Url){ url };
 }
-static vex_T_Url vex_Url_with_path(vex_T_Url url, vex_List_String segments) {
+/* The path "/" writes nothing. */
+static vex_T_Url vex_Url_with_path(vex_T_Url url, vex_T_UrlPath path) {
   vex_UrlParts p = vex_url_of(url);
-  return vex_url_made(url.f_value, (size_t)(p.path - url.f_value), &segments, 0, p.query);
+  size_t before = (size_t)(p.path - url.f_value), n = path.f_value[1] ? strlen(path.f_value) : 0;
+  char *made = vex_alloc(before + n + strlen(p.query) + 1);
+  memcpy(made, url.f_value, before);
+  memcpy(made + before, path.f_value, n);
+  strcpy(made + before + n, p.query);
+  return (vex_T_Url){ made };
 }
 static vex_T_Url vex_Url_with_query(vex_T_Url url, vex_Map values) {
   vex_UrlParts p = vex_url_of(url);

@@ -24,6 +24,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 
 // Every status a server may answer with comes back as itself.
 type Site {
@@ -31,24 +32,24 @@ type Site {
 }
 
 function (site: Site) answer(request: HttpRequest): HttpResponse {
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
 
     variable status: Maybe<HttpStatus> = site.statuses.find(with = function (known: HttpStatus): Boolean {
         variable code: Integer = known.code()
 
-        return path.equals(value = "/${code}")
+        return path.equals(value = UrlPath(segments = ["${code}"]))
     })
 
     return match status {
         Maybe.Some(asked: HttpStatus) -> HttpResponse.text(status = asked, content = "hello")
-        Maybe.None -> HttpResponse.text(status = HttpStatus.NotFound, content = path)
+        Maybe.None -> HttpResponse.text(status = HttpStatus.NotFound, content = path.to_string())
     }
 }
 
 async function (site: Site) get(status: HttpStatus): String {
     variable code: Integer = status.code()
 
-    return match await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:18086").with_path(segments = ["${code}"]), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
+    return match await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:18086").with_path(path = UrlPath(segments = ["${code}"])), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
         Result.Ok(response: HttpResponse) -> {
             variable answered: Integer = response.status().code()
             variable size: Integer = response.body().length()

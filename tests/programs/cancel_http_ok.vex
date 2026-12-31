@@ -26,6 +26,7 @@ from vex import String
 from vex import Task
 from vex import TimeoutError
 from vex import Url
+from vex import UrlPath
 
 // Requests and a server cancelled by the limit of await close what they opened: many
 // requests leave no connection behind, and the server's port can be taken again.
@@ -34,7 +35,7 @@ type Site {
 }
 
 async function (site: Site) answer(request: HttpRequest): HttpResponse {
-    return match request.path().equals(value = "/slow") {
+    return match request.path().equals(value = UrlPath(segments = ["slow"])) {
         Boolean.True -> {
             await Clock.sleep(duration = Duration(value = 30, unit = DurationUnit.Milliseconds))
 
@@ -53,7 +54,7 @@ async function (site: Site) serve(stop: Stop): Result<Nothing, ServeError> {
 }
 
 async function (site: Site) get(path: String): Result<HttpResponse, HttpError> {
-    return await HttpRequest(method = HttpMethod.Get, url = site.url.with_path(segments = [path]), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+    return await HttpRequest(method = HttpMethod.Get, url = site.url.with_path(path = UrlPath(segments = [path])), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 }
 
 // How many requests ended, answered or not.

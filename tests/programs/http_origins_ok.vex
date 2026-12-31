@@ -27,6 +27,7 @@ from vex import TcpConnectError
 from vex import TcpConnection
 from vex import TcpError
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
 
@@ -137,13 +138,13 @@ type Site {
 
 // Says which requests reach the handler
 function (site: Site) answer(request: HttpRequest): HttpResponse {
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
 
-    return match path.ends_with(value = "/live") {
+    return match path.to_string().ends_with(value = "/live") {
         Boolean.True -> HttpResponse.websocket(max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
             return WebSocketClose(code = 1000, reason = site.name)
         })
-        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = path)
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = path.to_string())
     }
 }
 
@@ -186,7 +187,10 @@ async function Page.visits(): Result<Nothing, OutputError> {
     try await other.asks(start = "DELETE /hooks")
     try await nowhere.asks(start = "POST /hooks")
     try await Page.of(origin = "*").asks(start = "POST /hooks")
+    try await other.asks(start = "POST /payments/retur%6E/4%32")
+    try await other.asks(start = "POST /payments/return/a%2Fb")
     try await other.asks(start = "POST /payments%2Freturn%2F42")
+    try await other.asks(start = "POST /payments/return%2F42")
     try await other.asks(start = "POST /payments")
     try await other.asks(start = "POST /payments/returned")
     try await other.asks(start = "POST /Payments/Return")
@@ -195,9 +199,12 @@ async function Page.visits(): Result<Nothing, OutputError> {
     try await other.asks(start = "POST /payments/return/../../books")
     try await other.asks(start = "POST /payments/return/%2E%2E/%2e%2e/books")
     try await other.asks(start = "POST /payments/return%2F..%2Fbooks")
+    try await other.asks(start = "POST /payments/return/a%2F..%2F..%2Fbooks")
+    try await other.asks(start = "POST /payments/return/%2e%2F%2E%2e%2F")
     try await other.asks(start = "POST /payments/./return")
     try await other.asks(start = "POST /payments/return/.")
     try await other.asks(start = "POST /payments/return/...")
+    try await other.asks(start = "POST /payments/return/a..%2F...%2F..b")
     try await other.asks(start = "POST /payments/return/.hidden")
     try await Output.log(message = "== a WebSocket")
     try await own.opens(path = "/live")
@@ -214,7 +221,7 @@ async function Page.visits(): Result<Nothing, OutputError> {
 
 variable site: Site = Site(name = "books")
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18380), origins = [Url(value = "https://example.com"), Url(value = "http://localhost:8080")], open_to_every_site = ["/payments/return", "/hooks"], stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18380), origins = [Url(value = "https://example.com"), Url(value = "http://localhost:8080")], open_to_every_site = [UrlPath(segments = ["payments", "return"]), UrlPath(segments = ["hooks"])], stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return site.answer(request = request)

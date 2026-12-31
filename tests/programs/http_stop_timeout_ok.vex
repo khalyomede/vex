@@ -24,13 +24,14 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 
 type Client {
     base: Url
 }
 
 async function (client: Client) get(path: String): String {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = client.base.with_path(segments = [path]), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = client.base.with_path(path = UrlPath(segments = [path])), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
 
     variable shown: String = match answer {
         Result.Ok(response: HttpResponse) -> {
@@ -55,16 +56,16 @@ variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = Port(value = 18086), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 300, unit = DurationUnit.Milliseconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
 
-    variable pause: Duration = match path.equals(value = "/slow") {
+    variable pause: Duration = match path.equals(value = UrlPath(segments = ["slow"])) {
         Boolean.True -> Duration(value = 5, unit = DurationUnit.Seconds)
         Boolean.False -> Duration(value = 100, unit = DurationUnit.Milliseconds)
     }
 
     await Clock.sleep(duration = pause)
 
-    return HttpResponse.text(status = HttpStatus.Ok, content = path)
+    return HttpResponse.text(status = HttpStatus.Ok, content = path.to_string())
 })
 
 variable client: Client = Client(base = Url(value = "http://127.0.0.1:18086"))

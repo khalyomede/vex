@@ -3,6 +3,7 @@
 - **Version**: 0.4, after [0071](0071-forms-with-files.md)
 - **Status**: done
 - **Needs**: nothing
+- **Changed by**: [0077](0077-url-path.md), where the paths of `open_to_every_site` are of the type `UrlPath`
 
 ## Why
 

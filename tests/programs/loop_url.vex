@@ -15,11 +15,13 @@ from vex import Port
 from vex import Result
 from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import UrlScheme
 
 // URLs made, read, changed and refused round after round, whose memory is freed.
 type Counter {
     base: Url
+    name: String
 }
 
 function (counter: Counter) check(text: String): String {
@@ -27,7 +29,7 @@ function (counter: Counter) check(text: String): String {
         Result.Ok(url: Url) -> match url.query() {
             Result.Ok(values: Map<String, String>) -> {
                 variable names: String = values.keys().join(separator = ",")
-                variable path: String = url.path()
+                variable path: UrlPath = url.path()
 
                 yield "${path} ${names}"
             }
@@ -38,7 +40,7 @@ function (counter: Counter) check(text: String): String {
 }
 
 function (counter: Counter) round(left: Integer): String {
-    variable url: Url = counter.base.with_path(segments = ["books", "${left}", "é/è"]).with_query(values = ["left": "${left}", "q": "a&b"]).with_port(port = Port(value = 81))
+    variable url: Url = counter.base.with_path(path = UrlPath(segments = ["books", "${left}", counter.name])).with_query(values = ["left": "${left}", "q": "a&b"]).with_port(port = Port(value = 81))
     variable good: String = counter.check(text = url.to_string())
     variable wrong: String = counter.check(text = "${url} ")
     variable twice: String = counter.check(text = "${url}&left=1")
@@ -53,7 +55,7 @@ function (counter: Counter) round(left: Integer): String {
         Result.Error -> "none"
     }
 
-    variable path: String = HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).path()
+    variable path: UrlPath = HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).path()
 
     return "${good} | ${wrong} | ${twice} | ${made} | ${none} | ${path}"
 }
@@ -69,7 +71,7 @@ function (counter: Counter) count(left: Integer, last: String): Result<String, O
     }
 }
 
-return match Counter(base = Url(value = "http://[::1]:8080/?a=1")).count(left = 100000, last = "") {
+return match Counter(name = "é/è", base = Url(value = "http://[::1]:8080/?a=1")).count(left = 100000, last = "") {
     Result.Ok(last: String) -> match await Output.log(message = last) {
         Result.Ok -> 0
         Result.Error -> 1

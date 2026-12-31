@@ -46,7 +46,10 @@
 [https://evil.example] DELETE /hooks -> HTTP/1.1 200 OK
 [null] POST /hooks -> HTTP/1.1 200 OK
 [*] POST /hooks -> HTTP/1.1 200 OK
-[https://evil.example] POST /payments%2Freturn%2F42 -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments/retur%6E/4%32 -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments/return/a%2Fb -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments%2Freturn%2F42 -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/return%2F42 -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
 [https://evil.example] POST /payments -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
 [https://evil.example] POST /payments/returned -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
 [https://evil.example] POST /Payments/Return -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
@@ -55,9 +58,12 @@
 [https://evil.example] POST /payments/return/../../books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
 [https://evil.example] POST /payments/return/%2E%2E/%2e%2e/books -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
 [https://evil.example] POST /payments/return%2F..%2Fbooks -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/return/a%2F..%2F..%2Fbooks -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
+[https://evil.example] POST /payments/return/%2e%2F%2E%2e%2F -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
 [https://evil.example] POST /payments/./return -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
 [https://evil.example] POST /payments/return/. -> HTTP/1.1 403 Forbidden: This server takes nothing from the pages of https://evil.example: this site is not in its origins.
 [https://evil.example] POST /payments/return/... -> HTTP/1.1 200 OK
+[https://evil.example] POST /payments/return/a..%2F...%2F..b -> HTTP/1.1 200 OK
 [https://evil.example] POST /payments/return/.hidden -> HTTP/1.1 200 OK
 == a WebSocket
 [https://example.com] GET /live -> HTTP/1.1 101 Switching Protocols

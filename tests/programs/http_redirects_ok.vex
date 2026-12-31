@@ -25,6 +25,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 
 type Site {
     base: Url
@@ -62,7 +63,7 @@ function (site: Site) page(request: HttpRequest): HttpResponse {
         Result.Error -> "?"
     }
 
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
     variable kind: String = site.header(request = request, name = "content-type")
     variable accept: String = site.header(request = request, name = "accept")
     variable cookie: String = site.header(request = request, name = "cookie")
@@ -127,7 +128,7 @@ async function (site: Site) show(name: String, request: HttpRequest): Result<Not
 
 // Where a location leads, from /shop/books/list?q=start.
 async function (site: Site) follow(location: String, written: String): Result<Nothing, OutputError> {
-    return await site.show(name = location, request = site.request(method = HttpMethod.Get, url = site.base.with_path(segments = ["shop", "books", "list"]).with_query(values = ["q": "start", "status": "307", "to": written]), text = "").with_redirects(maximum = 1))
+    return await site.show(name = location, request = site.request(method = HttpMethod.Get, url = site.base.with_path(path = UrlPath(segments = ["shop", "books", "list"])).with_query(values = ["q": "start", "status": "307", "to": written]), text = "").with_redirects(maximum = 1))
 }
 
 async function (site: Site) run(): Result<Nothing, OutputError> {
@@ -199,7 +200,7 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
 async function (site: Site) each(statuses: List<String>, at: Integer, method: HttpMethod, text: String): Result<Nothing, OutputError> {
     return match statuses.get(index = at) {
         Maybe.Some(status: String) -> {
-            variable request: HttpRequest = site.request(method = method, url = site.base.with_path(segments = ["from"]).with_query(values = ["status": status, "to": "/to"]), text = text)
+            variable request: HttpRequest = site.request(method = method, url = site.base.with_path(path = UrlPath(segments = ["from"])).with_query(values = ["status": status, "to": "/to"]), text = text)
 
             try await site.show(name = status, request = request.with_redirects(maximum = 1))
 

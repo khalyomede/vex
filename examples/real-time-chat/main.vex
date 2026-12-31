@@ -19,6 +19,7 @@ from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketError
@@ -38,7 +39,7 @@ variable general_room: WebSocketRoom = WebSocketRoom(capacity = 64)
 variable served: Result<Nothing, ServeError> = await server.serve(
     until = Stop.on_signal(),
     handler = async function (request: HttpRequest): HttpResponse {
-        return match request.path().equals(value = "/chat") {
+        return match request.path().equals(value = UrlPath(segments = ["chat"])) {
             Boolean.True -> {
                 variable name: String = match request.query().get(key = "name") {
                     Maybe.Some(value: String) -> value

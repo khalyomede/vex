@@ -1,50 +1,85 @@
-http_open_paths.vex:11:123
-A path starts with "/": write "/payments".
+http_open_paths.vex:14:113
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["hooks"])
 
-http_open_paths.vex:12:123
-A path starts with "/", like "/payments/return". "/" alone opens the whole server.
+http_open_paths.vex:15:113
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["payments"])
 
-http_open_paths.vex:13:121
-This path has nothing between two "/", or after the last one. Write "/payments", which opens what is below it too.
+http_open_paths.vex:16:118
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath.root()
 
-http_open_paths.vex:14:124
-This path has nothing between two "/", or after the last one. Write "/payments/return", which opens what is below it too.
+http_open_paths.vex:17:113
+Expected UrlPath, but this is a String. Texts are never converted: write UrlPath.root()
 
-http_open_paths.vex:15:125
-This path has nothing between two "/", or after the last one. Write "/", which opens the whole server.
+http_open_paths.vex:18:174
+This path ends with "/", so it would not open what is below it. Write it without the empty text: UrlPath(segments = ["payments"])
 
-http_open_paths.vex:16:123
-A request whose path has a "." or a ".." as a part is never open to every site, so this path would open nothing. Write where it leads.
+http_open_paths.vex:19:177
+This path has nothing between two "/". Write it without the empty text: UrlPath(segments = ["payments", "return"])
+An empty text only goes at the end of the list, for a path that ends with "/".
 
-http_open_paths.vex:17:122
-A request whose path has a "." or a ".." as a part is never open to every site, so this path would open nothing. Write where it leads.
+http_open_paths.vex:20:136
+A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["payments", "return"])
+When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
 
-http_open_paths.vex:18:123
+http_open_paths.vex:21:134
+The path "/" has no segment. Write: UrlPath.root()
+
+http_open_paths.vex:22:145
+In a UrlPath, ".." does not lead to the folder above: it would be written %2E%2E, like any other name.
+Write where the path leads.
+
+http_open_paths.vex:23:144
+In a UrlPath, "." does not lead to the same folder: it would be written %2E, like any other name.
+Write where the path leads.
+
+http_open_paths.vex:24:164
 Only the path of a request is compared, so the paths of open_to_every_site have no "?" and no "#".
 
-http_open_paths.vex:19:126
+http_open_paths.vex:25:136
 Only the path of a request is compared, so the paths of open_to_every_site have no "?" and no "#".
 
-http_open_paths.vex:20:120
-The paths of open_to_every_site are written in the code, like open_to_every_site = ["/payments/return"]:
+http_open_paths.vex:26:121
+The paths of open_to_every_site are written in the code, like open_to_every_site = [UrlPath(segments = ["payments", "return"])]:
 whoever reads the server then sees each one that the pages of every site can use.
 
-http_open_paths.vex:21:114
-The paths of open_to_every_site are written in the code, like open_to_every_site = ["/payments/return"]:
+http_open_paths.vex:27:144
+The paths of open_to_every_site are written in the code, like open_to_every_site = [UrlPath(segments = ["payments", "return"])]:
 whoever reads the server then sees each one that the pages of every site can use.
 
-http_open_paths.vex:22:120
-The paths of open_to_every_site are written in the code, like open_to_every_site = ["/payments/return"]:
+http_open_paths.vex:28:125
+The paths of open_to_every_site are written in the code, like open_to_every_site = [UrlPath(segments = ["payments", "return"])]:
 whoever reads the server then sees each one that the pages of every site can use.
 
-http_open_paths.vex:23:111
-No "*" stands for several paths: "/hooks" also opens what is below it, and "/" opens the whole server.
+http_open_paths.vex:29:146
+The paths of open_to_every_site are written in the code, like open_to_every_site = [UrlPath(segments = ["payments", "return"])]:
+whoever reads the server then sees each one that the pages of every site can use.
 
-http_open_paths.vex:24:113
-No "*" stands for several paths: "/hooks" also opens what is below it, and "/" opens the whole server.
+http_open_paths.vex:30:120
+The paths of open_to_every_site are written in the code, like open_to_every_site = [UrlPath(segments = ["payments", "return"])]:
+whoever reads the server then sees each one that the pages of every site can use.
 
-http_open_paths.vex:25:115
-The paths of open_to_every_site are compared with request.path(), where nothing is written like %20 any more. Write the character itself.
+http_open_paths.vex:31:110
+Expected List<UrlPath>, but this is UrlPath.
 
-15 errors.
+http_open_paths.vex:32:117
+Expected List<UrlPath>, but this is UrlPath.
+
+http_open_paths.vex:33:111
+No "*" stands for several paths: UrlPath(segments = ["hooks"]) also opens what is below it, and UrlPath.root() opens the whole server.
+
+http_open_paths.vex:34:118
+No "*" stands for several paths: UrlPath(segments = ["hooks"]) also opens what is below it, and UrlPath.root() opens the whole server.
+
+http_open_paths.vex:35:142
+No "*" stands for several paths: UrlPath(segments = ["hooks"]) also opens what is below it, and UrlPath.root() opens the whole server.
+
+http_open_paths.vex:36:135
+A segment is the plain text, and UrlPath writes the "%" that a URL needs: this one would be written twice.
+Write the characters themselves: UrlPath(segments = ["café"])
+When the text itself has this "%", put it in a variable.
+
+http_open_paths.vex:37:116
+Expected List<UrlPath>, but this is List<String>.
+
+24 errors.
 (does not compile)

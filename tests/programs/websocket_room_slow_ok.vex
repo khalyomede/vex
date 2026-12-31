@@ -23,6 +23,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -139,7 +140,7 @@ type Guest {
 }
 
 function (guest: Guest) request(path: String): WebSocketRequest {
-    return WebSocketRequest(url = guest.url.with_path(segments = [path]), max_message_size = FileSize(value = 4, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+    return WebSocketRequest(url = guest.url.with_path(path = UrlPath(segments = [path])), max_message_size = FileSize(value = 4, unit = FileSizeUnit.MegaBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 }
 
 // Whether the next message is this one.
@@ -248,12 +249,12 @@ variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = Port(value = 18122), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
 
     return HttpResponse.websocket(max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
-        return match path.equals(value = "/shared") {
+        return match path.equals(value = UrlPath(segments = ["shared"])) {
             Boolean.True -> await shared.share(socket = socket)
-            Boolean.False -> await crowd.talk(name = path, socket = socket)
+            Boolean.False -> await crowd.talk(name = path.to_string(), socket = socket)
         }
     })
 })

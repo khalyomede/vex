@@ -1,18 +1,18 @@
 # 0077: `UrlPath`
 
 - **Version**: 0.4, before [0073](0073-url-from-its-parts.md)
-- **Status**: accepted
+- **Status**: done
 - **Needs**: [0070](0070-url.md), [0072](0072-http-server-origins.md), [0013](0013-default-values.md), all done
 - **Blocks**: [0073](0073-url-from-its-parts.md), whose `Url` takes one for its `path`
 
-It is built in two parts:
+It was built in two parts:
 
 1. **The type**, with its functions and the check of what is written in the code. Done on 2026-12-31. It only adds to the language, and is all that [0073](0073-url-from-its-parts.md) needs.
-2. **What uses it**: `request.path()`, `with_path`, `Url.path()` and `open_to_every_site`. Not built yet. It changes programs, so it is a change of its own.
+2. **What uses it**: `request.path()`, `with_path`, `Url.path()` and `open_to_every_site`. Done on 2026-12-31 too. It changes programs, so it is a change of its own.
 
 ## Why
 
-The path of a URL is a `String` today, or a list of texts. All of this was tried on 2026-12-31.
+The path of a URL was a `String`, or a list of texts. All of this was tried on 2026-12-31.
 
 **A path that never matches compiles.** Both are always false, and nothing says so:
 
@@ -206,7 +206,7 @@ What it does not do:
 
 All of this but `request.path()` is new in 0.4, so it breaks no released program.
 
-- **`request.path()` was in 0.3.** `path.equals(value = "/hello")` becomes `path.equals(value = UrlPath(segments = ["hello"]))`. It is the most common line of a server, and it gets longer. The message of the compiler gives the new text. Here, 25 lines in 23 programs call it, and about 15 compare it.
+- **`request.path()` was in 0.3.** `path.equals(value = "/hello")` becomes `path.equals(value = UrlPath(segments = ["hello"]))`. It is the most common line of a server, and it gets longer. The message of the compiler gives the new text. For `starts_with(value = "/books/")`, it gives `UrlPath(segments = ["books"])`: with an empty text at the end, it would never be true for `/books/42`. Here, 25 lines in 23 programs call it, and about 15 compare it.
 - **`with_path`**: 34 lines in 19 programs.
 - **`open_to_every_site`**: 3 programs.
 - **The samples of the README**: 5 read a path, 3 call `with_path`, and 1 opens a path.
@@ -218,9 +218,9 @@ The three do the same. The playground has no network, but makes and reads paths.
 ## How it is built
 
 - **It keeps one text**, the one of `to_string()`. So `equals` compares two texts, `starts_with` looks at the start of one, and only `segments()` cuts and decodes.
-- **The check of the code** is `check_segments`, in `src/vexc.ml`, used for each `UrlPath` that is written. It will replace most of `open_path_refusal`.
+- **The check of the code** is `check_segments`, in `src/vexc.ml`, used for each `UrlPath` that is written. `check_open_path` adds what only `open_to_every_site` refuses.
 - **Its text is no field**: `path.value` does not compile, since the way it is kept can change. `Assert.equal` shows it as it is written in the code, `UrlPath(segments = ["books"])`.
-- **A server makes this text for each request.** Measure `HttpServer` before and after.
+- **A server makes this text for each request.** `HttpServer` was measured before and after, on 2026-12-31: about 3.2 µs of processor for each request, both times. The largest difference is 4%, for a long path that the handler compares with two others, each made for this request.
 
 ## Tests
 

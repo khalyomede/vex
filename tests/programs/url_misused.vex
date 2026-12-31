@@ -89,7 +89,9 @@ variable none_at_all: WebSocketRequest = WebSocketRequest(url = Url(value = "cha
 // Its functions.
 variable unknown: String = Url(value = "https://example.com").query_text()
 variable text_function: Boolean = Url(value = "https://example.com").starts_with(value = "https")
-variable segment: Url = Url(value = "https://example.com").with_path(segments = "books")
+variable segment: Url = Url(value = "https://example.com").with_path(path = "/books")
+variable segments: Url = Url(value = "https://example.com").with_path(segments = ["books"])
+variable path: String = Url(value = "https://example.com/books").path()
 variable port: Url = Url(value = "https://example.com").with_port(port = 80)
 variable of_type: Url = Url.parse(value = "https://example.com")
 variable called: String = Url.host()

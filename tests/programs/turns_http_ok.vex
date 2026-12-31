@@ -71,7 +71,7 @@ async function (runner: Runner) everything(): Result<Nothing, RunError> {
 
     // It listens at once, then accepts whenever it has a turn.
     variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
-        return HttpResponse.text(status = HttpStatus.Ok, content = request.path())
+        return HttpResponse.text(status = HttpStatus.Ok, content = request.path().to_string())
     })
 
     variable spinning: Task<Result<String, OverflowError>> = spawn runner.spin(note = "", left = 50000000)

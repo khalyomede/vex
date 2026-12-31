@@ -134,20 +134,20 @@ static const char *vex_http_header_name(vex_E_HttpHeader name, const char *value
   if (!vex_http_value_ok(value, strlen(value))) return 0;
   return vex_string_part(vex_http_header_names[name.tag], strlen(vex_http_header_names[name.tag]));
 }
-/* The path and the query of a request's target: 0, and both are left as they were, when one
-   does not decode, or a key of the query comes twice. */
+/* The path of a request's target, as a UrlPath has it, and its query: 0, and both are left as they
+   were, when one does not decode, or a key of the query comes twice. */
 static int vex_http_target(const char *t, size_t n, const char **path, vex_Map *query) {
   size_t q = 0;
   while (q < n && t[q] != '?' && t[q] != '#') q++;
-  const char *decoded = vex_url_decode(t, q, 0);
-  if (!decoded) return 0;
+  const char *read = vex_url_path_read(t, q);
+  if (!read) return 0;
   size_t end = q;
   while (end < n && t[end] != '#') end++;
   if (!vex_url_query(t + q, t + end, query)) {
-    vex_apart_release_text(decoded);
+    vex_apart_release_text(read);
     return 0;
   }
-  *path = decoded;
+  *path = read;
   return 1;
 }
 /* Where a URL leads: its scheme, whether it is safe, its host (without brackets), its host and
@@ -196,12 +196,12 @@ static vex_HttpRequest vex_http_request_new(vex_E_HttpMethod method, vex_T_Url u
   r->headers = vex_text_map_new(0);
   r->tls = tls;
   r->redirects = 0;
-  r->path = vex_Url_path(url);
+  r->path = vex_Url_path(url).f_value;
   if (!vex_url_query(p.query, p.fragment, &r->query)) r->query = vex_text_map_new(0);
   return r;
 }
 __attribute__((unused)) static vex_E_HttpMethod vex_HttpRequest_method(vex_HttpRequest r) { return (vex_E_HttpMethod){ r->method }; }
-__attribute__((unused)) static const char *vex_HttpRequest_path(vex_HttpRequest r) { return vex_apart_share(r->path); }
+__attribute__((unused)) static vex_T_UrlPath vex_HttpRequest_path(vex_HttpRequest r) { return (vex_T_UrlPath){ vex_apart_share(r->path) }; }
 __attribute__((unused)) static vex_Map vex_HttpRequest_query(vex_HttpRequest r) { return vex_text_map_share(r->query); }
 __attribute__((unused)) static vex_Map vex_HttpRequest_headers(vex_HttpRequest r) { return vex_text_map_share(r->headers); }
 __attribute__((unused)) static vex_Bytes vex_HttpRequest_body(vex_HttpRequest r) {
@@ -358,8 +358,8 @@ static int vex_http_status_like(int code) {
 /* Settings and stops. */
 /* origins are the sites whose pages can send something to the server, and open the paths that
    every site can use. */
-struct vex_HttpSettings { int64_t port, connections, max_body, header_limit, stop_limit; vex_List_Url origins; vex_List_String open; };
-__attribute__((unused)) static vex_HttpServer vex_http_server(vex_T_Port port, vex_List_Url origins, vex_List_String open, int64_t connections, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
+struct vex_HttpSettings { int64_t port, connections, max_body, header_limit, stop_limit; vex_List_Url origins; vex_List_UrlPath open; };
+__attribute__((unused)) static vex_HttpServer vex_http_server(vex_T_Port port, vex_List_Url origins, vex_List_UrlPath open, int64_t connections, vex_FileSize max_body, vex_Duration header, vex_Duration stop) {
   struct vex_HttpSettings *s = vex_alloc(sizeof *s);
   *s = (struct vex_HttpSettings){ port.f_value, connections, vex_FileSize_total(max_body), vex_Duration_total(header), vex_Duration_total(stop), origins, open };
   return s;
@@ -371,7 +371,7 @@ __attribute__((unused)) static void vex_http_server_release(vex_HttpServer s) {
     vex_free(s->origins.items);
   }
   if (s->open.items && vex_drop(s->open.items)) {
-    for (int64_t i = 0; i < s->open.length; i++) vex_apart_release_text(((const char **)s->open.items)[i]);
+    for (int64_t i = 0; i < s->open.length; i++) vex_apart_release_text(((vex_T_UrlPath *)s->open.items)[i].f_value);
     vex_free(s->open.items);
   }
   vex_free(s);

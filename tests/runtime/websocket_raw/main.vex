@@ -22,6 +22,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -30,7 +31,7 @@ from vex import WebSocketMessage
 from vex import WebSocketText
 
 type Site {
-    path: String
+    path: UrlPath
 }
 
 // Compared by their scheme, their host in any case, and their port, written or not. The path
@@ -44,7 +45,7 @@ function Site.origins(): List<Url> {
         Url(value = "https://chat.example.com"),
         Url(value = "HTTP://Local.example.com:80"),
         Url(value = "https://example.com:8443"),
-        Url(value = "https://socket.example.com").with_path(segments = ["books"]),
+        Url(value = "https://socket.example.com").with_path(path = UrlPath(segments = ["books"])),
         Url(value = "https://query.example.com").with_query(values = ["a": "b"])
     ]
 }
@@ -173,13 +174,13 @@ async function (site: Site) say(ended: Result<Nothing, WebSocketError>): WebSock
 }
 
 async function (site: Site) answer(socket: WebSocket): WebSocketClose {
-    variable ended: Result<Nothing, WebSocketError> = match site.path.equals(value = "/room") {
+    variable ended: Result<Nothing, WebSocketError> = match site.path.equals(value = UrlPath(segments = ["room"])) {
         Boolean.True -> await site.join(socket = socket)
-        Boolean.False -> match site.path.equals(value = "/wait") {
+        Boolean.False -> match site.path.equals(value = UrlPath(segments = ["wait"])) {
             Boolean.True -> await site.wait(socket = socket)
-            Boolean.False -> match site.path.equals(value = "/flood") {
+            Boolean.False -> match site.path.equals(value = UrlPath(segments = ["flood"])) {
                 Boolean.True -> await site.flood(socket = socket, text = site.grow(text = "0123456789abcdef", left = 14))
-                Boolean.False -> match site.path.equals(value = "/sleep") {
+                Boolean.False -> match site.path.equals(value = UrlPath(segments = ["sleep"])) {
                     Boolean.True -> await site.sleep()
                     Boolean.False -> await site.echo(socket = socket)
                 }
@@ -195,7 +196,7 @@ variable server: HttpServer = HttpServer(port = Port(value = 18091), origins = S
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
     variable site: Site = Site(path = request.path())
 
-    variable ping_every: Duration = match site.path.equals(value = "/ping") {
+    variable ping_every: Duration = match site.path.equals(value = UrlPath(segments = ["ping"])) {
         Boolean.True -> Duration(value = 200, unit = DurationUnit.Milliseconds)
         Boolean.False -> Duration(value = 30, unit = DurationUnit.Seconds)
     }

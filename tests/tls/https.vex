@@ -34,6 +34,7 @@ from vex import Task
 from vex import TimeoutError
 from vex import Tls
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -50,7 +51,7 @@ type Site {
 
 // Behind the server that speaks TLS: see server.c.
 async function (site: Site) answer(request: HttpRequest): HttpResponse {
-    match request.path().equals(value = "/slow") {
+    match request.path().equals(value = UrlPath(segments = ["slow"])) {
         Boolean.True -> await Clock.sleep(duration = Duration(value = 300, unit = DurationUnit.Milliseconds))
         Boolean.False -> Nothing
     }
@@ -64,7 +65,7 @@ async function (site: Site) answer(request: HttpRequest): HttpResponse {
                 Result.Error -> moved
             }
         }
-        Maybe.None -> match request.path().equals(value = "/chat") {
+        Maybe.None -> match request.path().equals(value = UrlPath(segments = ["chat"])) {
             Boolean.True -> site.chat()
             Boolean.False -> HttpResponse.bytes(status = HttpStatus.Ok, content = request.body(), content_type = "application/octet-stream")
         }

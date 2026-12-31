@@ -25,6 +25,7 @@ from vex import String
 from vex import Task
 from vex import TimeoutError
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
 from vex import WebSocketConnectError
@@ -38,7 +39,7 @@ type Site {
 }
 
 async function (site: Site) get(path: String): String {
-    return match await HttpRequest(method = HttpMethod.Get, url = site.url.with_path(segments = [path]), body = Bytes(value = [])).send(within = site.long, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
+    return match await HttpRequest(method = HttpMethod.Get, url = site.url.with_path(path = UrlPath(segments = [path])), body = Bytes(value = [])).send(within = site.long, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
         Result.Ok(response: HttpResponse) -> {
             variable code: Integer = response.status().code()
 
@@ -77,20 +78,20 @@ function (site: Site) socket(): HttpResponse {
     })
 }
 
-async function (site: Site) answer(path: String): HttpResponse {
-    return match path.equals(value = "/socket") {
+async function (site: Site) answer(path: UrlPath): HttpResponse {
+    return match path.equals(value = UrlPath(segments = ["socket"])) {
         Boolean.True -> site.socket()
-        Boolean.False -> match path.equals(value = "/relay") {
+        Boolean.False -> match path.equals(value = UrlPath(segments = ["relay"])) {
             Boolean.True -> HttpResponse.text(status = HttpStatus.Ok, content = await site.get(path = "slow"))
             Boolean.False -> {
-                variable pause: Duration = match path.equals(value = "/quick") {
+                variable pause: Duration = match path.equals(value = UrlPath(segments = ["quick"])) {
                     Boolean.True -> Duration(value = 0, unit = DurationUnit.Milliseconds)
                     Boolean.False -> site.long
                 }
 
                 await Clock.sleep(duration = pause)
 
-                yield HttpResponse.text(status = HttpStatus.Ok, content = path)
+                yield HttpResponse.text(status = HttpStatus.Ok, content = path.to_string())
             }
         }
     }

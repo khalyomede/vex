@@ -25,6 +25,7 @@ from vex import Stop
 from vex import String
 from vex import Task
 from vex import Url
+from vex import UrlPath
 
 // stopped by SIGINT after 300 ms
 type Client {
@@ -48,7 +49,7 @@ function (client: Client) describe(answer: Result<HttpResponse, HttpError>): Str
 }
 
 async function (client: Client) get(path: String): Result<Nothing, OutputError> {
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = client.base.with_path(segments = [path]), body = Bytes(value = [])).send(within = Duration(value = 20, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = client.base.with_path(path = UrlPath(segments = [path])), body = Bytes(value = [])).send(within = Duration(value = 20, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes))
     variable shown: String = client.describe(answer = answer)
 
     return await Output.log(message = "/${path}: ${shown}")
@@ -66,11 +67,11 @@ type Sleeper {
 
 // /short takes 900 ms, /long 10 seconds, the rest answers at once.
 async function (sleeper: Sleeper) answer(request: HttpRequest): HttpResponse {
-    variable path: String = request.path()
+    variable path: UrlPath = request.path()
 
-    variable pause: Duration = match path.equals(value = "/short") {
+    variable pause: Duration = match path.equals(value = UrlPath(segments = ["short"])) {
         Boolean.True -> Duration(value = 900, unit = DurationUnit.Milliseconds)
-        Boolean.False -> match path.equals(value = "/long") {
+        Boolean.False -> match path.equals(value = UrlPath(segments = ["long"])) {
             Boolean.True -> Duration(value = 10, unit = DurationUnit.Seconds)
             Boolean.False -> Duration(value = 0, unit = DurationUnit.Milliseconds)
         }

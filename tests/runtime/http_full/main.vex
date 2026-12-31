@@ -15,23 +15,23 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
-from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
 
 type Site {
-    path: String
+    path: UrlPath
 }
 
 // /slow answers after 400 milliseconds, /socket opens a WebSocket that waits for its end.
 async function (site: Site) answer(): HttpResponse {
-    match site.path.equals(value = "/slow") {
+    match site.path.equals(value = UrlPath(segments = ["slow"])) {
         Boolean.True -> await Clock.sleep(duration = Duration(value = 400, unit = DurationUnit.Milliseconds))
         Boolean.False -> Nothing
     }
 
-    return match site.path.equals(value = "/socket") {
+    return match site.path.equals(value = UrlPath(segments = ["socket"])) {
         Boolean.True -> HttpResponse.websocket(max_message_size = FileSize(value = 100, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
             match await socket.receive(within = Duration(value = 30, unit = DurationUnit.Seconds)) {
                 Result.Ok -> Nothing
@@ -40,7 +40,7 @@ async function (site: Site) answer(): HttpResponse {
 
             return WebSocketClose(code = 1000, reason = "bye")
         })
-        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = site.path)
+        Boolean.False -> HttpResponse.text(status = HttpStatus.Ok, content = site.path.to_string())
     }
 }
 

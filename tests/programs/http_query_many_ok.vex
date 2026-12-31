@@ -15,6 +15,7 @@ from vex import OutputError
 from vex import Result
 from vex import String
 from vex import Url
+from vex import UrlPath
 
 // Reading the parameters of a URL takes a time in proportion to how many there are, and
 // finds one whose name is there twice: 131072 of them, each named by 17 letters.
@@ -59,7 +60,7 @@ async function (names: Names) show(name: String, end: String): Result<Nothing, O
     }
 }
 
-async function (names: Names) describe(name: String, path: String, query: Map<String, String>): Result<Nothing, OutputError> {
+async function (names: Names) describe(name: String, path: UrlPath, query: Map<String, String>): Result<Nothing, OutputError> {
     variable last: String = match query.get(key = "last") {
         Maybe.Some(value: String) -> value
         Maybe.None -> "none"

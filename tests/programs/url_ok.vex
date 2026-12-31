@@ -19,6 +19,7 @@ from vex import Result
 from vex import Secret
 from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import UrlScheme
 
 // A Url where other values go: compared, in a type, in JSON, in a map, hidden in a Secret, and
@@ -89,7 +90,7 @@ async function (printed: Printed) print(index: Integer): Result<Nothing, OutputE
 }
 
 variable books: Url = Url(value = "https://example.com/books?page=2")
-variable made: Url = Url(value = "https://example.com").with_path(segments = ["books"]).with_query(values = ["page": "2"])
+variable made: Url = Url(value = "https://example.com").with_path(path = UrlPath(segments = ["books"])).with_query(values = ["page": "2"])
 variable same: Boolean = books.equals(value = made)
 
 // Two texts that lead to the same place are two URLs.

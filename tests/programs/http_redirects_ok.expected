@@ -16,7 +16,7 @@ near#there: 200 GET /shop/books/near q= body= content-type=text/plain accept=tex
 ..near/...: 200 GET /shop/books/..near/... q= body= content-type=text/plain accept=text/html cookie=none
 near?q=a/../b: 200 GET /shop/books/near q=a/../b body= content-type=text/plain accept=text/html cookie=none
 http://127.0.0.1:18097: 200 GET / q= body= content-type=text/plain accept=text/html cookie=none
-http://127.0.0.1:18097/a/../b: 200 GET /a/../b q= body= content-type=text/plain accept=text/html cookie=none
+http://127.0.0.1:18097/a/../b: 200 GET /a/%2E%2E/b q= body= content-type=text/plain accept=text/html cookie=none
 mailto:ada@example.com: The server redirects to something that is not the URL of a web page.
 http://: The server redirects to something that is not the URL of a web page.
 not asked for: 302 a page that nobody reads
