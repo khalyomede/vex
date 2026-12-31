@@ -15,7 +15,6 @@ from vex import Maybe
 from vex import Result
 from vex import Secret
 from vex import String
-from vex import Url
 
 type Title {
     title: String
@@ -52,7 +51,7 @@ function (page: Page<Value>) read(request: HttpRequest): Result<Page<Value>, For
     return request.form<Page<Value>>()
 }
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:18097/"), body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:18097/".to_url(), body = Bytes(value = []))
 variable response: HttpResponse = HttpResponse.text(status = HttpStatus.Ok, content = "1")
 variable no_type: Result<Title, FormError> = request.form()
 variable two_types: Result<Title, FormError> = request.form<Title, String>()

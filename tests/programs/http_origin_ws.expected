@@ -1,3 +1,3 @@
-http_origin_ws.vex:7:92
+http_origin_ws.vex:6:80
 An origin is the start of a page's address, so it starts with http:// or https://, also when the page opens a WebSocket with ws:// or wss://.
 (does not compile)

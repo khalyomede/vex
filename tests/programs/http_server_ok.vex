@@ -94,7 +94,7 @@ async function (client: Client) run(): Result<Nothing, OutputError> {
     try await client.post(url = client.base.with_path(path = UrlPath(segments = ["echo"])), text = "a body longer than sixteen bytes")
 
     // A key given twice in the query: 400, before the handler.
-    return await client.get(url = Url(value = "http://127.0.0.1:18080/hello?name=ada&name=bob"))
+    return await client.get(url = "http://127.0.0.1:18080/hello?name=ada&name=bob".to_url())
 }
 
 variable app: App = App(name = "vex")
@@ -105,7 +105,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await app.answer(request = request)
 })
 
-match await Client(base = Url(value = "http://127.0.0.1:18080")).run() {
+match await Client(base = "http://127.0.0.1:18080".to_url()).run() {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }

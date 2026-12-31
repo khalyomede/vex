@@ -11,7 +11,6 @@ from vex import Result
 from vex import String
 from vex import Time
 from vex import Tls
-from vex import Url
 from vex import UrlPath
 
 // Their new never fails: only the type that each call gives matters
@@ -39,9 +38,9 @@ variable shop: Shop = Shop(opening = Time(hour = 9, minute = 30, second = 0))
 variable other: Shop = Shop(opening = Time(hour = 9, minute = 30, second = 0, microsecond = 0), port = Port(value = 81))
 
 // A request that leaves out its tls is written in the code, and one with a call is not
-variable plain: Site = Site(request = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com/a"), body = Bytes(value = [])))
+variable plain: Site = Site(request = HttpRequest(method = HttpMethod.Get, url = "https://example.com/a".to_url(), body = Bytes(value = [])))
 
-variable written: String = match Site(request = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com/b"), body = Bytes(value = []), tls = Tls.system())) {
+variable written: String = match Site(request = HttpRequest(method = HttpMethod.Get, url = "https://example.com/b".to_url(), body = Bytes(value = []), tls = Tls.system())) {
     Result.Ok(site: Site) -> site.path.to_string()
     Result.Error(error: EmptyRangeError) -> error.message()
 }

@@ -108,7 +108,7 @@ async function (story: Story) listen(socket: WebSocket): WebSocketClose {
 }
 
 async function (story: Story) join(room: WebSocketRoom): String {
-    return match await WebSocketRequest(url = Url(value = "ws://127.0.0.1:18132/"), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = story.limit).open(within = story.limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
+    return match await WebSocketRequest(url = "ws://127.0.0.1:18132/".to_url(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), ping_every = story.limit).open(within = story.limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
         return await room.join(socket = socket, on_message = async function (text: String): Maybe<WebSocketClose> { return Maybe.None })
     }) {
         Result.Ok(left: Result<WebSocketClose, WebSocketError>) -> match left {

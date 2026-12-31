@@ -1,4 +1,4 @@
-/* Tcp(host =, port =).connect(within =), and what a TcpConnection does: send, receive,
+/* Tcp(url =).connect(within =), and what a TcpConnection does: send, receive,
    receive_exactly, receive_until and secure.
    Needs: http_client.c (TLS on a connection), connecting.c, http.c, tls_tasks.c, channels.c
    (waiting for a turn), waiting.c, tasks.c, clock.c, bytes.c, concat.c, memory.c. */
@@ -70,8 +70,9 @@ static void vex_tcp_result_drop(int ok, vex_TcpConnection made, VexError error) 
   else if (error.payload) vex_apart_release_text(error.payload);
 }
 
-/* Tcp.connect(within =). */
-typedef struct { vex_Frame frame; Result_TcpConnection_Error result; const char *host; vex_Dial dial; int64_t port, limit, until; } vex_F_tcp_connect;
+/* Tcp.connect(within =), and the same for a PostgreSqlConnection. host is the text of the whole URL
+   until the first step. */
+typedef struct { vex_Frame frame; Result_TcpConnection_Error result; const char *host; vex_Dial dial; int64_t limit, until; int scheme; } vex_F_tcp_connect;
 static int vex_tcp_connect_failed(vex_F_tcp_connect *F, VexError error) {
   F->result = (Result_TcpConnection_Error){ 0, 0, error };
   vex_apart_release_text(F->host);
@@ -82,9 +83,18 @@ static int vex_tcp_connect_step(vex_Frame *f) {
   vex_F_tcp_connect *F = (vex_F_tcp_connect *)f;
   int fd = -1, kind = 0;
   if (F->frame.state == 0) {
-    /* Some systems find the computer itself for an empty name. */
-    if (!*F->host) return vex_tcp_connect_failed(F, vex_error_of(VEX_KIND_HostNotFoundError));
-    vex_dial_start(&F->dial, F->host, (int)F->port, F->until);
+    const char *url = F->host;
+    vex_UrlParts p = vex_url_of((vex_T_Url){ url });
+    int database = F->scheme == VEX_URL_POSTGRESQL;
+    if (p.scheme != F->scheme)
+      return vex_tcp_connect_failed(F, vex_url_scheme_error(database ? "A PostgreSqlConnection takes a URL that starts with postgresql://" : "A Tcp takes a URL that starts with tcp://", p.scheme));
+    if (*p.path)
+      return vex_tcp_connect_failed(F, vex_tcp_error(VEX_KIND_UrlSchemeError, database
+        ? "A PostgreSqlConnection takes a URL with only a host and a port, like postgresql://localhost:5432, and this one has more after them. The name of the database is given apart, in database."
+        : "A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them."));
+    F->host = vex_string_part(p.host, (size_t)(p.host_end - p.host));
+    vex_apart_release_text(url);
+    vex_dial_start(&F->dial, F->host, p.port, F->until);
     F->frame.state = 1;
   }
   if (vex_dial_step(&F->dial, &fd, &kind) == VEX_WAIT) return VEX_WAIT;
@@ -101,14 +111,17 @@ static void vex_tcp_connect_cancel(vex_Frame *f) {
   if (F->frame.state == -1) vex_tcp_result_drop(F->result.ok, F->result.value, F->result.error);
 }
 /* Like for every call here, the limit starts when it is awaited. */
-__attribute__((unused)) static vex_Frame *vex_Tcp_connect(vex_T_Tcp to, vex_Duration limit) {
+static vex_Frame *vex_tcp_connect_to(vex_T_Url url, vex_Duration limit, int scheme) {
   vex_F_tcp_connect *F = vex_frame_new(sizeof *F, vex_tcp_connect_step, vex_tcp_connect_cancel);
-  F->host = vex_apart_share(to.f_host);
-  F->port = to.f_port.f_value;
+  F->host = vex_apart_share(url.f_value);
+  F->scheme = scheme;
   F->limit = vex_Duration_total(limit);
   F->until = vex_sleep_until(F->limit);
   return &F->frame;
 }
+__attribute__((unused)) static vex_Frame *vex_Tcp_connect(vex_T_Tcp to, vex_Duration limit) { return vex_tcp_connect_to(to.f_url, limit, VEX_URL_TCP); }
+/* Only for the library: see PostgreSqlClient. */
+__attribute__((unused)) static vex_Frame *vex_Url_connect_postgresql(vex_T_Url url, vex_Duration limit) { return vex_tcp_connect_to(url, limit, VEX_URL_POSTGRESQL); }
 
 /* connection.send(bytes =, within =). mine: it has its turn. held: TLS was given bytes that it
    has not sent, and wants the same ones again. */

@@ -67,7 +67,7 @@ variable limit: Integer = 2
 
 variable retried: String = match 3.retry(action = function (attempt: Integer): Result<String, ConversionError> {
     return match attempt.is_greater_than(value = limit) {
-        Boolean.True -> match "x".to_integer() {
+        Boolean.True -> match "x${attempt}".to_integer() {
             Result.Ok(code: Integer) -> Result.Ok(value = "${code}")
             Result.Error(error: ConversionError) -> Result.Error(value = error)
         }

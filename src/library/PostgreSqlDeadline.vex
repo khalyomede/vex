@@ -43,6 +43,7 @@ function (limit: SqlDeadline) stopped(error: PostgreSqlFailure): Boolean {
             Boolean.True -> limit.is_over()
             Boolean.False -> Boolean.False
         }
+        UrlSchemeError
         HostNotFoundError -> Boolean.False
         ConnectionRefusedError -> Boolean.False
         CertificateError -> Boolean.False

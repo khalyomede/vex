@@ -35,8 +35,8 @@ type Site {
 
 // Its origins can come from a text that is only known while running
 function Site.reading(name: String, port: Port, first: String, second: String): Result<Site, InvalidUrlError> {
-    variable own: Url = try Url(value = first)
-    variable other: Url = try Url(value = second)
+    variable own: Url = try first.to_url()
+    variable other: Url = try second.to_url()
     variable server: HttpServer = HttpServer(port = port, origins = [own, other, own], stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
     return Result.Ok(value = Site(name = name, server = server))
@@ -53,7 +53,7 @@ type Page {
 }
 
 async function (page: Page) sends(port: Port): String {
-    variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://127.0.0.1").with_port(port = port), body = Bytes(value = [1, 2, 3]))
+    variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://127.0.0.1".to_url().with_port(port = port), body = Bytes(value = [1, 2, 3]))
 
     return match request.with_header(name = HttpHeader.Origin, value = page.origin) {
         Result.Ok(with_origin: HttpRequest) -> match await with_origin.send(within = Duration(value = 5, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)) {

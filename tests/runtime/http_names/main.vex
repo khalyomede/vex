@@ -14,7 +14,6 @@ from vex import HttpResponse
 from vex import Integer
 from vex import InvalidUrlError
 from vex import List
-from vex import Map
 from vex import Maybe
 from vex import Nothing
 from vex import Output
@@ -33,7 +32,7 @@ type Visitor {
 }
 
 async function (visitor: Visitor) get(host: String, within: Duration): String {
-    return match Url.from_parts(scheme = UrlScheme.Http, host = host, port = Maybe.Some(value = Port(value = 18102)), path = List<String>(), query = Map<String, String>()) {
+    return match Url(scheme = UrlScheme.Http, base = host, port = Maybe.Some(value = Port(value = 18102))) {
         Result.Ok(url: Url) -> await visitor.ask(url = url, within = within)
         Result.Error(error: InvalidUrlError) -> error.message()
     }

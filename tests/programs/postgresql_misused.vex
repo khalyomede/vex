@@ -1,11 +1,11 @@
 platform console
 
 from vex import Boolean
+from vex import Domain
 from vex import Duration
 from vex import DurationUnit
 from vex import Integer
 from vex import Maybe
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlQueryError
 from vex import PostgreSqlTransaction
@@ -15,6 +15,8 @@ from vex import SqlCommit
 from vex import SqlQuery
 from vex import SqlTransactionOutcome
 from vex import String
+from vex import Url
+from vex import UrlScheme
 
 type Word {
     word: String
@@ -23,14 +25,18 @@ type Word {
 variable limit: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
 variable places: Integer = 3
 variable query: SqlQuery<Word> = SqlQuery.from_text(sql = "select word from words", values = [])
-variable good: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2)
-variable no_place: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 0)
-variable not_written: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = places)
-variable no_port: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 70000), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2)
-variable plain_password: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = "secret", tls = Maybe.None, max_connections = 2)
-variable missing: PostgreSqlConnection = PostgreSqlConnection(host = "db")
-variable pool: PostgreSqlConnection = PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2, pool = 1)
-variable with_fields: PostgreSqlConnection = PostgreSqlConnection { host = "db", port = Port(value = 5432), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2 }
+variable good: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://db:5432".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2)
+variable no_place: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://db:5432".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 0)
+variable not_written: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://db:5432".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = places)
+variable no_port: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://db:70000".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2)
+variable plain_password: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://db:5432".to_url(), database = "a", user = "a", password = "secret", tls = Maybe.None, max_connections = 2)
+variable usual: PostgreSqlConnection = PostgreSqlConnection(url = Url(scheme = UrlScheme.PostgreSql, base = "db.example", domain = Maybe.Some(value = Domain.Com)), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 0)
+variable other: PostgreSqlConnection = PostgreSqlConnection(url = "tcp://db:5432".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 1)
+variable name: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://db/library".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 1)
+variable login: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://ada:secret@db/library".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 1)
+variable missing: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://db".to_url())
+variable pool: PostgreSqlConnection = PostgreSqlConnection(url = "postgresql://db:5432".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2, pool = 1)
+variable with_fields: PostgreSqlConnection = PostgreSqlConnection { url = "postgresql://db:5432".to_url(), database = "a", user = "a", password = Maybe.None, tls = Maybe.None, max_connections = 2 }
 variable host: String = good.host
 variable text: String = "${good}"
 variable json: String = good.to_json()

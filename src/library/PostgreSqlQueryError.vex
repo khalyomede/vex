@@ -11,9 +11,11 @@ from vex import SqlRowError
 from vex import SqlUniqueError
 from vex import TimeoutError
 from vex import TlsProtocolError
+from vex import UrlSchemeError
 
 // Why a query gave no rows.
 union PostgreSqlQueryError {
+    UrlSchemeError
     HostNotFoundError
     ConnectionRefusedError
     CertificateError

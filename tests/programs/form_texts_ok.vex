@@ -84,7 +84,7 @@ type Sent {
 }
 
 function (sent: Sent) request(): HttpRequest {
-    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = sent.body.to_bytes())
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/".to_url(), body = sent.body.to_bytes())
 
     return match bare.with_header(name = HttpHeader.ContentType, value = "application/x-www-form-urlencoded") {
         Result.Ok(request: HttpRequest) -> request

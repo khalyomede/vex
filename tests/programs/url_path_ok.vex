@@ -46,7 +46,7 @@ function (check: Check) segments(path: UrlPath): String {
 
 // The same path as the one that a Url writes.
 function (check: Check) in_url(segments: List<String>): Boolean {
-    variable url: Url = Url(value = "https://example.com").with_path(path = UrlPath(segments = segments))
+    variable url: Url = "https://example.com".to_url().with_path(path = UrlPath(segments = segments))
     variable path: UrlPath = UrlPath(segments = segments)
 
     return url.to_string().equals(value = "https://example.com${path}")

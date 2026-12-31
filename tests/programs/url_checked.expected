@@ -100,5 +100,5 @@ none 1:2
 none *
 wss://example.com:8443/rooms/a%2Fb?name=Ada%20%26%20co
 http://[::1]:80/books
-The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat.
+The text is not a URL, which is written like https://example.com/books, wss://example.com/chat or tcp://localhost:6379, always with a port after tcp://. Made from its parts, a URL has only a host in its base, with no scheme, no port and no path, and an IP address has no domain.
 exit 0

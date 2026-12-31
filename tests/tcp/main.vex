@@ -27,6 +27,7 @@ from vex import TcpError
 from vex import TimeoutError
 from vex import Tls
 from vex import TlsError
+from vex import Url
 
 union TalkError {
     TcpConnectError
@@ -40,7 +41,7 @@ type Client {
 }
 
 async function (client: Client) open(port: Port): Result<TcpConnection, TcpConnectError> {
-    return await Tcp(host = "127.0.0.1", port = port).connect(within = client.limit)
+    return await Tcp(url = "tcp://127.0.0.1:1".to_url().with_port(port = port)).connect(within = client.limit)
 }
 
 function (client: Client) shown(bytes: Bytes): String {
@@ -402,8 +403,8 @@ async function (client: Client) one_way(): Result<String, TalkError> {
     return Result.Ok(value = "${end}, ${said}, ${heard}, ${after}")
 }
 
-async function (client: Client) nowhere(host: String, port: Port, limit: Duration): Result<String, TalkError> {
-    variable connection: TcpConnection = try await Tcp(host = host, port = port).connect(within = limit)
+async function (client: Client) nowhere(url: Url, limit: Duration): Result<String, TalkError> {
+    variable connection: TcpConnection = try await Tcp(url = url).connect(within = limit)
 
     return Result.Ok(value = await client.some(connection = connection))
 }
@@ -465,11 +466,13 @@ async function (client: Client) all(): Result<Nothing, OutputError> {
     try await client.show(name = "closed after its last use", result = await client.closed())
     try await client.show(name = "one way", result = await client.one_way())
     try await client.show(name = "1500 connections", result = await client.many_times(left = 1500))
-    try await client.show(name = "nobody there", result = await client.nowhere(host = "127.0.0.1", port = Port(value = 18349), limit = client.limit))
-    try await client.show(name = "nobody answers", result = await client.nowhere(host = "127.0.0.1", port = Port(value = 18350), limit = client.short))
-    try await client.show(name = "no host", result = await client.nowhere(host = "", port = Port(value = 18300), limit = client.limit))
+    try await client.show(name = "nobody there", result = await client.nowhere(url = "tcp://127.0.0.1:18349".to_url(), limit = client.limit))
+    try await client.show(name = "nobody answers", result = await client.nowhere(url = "tcp://127.0.0.1:18350".to_url(), limit = client.short))
+    try await client.show(name = "another scheme", result = await client.nowhere(url = "https://localhost:18300".to_url(), limit = client.limit))
+    try await client.show(name = "a path", result = await client.nowhere(url = "tcp://localhost:18300/books".to_url(), limit = client.limit))
+    try await client.show(name = "a query", result = await client.nowhere(url = "tcp://localhost:18300".to_url().with_query(values = ["a": "b"]), limit = client.limit))
 
-    return await client.show(name = "by its name", result = await client.nowhere(host = "localhost", port = Port(value = 18303), limit = client.limit))
+    return await client.show(name = "by its name", result = await client.nowhere(url = "tcp://localhost:18303".to_url(), limit = client.limit))
 }
 
 variable line_break: String = match Bytes(value = [10]).to_string() {

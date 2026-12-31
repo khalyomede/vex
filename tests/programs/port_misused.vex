@@ -37,7 +37,7 @@ variable nothing: Port = Port()
 variable number: Port = 8080
 variable too_large: Port = 70000
 variable server: HttpServer = HttpServer(port = 8080, origins = List<Url>(), max_connections = 10, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = Duration(value = 1, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
-variable cache: Tcp = Tcp(host = "localhost", port = 6379)
+variable cache: Tcp = Tcp(url = "tcp://localhost:70000".to_url())
 variable back: Integer = Port(value = 80)
 variable smaller: Boolean = Port(value = 80).is_less_than(value = 443)
 variable usual: Port = Port.Https

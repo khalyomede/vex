@@ -93,7 +93,7 @@ __attribute__((cold)) static int vex_ws_open_step(vex_Frame *f) {
   switch (F->frame.state) {
   case 0: {
     vex_address_of(F->url, &F->to);
-    if (F->to.scheme < 3) return vex_ws_open_failed(F, vex_url_scheme_error("A WebSocketRequest takes a URL that starts with ws:// or wss://", F->to.scheme));
+    if (F->to.scheme != VEX_URL_WS && F->to.scheme != VEX_URL_WSS) return vex_ws_open_failed(F, vex_url_scheme_error("A WebSocketRequest takes a URL that starts with ws:// or wss://", F->to.scheme));
     unsigned char random[16];
     char key[29];
     vex_random_fill(random, 16);

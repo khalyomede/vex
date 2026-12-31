@@ -18,7 +18,9 @@ one way: <bye>, then the end, sent, the other side saw it, the end
 1500 connections: each one was answered
 nobody there: The connection was refused: no server listens at this address.
 nobody answers: The connection was not open within 150 milliseconds.
-no host: The host was not found.
+another scheme: A Tcp takes a URL that starts with tcp://, and this one starts with https://.
+a path: A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them.
+a query: A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them.
 by its name: <abc>
 exit 0
 values alive at the end: 0

@@ -22,7 +22,6 @@ from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlQueryError
@@ -41,6 +40,7 @@ from vex import Task
 from vex import Time
 from vex import TimeoutError
 from vex import TlsProtocolError
+from vex import UrlSchemeError
 
 type Word {
     word: String
@@ -130,6 +130,7 @@ function (trial: Trial) shown(error: PostgreSqlQueryError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
+        UrlSchemeError -> "UrlSchemeError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -150,6 +151,7 @@ function (trial: Trial) shown_change(error: PostgreSqlExecuteError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
+        UrlSchemeError -> "UrlSchemeError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -327,33 +329,10 @@ async function (trial: Trial) cancelled(name: String): Result<Nothing, OutputErr
 
 async function (trial: Trial) run(): Result<Nothing, OutputError> {
     // Each type of column, there and back.
-    variable due: Date = match "2028-02-29".to_date() {
-        Result.Ok(date: Date) -> date
-        Result.Error -> {
-            return await Output.log(message = "wrong due")
-        }
-    }
-
-    variable opens: Time = match "09:30:15.123456".to_time() {
-        Result.Ok(time: Time) -> time
-        Result.Error -> {
-            return await Output.log(message = "wrong opens")
-        }
-    }
-
-    variable printed: DateTime = match "0044-03-15T12:00:00".to_date_time() {
-        Result.Ok(date_time: DateTime) -> date_time
-        Result.Error -> {
-            return await Output.log(message = "wrong printed")
-        }
-    }
-
-    variable lent_at: Instant = match "2026-12-29T23:59:59.999999Z".to_instant() {
-        Result.Ok(instant: Instant) -> instant
-        Result.Error -> {
-            return await Output.log(message = "wrong lent_at")
-        }
-    }
+    variable due: Date = "2028-02-29".to_date()
+    variable opens: Time = "09:30:15.123456".to_time()
+    variable printed: DateTime = "0044-03-15T12:00:00".to_date_time()
+    variable lent_at: Instant = "2026-12-29T23:59:59.999999Z".to_instant()
 
     try await trial.change(name = "create", change = SqlChange<Nothing>.from_text(
         sql = "create temporary table if not exists unused (id bigint)",
@@ -565,8 +544,7 @@ async function (trial: Trial) run(): Result<Nothing, OutputError> {
 }
 
 variable trial: Trial = Trial(connection = PostgreSqlConnection(
-    host = "db",
-    port = Port(value = 5432),
+    url = "postgresql://db:5432".to_url(),
     database = "postgres",
     user = "postgres",
     password = Maybe.Some(value = Secret(value = "secret")),

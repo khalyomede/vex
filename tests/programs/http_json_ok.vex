@@ -79,7 +79,7 @@ function (reader: Reader) tell(read: Result<Book, JsonBodyError>): String {
 }
 
 function (reader: Reader) plain(body: Bytes): HttpRequest {
-    return HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost:18097/books"), body = body)
+    return HttpRequest(method = HttpMethod.Post, url = "http://localhost:18097/books".to_url(), body = body)
 }
 
 function (reader: Reader) typed(body: Bytes, kind: String): HttpRequest {

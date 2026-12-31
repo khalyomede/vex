@@ -49,7 +49,7 @@ function (site: Site) answer(request: HttpRequest): HttpResponse {
 async function (site: Site) get(status: HttpStatus): String {
     variable code: Integer = status.code()
 
-    return match await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:18086").with_path(path = UrlPath(segments = ["${code}"])), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
+    return match await HttpRequest(method = HttpMethod.Get, url = "http://localhost:18086".to_url().with_path(path = UrlPath(segments = ["${code}"])), body = Bytes(value = [])).send(within = Duration(value = 10, unit = DurationUnit.Seconds), max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)) {
         Result.Ok(response: HttpResponse) -> {
             variable answered: Integer = response.status().code()
             variable size: Integer = response.body().length()

@@ -75,7 +75,9 @@ variable number: Integer = match shop.saved(quantity = "7") {
 }
 
 // One that failed, looked for in a list.
-variable orders: List<Result<Integer, ConversionError>> = ["1".to_integer(), "two".to_integer()]
+variable orders: List<Result<Integer, ConversionError>> = ["1", "two"].map(with = function (quantity: String): Result<Integer, ConversionError> {
+    return quantity.to_integer()
+})
 
 variable failed: String = match orders.find(with = function (order: Result<Integer, ConversionError>): Boolean {
     return match order {
@@ -102,7 +104,9 @@ match await closing(within = Duration(value = 0, unit = DurationUnit.Seconds)) {
 }
 
 // Nothing inside may fail or be absent: no name needed.
-variable plain: String = match "12".to_integer() {
+variable typed: String = "12"
+
+variable plain: String = match typed.to_integer() {
     Result.Ok -> "a number"
     Result.Error -> "a text"
 }

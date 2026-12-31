@@ -1,0 +1,75 @@
+platform console
+
+from vex import Base64Format
+from vex import Bytes
+from vex import ConversionError
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Float
+from vex import Instant
+from vex import Integer
+from vex import Path
+from vex import Result
+from vex import Time
+from vex import Timezone
+from vex import Url
+
+variable x1: Date = "1990-02-30".to_date()
+variable x2: Date = "1990-13-01".to_date()
+variable x3: Date = "0000-01-01".to_date()
+variable x4: Date = "28/02/1990".to_date()
+variable x5: Date = "".to_date()
+variable x6: Time = "9:30".to_time()
+variable x7: Time = "24:00:00".to_time()
+variable x8: Time = "09:60:00".to_time()
+variable x9: Time = "09:30:60".to_time()
+variable x10: Time = "09:30:00.1234567".to_time()
+variable x11: Time = "09:30:00.".to_time()
+variable x12: DateTime = "2026-12-28 09:30:00".to_date_time()
+variable x13: DateTime = "2026-02-30T09:30:00".to_date_time()
+variable x14: DateTime = "2026-02-28T09:30".to_date_time()
+variable x15: Instant = "2026-12-28T09:30:00".to_instant()
+variable x16: Instant = "2026-12-28T25:30:00Z".to_instant()
+variable x17: Instant = "0001-01-01T00:00:00Z".to_instant()
+variable x18: Instant = "2026-12-28T09:30:00+25:00".to_instant()
+variable x19: Instant = "2026-12-28Z".to_instant()
+variable x20: Timezone = "Europe/Pari".to_timezone()
+variable x21: Timezone = "Mars".to_timezone()
+variable x22: Path = "a//b".to_path()
+variable x23: Path = "".to_path()
+variable x24: Integer = "2.5".to_integer()
+variable x25: Integer = "1_000".to_integer()
+variable x26: Integer = "99999999999999999999".to_integer()
+variable x27: Integer = "".to_integer()
+variable x28: Float = "1e5".to_float()
+variable x29: Decimal = "abc".to_decimal()
+variable x30: Decimal = "0.1234567890123456789".to_decimal()
+variable x31: Bytes = "abc".parse_hex()
+variable x32: Bytes = "0g".parse_hex()
+variable x33: Bytes = "0 1 ".parse_hex()
+variable x34: Bytes = "YWJ".parse_base64(format = Base64Format.Standard)
+variable x35: Bytes = "YW=".parse_base64(format = Base64Format.Url)
+variable x36: Bytes = "-_-_".parse_base64(format = Base64Format.Standard)
+variable x37: Url = "https://exa mple.com".to_url()
+variable x38: Url = "https://example.com/${x1}".to_url()
+variable x39: Url = Url(value = "https://example.com")
+variable x40: Url = "https://example.com"
+variable x41: Date = "1990-02-28"
+variable x42: Url = Url(host = "example")
+variable x43: Result<Integer, ConversionError> = "12".to_integer()
+
+function (number: Integer) tried(): Result<Integer, ConversionError> {
+    return Result.Ok(value = number.plus_one(other = try "12".to_integer()))
+}
+
+function (number: Integer) plus_one(other: Integer): Integer {
+    return other
+}
+
+variable y: Integer = match "12".to_integer() {
+    Result.Ok(value: Integer) -> value
+    Result.Error -> 0
+}
+
+return 0

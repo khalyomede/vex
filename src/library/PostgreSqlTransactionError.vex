@@ -12,9 +12,11 @@ from vex import SqlTransactionEndedError
 from vex import SqlUniqueError
 from vex import TimeoutError
 from vex import TlsProtocolError
+from vex import UrlSchemeError
 
 // Why a transaction was undone, or may have been.
 union PostgreSqlTransactionError {
+    UrlSchemeError
     HostNotFoundError
     ConnectionRefusedError
     CertificateError

@@ -5,7 +5,6 @@ from vex import Duration
 from vex import Integer
 from vex import List
 from vex import Maybe
-from vex import Port
 from vex import PostgreSqlAnswer
 from vex import PostgreSqlClient
 from vex import PostgreSqlColumn
@@ -27,12 +26,12 @@ from vex import SqlRowError
 from vex import SqlTransactionOutcome
 from vex import String
 from vex import Tls
+from vex import Url
 
 // A PostgreSQL database, and the connections to it that the queries share. The compiler
 // gives the pool, which is not a field for the program.
 type PostgreSqlConnection {
-    host: String
-    port: Port
+    url: Url
     database: String
     user: String
     password: Maybe<Secret<String>>

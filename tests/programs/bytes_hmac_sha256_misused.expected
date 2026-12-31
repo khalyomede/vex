@@ -5,7 +5,7 @@ bytes_hmac_sha256_misused.vex:7:66
 Expected Bytes, but this is String.
 
 bytes_hmac_sha256_misused.vex:8:29
-A String has no function "to_hmac_sha256". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
+A String has no function "to_hmac_sha256". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
 To add one, write in String.vex: function (string: String) to_hmac_sha256(...): Type { ... }
 
 3 errors.

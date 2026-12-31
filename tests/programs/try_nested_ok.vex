@@ -33,10 +33,10 @@ async function (trace: Trace) joined(): Result<String, OutputError> {
 }
 
 function (trace: Trace) count(text: String): Result<Integer, ConversionError> {
-    variable numbers: List<Integer> = [try "1".to_integer(), match text.is_empty() {
+    variable numbers: List<Integer> = [try "1${text}".to_integer(), match text.is_empty() {
         Boolean.True -> 0
         Boolean.False -> try text.to_integer()
-    }, try "3".to_integer()]
+    }, try "3${text}".to_integer()]
 
     return Result.Ok(value = numbers.length())
 }

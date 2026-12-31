@@ -21,7 +21,7 @@ string_line_break_misused.vex:15:28
 Expected Integer, but this is String.
 
 string_line_break_misused.vex:16:31
-A String has no function "line_break". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
+A String has no function "line_break". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
 To add one, write in String.vex: function (string: String) line_break(...): Type { ... }
 
 string_line_break_misused.vex:17:33

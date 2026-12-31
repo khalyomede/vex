@@ -1,0 +1,2 @@
+https://example.org {"name":"example","domain":"Fr"} https://example.fr https://example.zw not a site The text is not a URL, which is written like https://example.com/books, wss://example.com/chat or tcp://localhost:6379, always with a port after tcp://. Made from its parts, a URL has only a host in its base, with no scheme, no port and no path, and an IP address has no domain. https://example.coop https://example The text "Con" of the field "domain" is not a variant of Domain.
+exit 0

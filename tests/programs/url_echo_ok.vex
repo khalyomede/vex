@@ -123,9 +123,22 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
     // With no path, a server gets "/", and what follows a "#" is not sent.
     variable bare: String = await site.ask(url = site.url)
     variable only_query: String = await site.ask(url = site.url.with_query(values = ["a": "1"]))
-    variable fragment: String = await site.ask(url = Url(value = "http://127.0.0.1:18146/a?b=c#d?e=f"))
+    variable fragment: String = await site.ask(url = "http://127.0.0.1:18146/a?b=c#d?e=f".to_url())
 
-    variable made: String = match Url.from_parts(scheme = UrlScheme.Http, host = "127.0.0.1", port = Maybe.Some(value = Port(value = 18146)), path = ["été", "a/b"], query = ["q": "x&y"]) {
+    // Each part left out in turn: the port is always there, since the server is not on 80.
+    variable port: Maybe<Port> = Maybe.Some(value = Port(value = 18146))
+    variable alone: String = await site.ask(url = Url(scheme = UrlScheme.Http, base = "127.0.0.1", port = Maybe.Some(value = Port(value = 18146))))
+    variable no_path: String = await site.ask(url = Url(scheme = UrlScheme.Http, base = "127.0.0.1", port = Maybe.Some(value = Port(value = 18146)), query = ["q": "x&y"]))
+    variable root: String = await site.ask(url = Url(scheme = UrlScheme.Http, base = "127.0.0.1", port = Maybe.Some(value = Port(value = 18146)), path = UrlPath.root()))
+
+    variable no_query: String = match Url(scheme = UrlScheme.Http, base = "127.0.0.1", port = port, path = UrlPath(segments = ["books", "new"])) {
+        Result.Ok(url: Url) -> await site.ask(url = url)
+        Result.Error(error: InvalidUrlError) -> error.message()
+    }
+
+    variable shared: String = "a/b"
+
+    variable made: String = match Url(scheme = UrlScheme.Http, base = "127.0.0.1", port = Maybe.Some(value = Port(value = 18146)), path = UrlPath(segments = ["été", shared]), query = ["q": "x&y"]) {
         Result.Ok(url: Url) -> await site.ask(url = url)
         Result.Error(error: InvalidUrlError) -> error.message()
     }
@@ -135,12 +148,16 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
         ${only_query}
         ${fragment}
         ${made}
+        ${alone}
+        ${no_path}
+        ${root}
+        ${no_query}
         """)
 }
 
 variable stop: Stop = Stop()
 variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
-variable site: Site = Site(url = Url(value = "http://127.0.0.1:18146"), limit = limit)
+variable site: Site = Site(url = "http://127.0.0.1:18146".to_url(), limit = limit)
 variable server: HttpServer = HttpServer(port = Port(value = 18146), origins = List<Url>(), max_connections = 10, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), header_timeout = limit, stop_timeout = limit)
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {

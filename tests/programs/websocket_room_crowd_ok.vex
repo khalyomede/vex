@@ -66,7 +66,7 @@ async function (crowd: Crowd) attend(room: WebSocketRoom, socket: WebSocket): We
 }
 
 async function (crowd: Crowd) visit(): String {
-    return match await WebSocketRequest(url = Url(value = "ws://127.0.0.1:18133/"), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = crowd.limit).open(within = crowd.limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
+    return match await WebSocketRequest(url = "ws://127.0.0.1:18133/".to_url(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = crowd.limit).open(within = crowd.limit, handler = async function (socket: WebSocket): Result<WebSocketClose, WebSocketError> {
         return Result.Ok(value = await crowd.attend(room = WebSocketRoom(capacity = 4), socket = socket))
     }) {
         Result.Ok(left: Result<WebSocketClose, WebSocketError>) -> match left {

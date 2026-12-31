@@ -1,0 +1,97 @@
+platform console
+
+from vex import Boolean
+from vex import Domain
+from vex import Error
+from vex import FormError
+from vex import HttpHeader
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import InvalidUrlError
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlScheme
+
+type Site {
+    name: String
+    domain: Maybe<Domain>
+}
+
+function (site: Site) url(): Result<Url, InvalidUrlError> {
+    return Url(scheme = UrlScheme.Https, base = site.name, domain = site.domain)
+}
+
+type InsecureError implements Error {
+    url: Url
+}
+
+function (error: InsecureError) message(): String {
+    return "${error.url} is not safe."
+}
+
+type SafeUrl {
+    url: Url
+}
+
+function SafeUrl.new(url: Url): Result<SafeUrl, InsecureError> {
+    return match url.scheme().equals(value = UrlScheme.Https) {
+        Boolean.True -> Result.Ok(value = SafeUrl { url = url })
+        Boolean.False -> Result.Error(value = InsecureError(url = url))
+    }
+}
+
+function (text: String) with(domain: String): String {
+    return text.split(separator = "Fr").join(separator = domain)
+}
+
+function (text: String) read(): String {
+    return match text.parse_json<Site>() {
+        Result.Ok(site: Site) -> site.shown()
+        Result.Error -> "not a site"
+    }
+}
+
+// The same from a form.
+function (text: String) sent(): String {
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/".to_url(), body = text.to_bytes())
+
+    return match bare.with_header(name = HttpHeader.ContentType, value = "application/x-www-form-urlencoded") {
+        Result.Ok(request: HttpRequest) -> match request.form<Site>() {
+            Result.Ok(site: Site) -> site.shown()
+            Result.Error(error: FormError) -> error.message()
+        }
+        Result.Error -> "no header"
+    }
+}
+
+function (site: Site) shown(): String {
+    return match site.url() {
+        Result.Ok(url: Url) -> "${url}"
+        Result.Error(error: InvalidUrlError) -> error.message()
+    }
+}
+
+// Its new runs while compiling, with a Url made from its parts.
+variable safe: SafeUrl = SafeUrl(url = Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Org)))
+variable site: Site = Site(name = "example", domain = Maybe.Some(value = Domain.Fr))
+variable written: String = site.to_json()
+
+variable from_json: List<String> = [written, written.with(domain = "Zw"), written.with(domain = "CoUk"), Site(name = "a/b", domain = Maybe.None).to_json()].map(with = function (text: String): String {
+    return text.read()
+})
+
+variable from_form: List<String> = ["name=example&domain=Coop", "name=example", "name=example&domain=Con"].map(with = function (text: String): String {
+    return text.sent()
+})
+
+variable forms: String = from_form.join(separator = " ")
+variable all: String = from_json.join(separator = " ")
+
+return match await Output.log(message = "${safe.url} ${written} ${all} ${forms}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

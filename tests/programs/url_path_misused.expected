@@ -201,7 +201,7 @@ Expected List<String>, but this is String.
 url_path_misused.vex:105:63
 There is no variable named "nobody".
 
-url_path_misused.vex:106:73
+url_path_misused.vex:106:69
 Expected UrlPath, but this is List<String>.
 
 url_path_misused.vex:109:25

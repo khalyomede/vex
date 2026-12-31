@@ -1,0 +1,41 @@
+== the parts of a Url, with their defaults
+platform console
+
+from vex import Url
+
+variable site: Url = Url(|)
+== the schemes
+platform console
+
+from vex import Url
+from vex import UrlScheme
+
+variable site: Url = Url(scheme = UrlScheme.|, base = "localhost")
+== a domain that starts with fr
+platform console
+
+from vex import Domain
+from vex import Maybe
+from vex import Url
+from vex import UrlScheme
+
+variable site: Url = Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Fr|))
+== after a Url
+platform console
+
+from vex import Url
+
+variable site: Url = "https://example.com".to_url()
+variable next: Url = site.|
+== a Tcp
+platform console
+
+from vex import Tcp
+
+variable server: Tcp = Tcp(|)
+== a PostgreSqlConnection
+platform console
+
+from vex import PostgreSqlConnection
+
+variable connection: PostgreSqlConnection = PostgreSqlConnection(|)

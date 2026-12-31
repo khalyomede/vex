@@ -2,7 +2,6 @@ platform console
 
 from vex import Boolean
 from vex import Bytes
-from vex import Clock
 from vex import Date
 from vex import DateTime
 from vex import Decimal
@@ -147,11 +146,7 @@ async function (trial: Trial) written(): Result<Nothing, OutputError> {
     variable day: Date = Date(year = 2027, month = Month.January, day = 31)
     variable half_past: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)
     variable late: Time = Time(hour = 23, minute = 59, second = 59, microsecond = 999999)
-
-    variable instant: Instant = match "2026-12-28T09:30:00.25Z".to_instant() {
-        Result.Ok(instant: Instant) -> instant
-        Result.Error -> Clock.now()
-    }
+    variable instant: Instant = "2026-12-28T09:30:00.25Z".to_instant()
 
     variable created: SqlChange<Nothing> = SqlChange.from_text(sql = """
         create table loans (id integer primary key, title text not null, copy blob not null, rate real not null, fee numeric,

@@ -54,7 +54,7 @@ async function (site: Site) get(path: String): String {
 }
 
 async function (site: Site) listen(): String {
-    variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://127.0.0.1:18087/socket"), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = site.long)
+    variable request: WebSocketRequest = WebSocketRequest(url = "ws://127.0.0.1:18087/socket".to_url(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = site.long)
 
     variable opened: Result<String, WebSocketConnectError> = await request.open(within = site.long, handler = async function (socket: WebSocket): String {
         return match await socket.receive(within = site.long) {
@@ -117,7 +117,7 @@ async function (site: Site) ask(): String {
     return [by_slow, by_relay, by_socket].join(separator = " ")
 }
 
-variable site: Site = Site(url = Url(value = "http://127.0.0.1:18087"), long = Duration(value = 20, unit = DurationUnit.Seconds))
+variable site: Site = Site(url = "http://127.0.0.1:18087".to_url(), long = Duration(value = 20, unit = DurationUnit.Seconds))
 
 // Cancelled by the limit of its await.
 variable first: Task<Result<Nothing, ServeError>> = spawn site.serve(stop = Stop())

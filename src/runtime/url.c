@@ -99,8 +99,11 @@ __attribute__((unused)) static vex_Bytes vex_Bytes_to_lowercase(vex_Bytes a) {
   return r;
 }
 /* The schemes, by the tag of their UrlScheme, and the port each one has without saying it. */
-static const char *const vex_url_schemes[] = { 0, "http", "https", "ws", "wss" };
-#define VEX_URL_SAFE(scheme) ((scheme) == 2 || (scheme) == 4)
+static const char *const vex_url_schemes[] = { 0, "http", "https", "ws", "wss", "tcp", "postgresql" };
+/* 0: the port is always said. */
+static const int vex_url_ports[] = { 0, 80, 443, 80, 443, 0, 5432 };
+enum { VEX_URL_HTTPS = 2, VEX_URL_WS, VEX_URL_WSS, VEX_URL_TCP, VEX_URL_POSTGRESQL };
+#define VEX_URL_SAFE(scheme) ((scheme) == VEX_URL_HTTPS || (scheme) == VEX_URL_WSS)
 /* The parts of a URL, in its text. Its host is without the brackets of an IPv6 address, and
    authority is where it starts with them. Its path starts where its host and port end, its
    query at its "?" and its fragment at its "#": a part that is not there is empty. */
@@ -155,7 +158,7 @@ static int vex_ipv6(const char *s, const char *end) {
 static int vex_url_parts(const char *url, vex_UrlParts *p) {
   size_t n = strcspn(url, ":");
   p->scheme = 0;
-  for (int i = 1; i <= 4; i++)
+  for (int i = 1; i <= VEX_URL_POSTGRESQL; i++)
     if (strlen(vex_url_schemes[i]) == n && strncasecmp(url, vex_url_schemes[i], n) == 0) p->scheme = i;
   if (!p->scheme || strncmp(url + n, "://", 3) != 0) return 0;
   for (const unsigned char *c = (const unsigned char *)url; *c; c++)
@@ -171,7 +174,7 @@ static int vex_url_parts(const char *url, vex_UrlParts *p) {
     colon = p->host_end = a + strcspn(a, ":/?#");
     if (!vex_host_name(p->host, p->host_end)) return 0;
   }
-  p->port = VEX_URL_SAFE(p->scheme) ? 443 : 80;
+  p->port = vex_url_ports[p->scheme];
   if (colon < end) {
     if (*colon != ':') return 0;
     p->port = 0;
@@ -179,8 +182,8 @@ static int vex_url_parts(const char *url, vex_UrlParts *p) {
       if (*c < '0' || *c > '9' || p->port > 65535) return 0;
       p->port = p->port * 10 + (*c - '0');
     }
-    if (p->port < 1 || p->port > 65535) return 0;
   }
+  if (p->port < 1 || p->port > 65535) return 0;
   p->authority = a;
   p->path = end;
   p->query = end + strcspn(end, "?#");
@@ -209,8 +212,7 @@ static int vex_url_query(const char *from, const char *end, vex_Map *query) {
   return 1;
 }
 
-/* Url(value =) with a text known only while running, which it takes over: one that is written
-   in the code is checked while compiling. */
+/* A Url from a text, which it takes over. */
 static Result_Url_Error vex_Url_of(const char *value) {
   vex_UrlParts p;
   const char *decoded = vex_url_parts(value, &p) ? vex_url_decode(p.path, strlen(p.path), 0) : 0;
@@ -221,6 +223,9 @@ static Result_Url_Error vex_Url_of(const char *value) {
   vex_apart_release_text(decoded);
   return (Result_Url_Error){ .ok = 1, .value = { value } };
 }
+/* The same from a text known only while running: one that is written in the code is read while
+   compiling. */
+__attribute__((unused)) static Result_Url_Error vex_String_to_url(const char *text) { return vex_Url_of(vex_apart_share(text)); }
 /* The parts of one that was checked. */
 static vex_UrlParts vex_url_of(vex_T_Url url) {
   vex_UrlParts p = { 0 };
@@ -359,15 +364,13 @@ static size_t vex_url_put_query(char *p, vex_Map values) {
   }
   return n;
 }
-/* A URL starting with the n first characters of start, then with this path and this query,
-   when they are not 0, and ending with rest. */
-static vex_T_Url vex_url_made(const char *start, size_t n, const vex_List_String *path, const vex_Map *query, const char *rest) {
-  size_t in_path = path ? vex_url_put_path(0, *path) : 0, in_query = query ? vex_url_put_query(0, *query) : 0, last = strlen(rest);
-  char *url = vex_alloc(n + in_path + in_query + last + 1);
+/* A URL starting with the n first characters of start, then with this query, and ending with rest. */
+static vex_T_Url vex_url_made(const char *start, size_t n, vex_Map query, const char *rest) {
+  size_t in_query = vex_url_put_query(0, query), last = strlen(rest);
+  char *url = vex_alloc(n + in_query + last + 1);
   memcpy(url, start, n);
-  if (path) vex_url_put_path(url + n, *path);
-  if (query) vex_url_put_query(url + n + in_path, *query);
-  memcpy(url + n + in_path + in_query, rest, last + 1);
+  vex_url_put_query(url + n, query);
+  memcpy(url + n + in_query, rest, last + 1);
   return (vex_T_Url){ url };
 }
 /* The path "/" writes nothing. */
@@ -382,7 +385,7 @@ static vex_T_Url vex_Url_with_path(vex_T_Url url, vex_T_UrlPath path) {
 }
 static vex_T_Url vex_Url_with_query(vex_T_Url url, vex_Map values) {
   vex_UrlParts p = vex_url_of(url);
-  return vex_url_made(url.f_value, (size_t)(p.query - url.f_value), 0, &values, p.fragment);
+  return vex_url_made(url.f_value, (size_t)(p.query - url.f_value), values, p.fragment);
 }
 static vex_T_Url vex_Url_with_port(vex_T_Url url, vex_T_Port port) {
   vex_UrlParts p = vex_url_of(url);
@@ -395,14 +398,17 @@ static vex_T_Url vex_Url_with_port(vex_T_Url url, vex_T_Port port) {
   strcpy(made + before + n, p.path);
   return (vex_T_Url){ made };
 }
-static Result_Url_Error vex_Url_from_parts(vex_E_UrlScheme scheme, const char *host, vex_Maybe_Port port, vex_List_String path, vex_Map query) {
-  const char *end = host + strlen(host);
-  int ipv6 = vex_ipv6(host, end);
+/* Url(...), when a part is known only while running: url_from_parts in vexc.ml makes the others.
+   vex_domains has the domains that the program can give, by the tag of their Domain. */
+static Result_Url_Error vex_Url_from_parts(vex_E_UrlScheme scheme, const char *base, vex_Maybe_Domain domain, vex_Maybe_Port port, vex_T_UrlPath path, vex_Map query) {
+  const char *end = base + strlen(base);
+  int ipv6 = vex_ipv6(base, end), valid = ipv6 || vex_host_name(base, end);
   char number[16] = "";
-  if (!ipv6 && !vex_host_name(host, end)) return (Result_Url_Error){ .ok = 0, .error = vex_error_of(VEX_KIND_InvalidUrlError) };
+  if (!valid || (domain.value && (ipv6 || vex_ipv4(base, end))) || (!port.value && !vex_url_ports[scheme.tag])) return (Result_Url_Error){ .ok = 0, .error = vex_error_of(VEX_KIND_InvalidUrlError) };
   if (port.value) snprintf(number, sizeof number, ":%d", (int)((vex_T_Port *)port.value)->f_value);
-  const char *start = vex_concat(6, vex_url_schemes[scheme.tag], "://", ipv6 ? "[" : "", host, ipv6 ? "]" : "", number);
-  Result_Url_Error made = { .ok = 1, .value = vex_url_made(start, strlen(start), &path, &query, "") };
+  const char *start = vex_concat(9, vex_url_schemes[scheme.tag], "://", ipv6 ? "[" : "", base, ipv6 ? "]" : "", domain.value ? "." : "",
+                                 domain.value ? vex_domains[((vex_E_Domain *)domain.value)->tag] : "", number, path.f_value[1] ? path.f_value : "");
+  Result_Url_Error made = { .ok = 1, .value = vex_url_made(start, strlen(start), query, "") };
   vex_apart_release_text(start);
   return made;
 }

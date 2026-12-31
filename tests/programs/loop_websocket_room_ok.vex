@@ -72,7 +72,7 @@ async function (echo: Echo) come(left: Integer, texts: Integer): Boolean {
         Result.Ok(next: Integer) -> match next.is_less_than(value = 0) {
             Boolean.True -> Boolean.True
             Boolean.False -> {
-                variable came: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = Url(value = "ws://127.0.0.1:18124/"), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<Nothing, WebSocketError> {
+                variable came: Result<Result<Nothing, WebSocketError>, WebSocketConnectError> = await WebSocketRequest(url = "ws://127.0.0.1:18124/".to_url(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = echo.limit, handler = async function (socket: WebSocket): Result<Nothing, WebSocketError> {
                     return await echo.say(socket = socket, left = texts)
                 })
 

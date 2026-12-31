@@ -178,7 +178,7 @@ function (guest: Guest) request(url: Url): WebSocketRequest {
 
 // Bob comes in while Ada is there: only the socket that hears is named.
 async function (bob: Guest) meet(ada: Guest, of_ada: WebSocket): Result<Result<Boolean, WebSocketError>, WebSocketConnectError> {
-    return await bob.request(url = Url(value = "ws://127.0.0.1:18121/chat?name=Bob")).open(within = bob.limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
+    return await bob.request(url = "ws://127.0.0.1:18121/chat?name=Bob".to_url()).open(within = bob.limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
         // Told to those in the room, not to who comes in.
         variable came: Boolean = try await ada.hear(socket = of_ada)
 
@@ -200,7 +200,7 @@ async function (bob: Guest) meet(ada: Guest, of_ada: WebSocket): Result<Result<B
 
 // Only texts: the room says so.
 async function (eve: Guest) send_bytes(): Result<Boolean, WebSocketConnectError> {
-    return await eve.request(url = Url(value = "ws://127.0.0.1:18121/chat?name=Eve")).open(within = eve.limit, handler = async function (socket: WebSocket): Boolean {
+    return await eve.request(url = "ws://127.0.0.1:18121/chat?name=Eve".to_url()).open(within = eve.limit, handler = async function (socket: WebSocket): Boolean {
         return match await socket.send_bytes(bytes = "x".to_bytes(), within = eve.limit) {
             Result.Ok -> await eve.closed(socket = socket)
             Result.Error -> Boolean.False
@@ -235,7 +235,7 @@ variable ada: Guest = Guest(name = "ada", limit = limit)
 variable bob: Guest = Guest(name = "bob", limit = limit)
 variable eve: Guest = Guest(name = "eve", limit = limit)
 
-variable met: Result<Result<Boolean, WebSocketError>, WebSocketConnectError> = await ada.request(url = Url(value = "ws://127.0.0.1:18121/chat?name=Ada")).open(within = limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
+variable met: Result<Result<Boolean, WebSocketError>, WebSocketConnectError> = await ada.request(url = "ws://127.0.0.1:18121/chat?name=Ada".to_url()).open(within = limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
     match await bob.meet(ada = ada, of_ada = socket) {
         Result.Ok(result: Result<Boolean, WebSocketError>) -> match result {
             Result.Ok -> Nothing
@@ -257,14 +257,14 @@ variable met: Result<Result<Boolean, WebSocketError>, WebSocketConnectError> = a
     return Result.Ok(value = Boolean.True)
 })
 
-variable wandered: Result<Result<Boolean, WebSocketError>, WebSocketConnectError> = await eve.request(url = Url(value = "ws://127.0.0.1:18121/wander")).open(within = limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
+variable wandered: Result<Result<Boolean, WebSocketError>, WebSocketConnectError> = await eve.request(url = "ws://127.0.0.1:18121/wander".to_url()).open(within = limit, handler = async function (socket: WebSocket): Result<Boolean, WebSocketError> {
     variable once: Boolean = try await eve.hear(socket = socket)
 
     return Result.Ok(value = await eve.closed(socket = socket))
 })
 
 // The server stops: those in the room see their socket closed.
-variable stopped: Result<Boolean, WebSocketConnectError> = await bob.request(url = Url(value = "ws://127.0.0.1:18121/chat?name=Bob")).open(within = limit, handler = async function (socket: WebSocket): Boolean {
+variable stopped: Result<Boolean, WebSocketConnectError> = await bob.request(url = "ws://127.0.0.1:18121/chat?name=Bob".to_url()).open(within = limit, handler = async function (socket: WebSocket): Boolean {
     return match await bob.say(socket = socket, text = "alone") {
         Result.Ok -> {
             await stop.now()

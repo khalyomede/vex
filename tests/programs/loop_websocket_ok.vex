@@ -96,7 +96,7 @@ async function (echo: Echo) say(socket: WebSocket, left: Integer): Result<Nothin
     }
 }
 
-variable echo: Echo = Echo(url = Url(value = "ws://127.0.0.1:18095/"), limit = Duration(value = 5, unit = DurationUnit.Seconds))
+variable echo: Echo = Echo(url = "ws://127.0.0.1:18095/".to_url(), limit = Duration(value = 5, unit = DurationUnit.Seconds))
 variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = Port(value = 18095), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 

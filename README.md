@@ -774,6 +774,7 @@ Every value has a type, and the compiler checks that each value is used as its t
 - [Custom types](#custom-types)
 - [Functions in fields](#functions-in-fields)
 - [Check at instantiation (new)](#check-at-instantiation-new)
+- [Texts read while compiling](#texts-read-while-compiling)
 - [Equality](#equality)
 
 #### Built-in types
@@ -1038,8 +1039,10 @@ A `Result` is the outcome of something that can fail: `Result.Ok(value = ...)`, 
 from vex import ConversionError
 from vex import Integer
 from vex import Result
+from vex import String
 
-variable typed: Result<Integer, ConversionError> = "12".to_integer()
+variable text: String = "12"
+variable typed: Result<Integer, ConversionError> = text.to_integer()
 
 variable quantity: Integer = match typed {
   Result.Ok(number: Integer) -> number
@@ -1205,6 +1208,7 @@ from vex import DateTime
 from vex import Instant
 from vex import Month
 from vex import Result
+from vex import String
 from vex import Timezone
 from vex import Weekday
 
@@ -1219,7 +1223,8 @@ variable release: Date = Date(year = 2026, month = Month.December, day = 28)
 variable weekday: Weekday = release.weekday()
 
 // A date typed by someone can be wrong.
-variable birthday: Result<Date, ConversionError> = "1990-02-30".to_date()
+variable typed: String = "1990-02-30"
+variable birthday: Result<Date, ConversionError> = typed.to_date()
 ```
 
 Which one to use:
@@ -1231,7 +1236,7 @@ Which one to use:
 | [Time](#time) | An hour of any day: when a shop opens. | `09:30:00` |
 | [DateTime](#datetime) | A date and a time on the clocks of one place: an appointment. | `2026-12-28T09:30:00` |
 
-- **Checked**: a Date, a Time or a [Period](#period) written in the code is checked while compiling, so 30 February does not compile. One made from numbers known only while the program runs gives a [Result](#results).
+- **Checked**: a Date, a Time or a [Period](#period) written in the code is checked while compiling, so 30 February does not compile, also in `"2026-02-30".to_date()`. One made from numbers or a text known only while the program runs gives a [Result](#results).
 - **Their texts are ISO 8601**, both ways. They go inside `"${...}"`, and they are what [JSON](#json) holds.
 - **The smallest step is the microsecond.** Microseconds are in the text only when there are some, always with six digits: `09:30:00.250000`. Reading takes one to six digits. More is an error, since they would be dropped.
 - **Years go from 1 to 9999.**
@@ -1706,7 +1711,6 @@ from vex import DurationUnit
 from vex import Integer
 from vex import List
 from vex import Maybe
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlQueryError
@@ -1745,8 +1749,7 @@ async function (library: Library) add(book: Book): Result<Integer, PostgreSqlExe
 
 variable library: Library = Library(
   connection = PostgreSqlConnection(
-    host = "localhost",
-    port = Port(value = 5432),
+    url = "postgresql://localhost:5432".to_url(),
     database = "library",
     user = "librarian",
     password = Maybe.Some(value = Secret(value = "secret")),
@@ -1762,6 +1765,7 @@ variable long: Result<List<Book>, PostgreSqlQueryError> = await library.long_boo
 ```
 
 - **Making a `PostgreSqlConnection` connects to nothing.** The first query does, so there is no step to connect.
+- **Its [URL](#urls) says where the server is, and nothing else**: `postgresql://`, a host, and a port, which is 5432 when it is left out. The name of the database, the user and the password are given apart. So a `postgresql://user:password@host/library`, as many hosting services give it, is refused: give each of its parts.
 - **Columns go to the fields of the same name**, or of the name that [sql "..."](#sqltable) gives to the field. A column with no field is ignored. A field with no column is an error, and so are two columns with the same name, as a join can give.
 - **A `null` needs a `Maybe`**: for another field, it is an error.
 - **The columns are checked before the rows**, so a query that finds nothing still shows a mistake in its type.
@@ -2404,7 +2408,6 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import String
-from vex import Url
 from vex import UrlPath
 
 type Library {
@@ -2429,7 +2432,7 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
 }
 
 variable library: Library = Library(name = "vex")
-variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "http://localhost:8080")])
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = ["http://localhost:8080".to_url()])
 
 // Runs until Ctrl-C.
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
@@ -2506,7 +2509,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
 })
 
 // Result.Ok, a response with the status HttpStatus.Ok and the text "pong".
-variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:18080/ping"), body = Bytes(value = [])).send(
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:18080/ping".to_url(), body = Bytes(value = [])).send(
   within = Duration(value = 5, unit = DurationUnit.Seconds),
   max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
 )
@@ -2536,12 +2539,11 @@ A page of any site can make the browser of its visitor send a request to your se
 ```typescript
 from vex import HttpServer
 from vex import Port
-from vex import Url
 from vex import UrlPath
 
 variable server: HttpServer = HttpServer(
   port = Port(value = 8080),
-  origins = [Url(value = "https://example.com"), Url(value = "http://localhost:8080")],
+  origins = ["https://example.com".to_url(), "http://localhost:8080".to_url()],
   open_to_every_site = [UrlPath(segments = ["payments", "return"])]
 )
 ```
@@ -2562,15 +2564,42 @@ variable server: HttpServer = HttpServer(
 
 ##### URLs
 
-A [Url](#url) says where a request goes. An [HttpRequest](#httprequest), a [WebSocketRequest](#websocketrequest) and the `origins` of an [HttpServer](#httpserver) take one.
+A [Url](#url) says where a request goes. An [HttpRequest](#httprequest), a [WebSocketRequest](#websocketrequest) and the `origins` of an [HttpServer](#httpserver) take one, and so do a [Tcp](#tcp-1) and a [PostgreSqlConnection](#postgresqlconnection).
 
-One written in the code is checked while compiling, so it gives the `Url` directly. The values of your program are given apart, to functions that write them the way a URL needs:
+It is made from its parts. What it does not need is left out:
+
+```typescript
+from vex import Domain
+from vex import Maybe
+from vex import Port
+from vex import Url
+from vex import UrlPath
+from vex import UrlScheme
+
+// https://example.com
+variable site: Url = Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com))
+
+// https://api.example.com:8080/books?page=2
+variable books: Url = Url(
+  scheme = UrlScheme.Https,
+  base = "api.example",
+  domain = Maybe.Some(value = Domain.Com),
+  port = Maybe.Some(value = Port(value = 8080)),
+  path = UrlPath(segments = ["books"]),
+  query = ["page": "2"]
+)
+
+// http://localhost
+variable local: Url = Url(scheme = UrlScheme.Http, base = "localhost")
+```
+
+Or it is read from a whole text, with [to_url](#to_url-string). The values of your program are given apart, to functions that write them the way a URL needs:
 
 ```typescript
 from vex import Url
 from vex import UrlPath
 
-variable library: Url = Url(value = "https://example.com/books")
+variable library: Url = "https://example.com/books".to_url()
 
 // https://example.com/books?title=Dune%26author%3DHerbert
 variable search: Url = library.with_query(values = ["title": "Dune&author=Herbert"])
@@ -2581,31 +2610,32 @@ variable book: Url = library.with_path(path = UrlPath(segments = ["books", "Dune
 
 So a value always stays one value. This title holds a `&`, and the server reads it whole, instead of a parameter `author` that the program never wrote.
 
-A URL that comes from a file or from a user gives a [Result](#results). When only its host does, the URL is made from its parts:
+When everything is written in the code, the URL is checked while compiling, so it gives the `Url` directly. When a part comes from a file or from a user, it gives a [Result](#results):
 
 ```typescript
 from vex import InvalidUrlError
-from vex import Map
-from vex import Maybe
-from vex import Port
 from vex import Result
 from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import UrlScheme
 
 function (text: String) read_url(): Result<Url, InvalidUrlError> {
-  return Url(value = text)
+  return text.to_url()
 }
 
-// For "db.example.com": https://db.example.com:8443/status
+// For "db.example.com": https://db.example.com/status
 function (host: String) status_page(): Result<Url, InvalidUrlError> {
-  return Url.from_parts(scheme = UrlScheme.Https, host = host, port = Maybe.Some(value = Port(value = 8443)), path = ["status"], query = Map<String, String>())
+  return Url(scheme = UrlScheme.Https, base = host, path = UrlPath(segments = ["status"]))
 }
 ```
 
-- **A value never goes inside the text**: `Url(value = "https://example.com/${id}")` does not compile, since the value could change where the request goes, or what it asks. The message says which function to use.
-- **A String is never converted**: `url = "https://example.com"` does not compile, and the message says to write `url = Url(value = "https://example.com")`.
-- **It starts with `http://`, `https://`, `ws://` or `wss://`.** An `HttpRequest` takes the first two, and a `WebSocketRequest` the last two. The wrong one does not compile when the URL is written in the request. With another URL, [send](#send-httprequest) and [open](#open-websocketrequest) give a `UrlSchemeError`, and nothing is sent.
+- **The domain is the end of the host**, like `Domain.Com`, and `base` is all that comes before: `api.example.co` and `Domain.Uk` for `api.example.co.uk`. So `Domain.Con` does not compile. A misspelled name, like `exampel`, does.
+- **A host with no domain leaves it out**: `localhost`, `db`, `127.0.0.1`, or `::1` without brackets. An IP address with a domain is an error.
+- **A base written in the code that ends with a domain does not compile without it**: `base = "example.com"` is written `base = "example", domain = Maybe.Some(value = Domain.Com)`. A base known only while running can hold the whole host.
+- **A value never goes inside the text**: `"https://example.com/${id}".to_url()` does not compile, since the value could change where the request goes, or what it asks. The message says which function to use.
+- **A String is never converted**: `url = "https://example.com"` does not compile, and the message says to write `url = "https://example.com".to_url()`.
+- **It starts with a [UrlScheme](#urlscheme)**: `http://` or `https://` for an `HttpRequest`, `ws://` or `wss://` for a `WebSocketRequest`, `tcp://` for a [Tcp](#tcp) and `postgresql://` for a [PostgreSqlConnection](#postgresql). The wrong one does not compile when the URL is written there. With another URL, [send](#send-httprequest), [open](#open-websocketrequest), [connect](#connect-tcp) and the queries give a `UrlSchemeError`, and nothing is sent.
 - **What you wrote is never changed.** Only the values given to the functions are written another way.
 - **A space or a letter with an accent** is written with `%` in the text of a URL, like `%20` for a space. The functions do it for you.
 - **The host** has letters from a to z, digits, `-`, `.` and `_`, or is an address, like `127.0.0.1` or `[::1]`. A name with other letters also has a form without them, which starts with `xn--`: write this one.
@@ -2678,10 +2708,9 @@ from vex import Integer
 from vex import Maybe
 from vex import Result
 from vex import String
-from vex import Url
 from vex import UrlPath
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books?page=2"), body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2".to_url(), body = Bytes(value = []))
 
 // /books
 variable path: UrlPath = request.path()
@@ -2838,14 +2867,13 @@ from vex import Integer
 from vex import InvalidHeaderError
 from vex import Result
 from vex import String
-from vex import Url
 
 type Reservation {
   name: String form "full-name"
   guests: Integer
 }
 
-variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost:8080/"), body = "full-name=Ada&guests=four".to_bytes())
+variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost:8080/".to_url(), body = "full-name=Ada&guests=four".to_bytes())
 
 // The text "four" of the field "guests" is not an Integer.
 variable said: String = match bare.with_header(name = HttpHeader.ContentType, value = "application/x-www-form-urlencoded") {
@@ -2876,7 +2904,6 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
-from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketClose
@@ -2903,7 +2930,7 @@ async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocket
 }
 
 variable echo: Echo = Echo(limit = Duration(value = 5, unit = DurationUnit.Seconds))
-variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "https://example.com"), Url(value = "http://localhost:3000")])
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = ["https://example.com".to_url(), "http://localhost:3000".to_url()])
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.websocket(max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
@@ -3013,7 +3040,6 @@ from vex import FileSize
 from vex import FileSizeUnit
 from vex import Result
 from vex import String
-from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketConnectError
@@ -3039,7 +3065,7 @@ async function (visitor: Visitor) greet(socket: WebSocket): Result<String, WebSo
 }
 
 variable visitor: Visitor = Visitor(name = "ada")
-variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://localhost:8080/"), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/".to_url(), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 
 // From the echo server above: Result.Ok, holding a Result.Ok with "ada".
 variable greeted: Result<Result<String, WebSocketError>, WebSocketConnectError> = await request.open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Result<String, WebSocketError> {
@@ -3134,9 +3160,8 @@ TLS makes a connection safe: nobody between a program and a server can read or c
 from vex import Bytes
 from vex import HttpMethod
 from vex import HttpRequest
-from vex import Url
 
-variable books: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com/books"), body = Bytes(value = []))
+variable books: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com/books".to_url(), body = Bytes(value = []))
 ```
 
 This request trusts the certificates that the computer trusts, like a browser does. To trust others, for a server of your own, give it a `Tls`. See its functions in [Tls](#tls-1).
@@ -3149,7 +3174,6 @@ from vex import InvalidCertificateError
 from vex import Result
 from vex import String
 from vex import Tls
-from vex import Url
 
 variable certificate: String = """
   -----BEGIN CERTIFICATE-----
@@ -3159,7 +3183,7 @@ variable certificate: String = """
 
 // Trusts only this one, and not those of the computer.
 variable ours: Result<HttpRequest, InvalidCertificateError> = match Tls.trusting(certificates = certificate) {
-  Result.Ok(tls: Tls) -> Result.Ok(value = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://localhost:8443/books"), body = Bytes(value = []), tls = tls))
+  Result.Ok(tls: Tls) -> Result.Ok(value = HttpRequest(method = HttpMethod.Get, url = "https://localhost:8443/books".to_url(), body = Bytes(value = []), tls = tls))
   Result.Error(error: InvalidCertificateError) -> Result.Error(value = error)
 }
 ```
@@ -3178,7 +3202,7 @@ variable ours: Result<HttpRequest, InvalidCertificateError> = match Tls.trusting
 
 ##### Tcp
 
-A `Tcp` is a place to connect to, a host and a port, to speak a protocol that Vex does not have, like the one of Redis or of a mail server. `connect` gives a `TcpConnection`, which sends and receives [Bytes](#bytes). See its functions in [TcpConnection](#tcpconnection).
+A `Tcp` is a place to connect to, a [URL](#urls) with a host and a port, to speak a protocol that Vex does not have, like the one of Redis or of a mail server. `connect` gives a `TcpConnection`, which sends and receives [Bytes](#bytes). See its functions in [TcpConnection](#tcpconnection).
 
 This asks a Redis server whether it is there:
 
@@ -3188,9 +3212,7 @@ from vex import Duration
 from vex import DurationUnit
 from vex import FileSize
 from vex import FileSizeUnit
-from vex import Port
 from vex import Result
-from vex import String
 from vex import Tcp
 from vex import TcpConnectError
 from vex import TcpConnection
@@ -3202,12 +3224,12 @@ union PingError {
 }
 
 type Ping {
-  host: String
+  server: Tcp
 }
 
 async function (ping: Ping) run(): Result<Bytes, PingError> {
   variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
-  variable connection: TcpConnection = try await Tcp(host = ping.host, port = Port(value = 6379)).connect(within = limit)
+  variable connection: TcpConnection = try await ping.server.connect(within = limit)
 
   // PING, then the end of the line
   try await connection.send(bytes = Bytes(value = [80, 73, 78, 71, 13, 10]), within = limit)
@@ -3216,9 +3238,10 @@ async function (ping: Ping) run(): Result<Bytes, PingError> {
   return await connection.receive_until(byte = 10, within = limit, max_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes))
 }
 
-variable answer: Result<Bytes, PingError> = await Ping(host = "localhost").run()
+variable answer: Result<Bytes, PingError> = await Ping(server = Tcp(url = "tcp://localhost:6379".to_url())).run()
 ```
 
+- **The URL always has a port**, since none is the usual one: `tcp://localhost` is an `InvalidUrlError`. A path or a query is refused, like a wrong scheme.
 - **TCP carries bytes, not messages**: what was sent at once can come in two parts, and two parts can come as one. [receive](#receive-tcpconnection) gives what came, [receive_exactly](#receive_exactly-tcpconnection) waits for a number of bytes, and [receive_until](#receive_until-tcpconnection) for a byte, like the one that ends a line.
 - **Every call has a limit**, `within`, and gives a `TimeoutError` past it.
 - **What was not given stays for the next call**: what came after the bytes asked for, and also what came before an error. So a `receive_exactly` that ran out of time can be asked again.
@@ -3337,7 +3360,8 @@ These values are written directly in the code:
 
 - a number, a Boolean, a variant of an enumerable, and a text without `${...}`;
 - an empty list, map or set, like `List<String>()`;
-- a list, a map, an `Entry`, a `Maybe`, a `Result` or a value of a type, like `Book(title = "Dune")`, when all that it holds is written directly in the code too.
+- a list, a map, an `Entry`, a `Maybe`, a `Result` or a value of a type, like `Book(title = "Dune")`, when all that it holds is written directly in the code too;
+- a text read by a built-in function, like `"1990-02-28".to_date()`: see [Texts read while compiling](#texts-read-while-compiling).
 
 A variable, a function, and what a function gives are not, even `String.tab()`. Only `UrlPath.root()` is, since it is how the path `/` is written. Neither is a `Test`, [which holds one](#testing). A [default value](#default-values) that the call leaves out counts as if it was written.
 
@@ -3405,6 +3429,34 @@ variable die: Result<Die, EmptyRangeError> = Die(sides = sides)
 ```
 
 Without any value to give, like `Coin()`, there is nothing to put in a variable: write another [static function](#static-functions), like `Coin.create()`, instead of `new`.
+
+[Back to Types](#types)
+
+#### Texts read while compiling
+
+A built-in function that reads a text follows the same rule. When the text is written in the code, the compiler reads it: a wrong text does not compile, and a right one gives the value directly.
+
+```typescript
+from vex import ConversionError
+from vex import Date
+from vex import Result
+from vex import String
+from vex import Url
+
+// A Date, not a Result. "1990-02-30" would not compile: February 1990 has 28 days.
+variable birthday: Date = "1990-02-28".to_date()
+
+variable library: Url = "https://example.com/books".to_url()
+
+// Known only when the program runs: a Result.
+variable typed: String = "1990-02-30"
+variable read: Result<Date, ConversionError> = typed.to_date()
+```
+
+- **These functions do it**: [to_url](#to_url-string), [to_date](#to_date-string), [to_time](#to_time-string), [to_date_time](#to_date_time-string), [to_instant](#to_instant-string), [to_timezone](#to_timezone-string), [to_path](#to_path-string), [to_integer](#to_integer-string), [to_float](#to_float-string), [to_decimal](#to_decimal-string), [parse_hex](#parse_hex-string) and [parse_base64](#parse_base64-string).
+- **A text with `${...}`, or in a variable, gives a Result.** So moving a text to a variable changes the type of the call. A URL is stricter: [a value never goes inside its text](#urls).
+- **`parse_json` always gives a Result**, since what it reads comes from elsewhere. A value known in advance is written `Book(title = "Dune")`.
+- **A function of yours that reads a text** runs with the program. Only `new` runs while compiling.
 
 [Back to Types](#types)
 
@@ -4610,7 +4662,8 @@ from vex import Integer
 from vex import Result
 from vex import String
 
-variable typed: Result<Integer, ConversionError> = "12".to_integer()
+variable text: String = "12"
+variable typed: Result<Integer, ConversionError> = text.to_integer()
 
 variable message: String = match typed {
   Result.Ok(number: Integer) -> "You typed ${number}."
@@ -4790,7 +4843,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `NegativeFileSizeError` | A [FileSize](#filesize) is made from a number below 0. |
 | `FileSizeError` | Either a `NegativeFileSizeError` or an `OverflowError`, from a [FileSize](#filesize) made from a number known only while the program runs. |
 | `InvalidPortError` | A [Port](#port) is made from a number that is not from 1 to 65535. |
-| `InvalidUrlError` | A [Url](#url) is made from a text that is not one, or from a host that is not one. |
+| `InvalidUrlError` | A [Url](#url) is read from a text that is not one, or made from parts that are not right, like a base with a port. |
 | `InvalidDateError` | A [Date](#date) is made from numbers that are no date: 30 February, or a year not from 1 to 9999. |
 | `InvalidTimeError` | A [Time](#time) is made from an hour, a minute, a second or a microsecond out of its range. |
 | `NegativePeriodError` | A [Period](#period) is made from a number below 0. |
@@ -5002,7 +5055,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 | `PortInUseError` | `ServeError` | Another program listens on the port. | `The port is already used by another program.` |
 | `PortPermissionError` | `ServeError` | The program may not listen on the port, like one below 1024. | `The program is not allowed to listen on this port: on most systems, ports below 1024 need special rights.` |
 | `AddressError` | `ServeError` | The address cannot be used. | `The server cannot listen there: the address cannot be used.` |
-| `UrlSchemeError` | `HttpError` | The URL starts with `ws://` or `wss://`. Or the request is one that a server received, which has no URL to send it to. | `An HttpRequest takes a URL that starts with http:// or https://, and this one starts with ws://.` |
+| `UrlSchemeError` | `HttpError` | The URL starts with something else, like `ws://`. Or the request is one that a server received, which has no URL to send it to. | `An HttpRequest takes a URL that starts with http:// or https://, and this one starts with ws://.` |
 | `HostNotFoundError` | `HttpError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | `HttpError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `ConnectionResetError` | `HttpError` | The server closed the connection before any response. | `The connection was reset.` |
@@ -5032,7 +5085,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 
 | Error | When | Message, like |
 |---|---|---|
-| `UrlSchemeError` | The URL starts with `http://` or `https://`. | `A WebSocketRequest takes a URL that starts with ws:// or wss://, and this one starts with https://.` |
+| `UrlSchemeError` | The URL starts with something else, like `https://`. | `A WebSocketRequest takes a URL that starts with ws:// or wss://, and this one starts with https://.` |
 | `HostNotFoundError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `ConnectionResetError` | The server closed the connection before any answer. | `The connection was reset.` |
@@ -5051,6 +5104,7 @@ Reading the body of an HTTP request or response with [json](#json-httprequest) g
 
 | Error | When | Message, like |
 |---|---|---|
+| `UrlSchemeError` | The URL does not start with `tcp://`, or it has a path or a query. | `A Tcp takes a URL that starts with tcp://, and this one starts with https://.` |
 | `HostNotFoundError` | No address has this name. | `The host was not found.` |
 | `ConnectionRefusedError` | No server listens at the address. | `The connection was refused: no server listens at this address.` |
 | `TimeoutError` | The connection was not open within `within`. | `The connection was not open within 5000 milliseconds.` |
@@ -5098,6 +5152,7 @@ They are made of these errors:
 
 | Error | When | Message, like |
 |---|---|---|
+| `UrlSchemeError` | The URL does not start with `postgresql://`, or it has a path or a query. | `A PostgreSqlConnection takes a URL that starts with postgresql://, and this one starts with tcp://.` |
 | `HostNotFoundError`, `ConnectionRefusedError` | It could not connect: see [Tcp errors](#tcp-errors). | `The host was not found.` |
 | `CertificateError`, `TlsProtocolError` | The connection could not be made safe: see [TLS errors](#tls-errors). | `The database does not accept TLS, and this connection asks for it.` |
 | `InvalidResponseError` | What answers is not a PostgreSQL server. | `What answers there is not a PostgreSQL server, or it does not keep to its protocol.` |
@@ -5125,6 +5180,7 @@ from vex import SqlUniqueError
 from vex import String
 from vex import TimeoutError
 from vex import TlsProtocolError
+from vex import UrlSchemeError
 
 type Refusal {
   error: PostgreSqlExecuteError
@@ -5141,6 +5197,7 @@ function (refusal: Refusal) for_people(): String {
     }
     ConnectionLostError -> "The book may have been added. Look at the list first."
     TimeoutError -> "The book may have been added. Look at the list first."
+    UrlSchemeError -> later
     HostNotFoundError -> later
     ConnectionRefusedError -> later
     CertificateError -> later
@@ -5658,9 +5715,8 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
-from vex import Url
 
-variable server: HttpServer = HttpServer(port = Port(value = 80), origins = [Url(value = "http://localhost")])
+variable server: HttpServer = HttpServer(port = Port(value = 80), origins = ["http://localhost".to_url()])
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.html(content = "<h1>Hello world</h1>", status = HttpStatus.Ok)
@@ -5701,7 +5757,6 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import String
-from vex import Url
 from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
@@ -5710,7 +5765,7 @@ from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
   port = Port(value = 80),
-  origins = [Url(value = "http://localhost")],
+  origins = ["http://localhost".to_url()],
   max_connections = 10000,
   max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
   header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),
@@ -5843,7 +5898,7 @@ bob left the chat (reason: The other side closed the WebSocket with the code 100
 
 With Docker Compose, publish the port: `docker compose run --rm --service-ports ocaml --run examples/real-time-chat/main.vex`.
 
-To put it on another address or port, also change `origins`, which names the site whose pages may connect: `Url(value = "http://localhost:8080")` for the port 8080. On Linux, the port 80 may need administrator rights. Behind a proxy doing HTTPS, also change `ws://` to `wss://` in the page.
+To put it on another address or port, also change `origins`, which names the site whose pages may connect: `"http://localhost:8080".to_url()` for the port 8080. On Linux, the port 80 may need administrator rights. Behind a proxy doing HTTPS, also change `ws://` to `wss://` in the page.
 
 [Back to Examples](#examples)
 
@@ -5921,6 +5976,7 @@ The functions of every built-in type.
 - [Url](#url)
 - [UrlPath](#urlpath)
 - [UrlScheme](#urlscheme)
+- [Domain](#domain)
 - [Tcp](#tcp-1)
 - [TcpConnection](#tcpconnection)
 - [JSON](#json)
@@ -6992,6 +7048,9 @@ A String is a piece of text. It counts in [symbols](#symbol), characters as peop
 - [to_bytes (String)](#to_bytes-string)
 - [parse_hex (String)](#parse_hex-string)
 - [parse_base64 (String)](#parse_base64-string)
+- [to_url (String)](#to_url-string)
+
+Other functions read a text too, and are with the type that they give: [to_path](#to_path-string), [to_date](#to_date-string), [to_time](#to_time-string), [to_date_time](#to_date_time-string), [to_instant](#to_instant-string) and [to_timezone](#to_timezone-string). A text written in the code is [read while compiling](#texts-read-while-compiling).
 
 ##### line_break (String)
 
@@ -7351,9 +7410,14 @@ function (text: String) parse_hex(): Result<Bytes, ConversionError>
 from vex import Bytes
 from vex import ConversionError
 from vex import Result
+from vex import String
+
+// Bytes(value = [0, 16, 255])
+variable key: Bytes = "0010ff".parse_hex()
 
 // Result.Ok(value = Bytes(value = [0, 16, 255]))
-variable key: Result<Bytes, ConversionError> = "0010ff".parse_hex()
+variable typed: String = "0010ff"
+variable read: Result<Bytes, ConversionError> = typed.parse_hex()
 ```
 
 [Back to String](#string)
@@ -7372,9 +7436,14 @@ from vex import Base64Format
 from vex import Bytes
 from vex import ConversionError
 from vex import Result
+from vex import String
 
-// Result.Ok, with the bytes of "abc"
-variable decoded: Result<Bytes, ConversionError> = "YWJj".parse_base64(format = Base64Format.Standard)
+// The bytes of "abc"
+variable written: Bytes = "YWJj".parse_base64(format = Base64Format.Standard)
+
+// Result.Ok, with the same bytes
+variable received: String = "YWJj"
+variable decoded: Result<Bytes, ConversionError> = received.parse_base64(format = Base64Format.Standard)
 ```
 
 Emails and certificates write base64 on several lines. Remove the line breaks first:
@@ -7399,6 +7468,33 @@ variable decoded: Result<Bytes, ConversionError> = one_line.parse_base64(format 
 
 > [!NOTE]
 > Emails, and files made on Windows, end each line with a [carriage return](#carriage_return-string), then a line break. Removing only the line breaks leaves the carriage returns, and reading then fails.
+
+[Back to String](#string)
+
+##### to_url (String)
+
+Reads a whole [Url](#url), like `https://example.com/books?page=2`. It fails with an `InvalidUrlError` when the text is not one, like `example.com`, which does not say `https://`. To make one from its parts, see [Url](#url).
+
+<!-- skip -->
+```typescript
+function (text: String) to_url(): Result<Url, InvalidUrlError>
+```
+
+```typescript
+from vex import InvalidUrlError
+from vex import Result
+from vex import String
+from vex import Url
+
+// Read while compiling: a Url, not a Result
+variable books: Url = "https://example.com/books?page=2".to_url()
+
+function (text: String) read_url(): Result<Url, InvalidUrlError> {
+  return text.to_url()
+}
+```
+
+A text with a value inside does not compile, since the value could change where the request goes: see [URLs](#urls).
 
 [Back to String](#string)
 
@@ -9827,13 +9923,15 @@ function (text: String) to_instant(): Result<Instant, ConversionError>
 from vex import ConversionError
 from vex import Instant
 from vex import Result
+from vex import String
 
 // Both are the same instant.
-variable utc: Result<Instant, ConversionError> = "2026-12-28T09:30:00Z".to_instant()
-variable paris: Result<Instant, ConversionError> = "2026-12-28T10:30:00+01:00".to_instant()
+variable utc: Instant = "2026-12-28T09:30:00Z".to_instant()
+variable paris: Instant = "2026-12-28T10:30:00+01:00".to_instant()
 
 // Result.Error(value = ConversionError())
-variable nowhere: Result<Instant, ConversionError> = "2026-12-28T09:30:00".to_instant()
+variable typed: String = "2026-12-28T09:30:00"
+variable nowhere: Result<Instant, ConversionError> = typed.to_instant()
 ```
 
 [Back to Instant](#instant)
@@ -9938,8 +10036,13 @@ function (text: String) to_date_time(): Result<DateTime, ConversionError>
 from vex import ConversionError
 from vex import DateTime
 from vex import Result
+from vex import String
 
-variable appointment: Result<DateTime, ConversionError> = "2026-12-28T09:30:00".to_date_time()
+variable appointment: DateTime = "2026-12-28T09:30:00".to_date_time()
+
+// Result.Error(value = ConversionError())
+variable typed: String = "2026-12-28 09:30"
+variable other: Result<DateTime, ConversionError> = typed.to_date_time()
 ```
 
 [Back to DateTime](#datetime)
@@ -10136,11 +10239,13 @@ function (text: String) to_date(): Result<Date, ConversionError>
 from vex import ConversionError
 from vex import Date
 from vex import Result
+from vex import String
 
-variable birthday: Result<Date, ConversionError> = "1990-02-28".to_date()
+variable birthday: Date = "1990-02-28".to_date()
 
 // Result.Error(value = ConversionError())
-variable missing: Result<Date, ConversionError> = "1990-02-30".to_date()
+variable typed: String = "1990-02-30"
+variable missing: Result<Date, ConversionError> = typed.to_date()
 ```
 
 [Back to Date](#date)
@@ -10255,12 +10360,17 @@ function (text: String) to_time(): Result<Time, ConversionError>
 ```typescript
 from vex import ConversionError
 from vex import Result
+from vex import String
 from vex import Time
 
-variable opening: Result<Time, ConversionError> = "09:30:00".to_time()
+variable opening: Time = "09:30:00".to_time()
 
 // 09:30:00.250000
-variable precise: Result<Time, ConversionError> = "09:30:00.25".to_time()
+variable precise: Time = "09:30:00.25".to_time()
+
+// Result.Error(value = ConversionError())
+variable typed: String = "9:30"
+variable closing: Result<Time, ConversionError> = typed.to_time()
 ```
 
 [Back to Time](#time)
@@ -10402,10 +10512,13 @@ function (text: String) to_timezone(): Result<Timezone, ConversionError>
 ```typescript
 from vex import ConversionError
 from vex import Result
+from vex import String
 from vex import Timezone
 
+variable name: String = "Europe/Paris"
+
 // Result.Ok(value = Timezone.EuropeParis)
-variable timezone: Result<Timezone, ConversionError> = "Europe/Paris".to_timezone()
+variable timezone: Result<Timezone, ConversionError> = name.to_timezone()
 ```
 
 [Back to Timezone](#timezone)
@@ -10593,12 +10706,15 @@ function (text: String) to_path(): Result<Path, InvalidPathError>
 from vex import InvalidPathError
 from vex import Path
 from vex import Result
+from vex import String
+
+variable name: String = "invoices"
 
 // Result.Ok(value = Path(value = "invoices/2026.csv"))
-variable invoices: Result<Path, InvalidPathError> = "invoices/2026.csv".to_path()
+variable invoices: Result<Path, InvalidPathError> = "${name}/2026.csv".to_path()
 
 // Result.Error(value = InvalidPathError())
-variable doubled: Result<Path, InvalidPathError> = "invoices//2026.csv".to_path()
+variable doubled: Result<Path, InvalidPathError> = "${name}//2026.csv".to_path()
 ```
 
 [Back to Path](#path)
@@ -11677,9 +11793,8 @@ from vex import FileSize
 from vex import FileSizeUnit
 from vex import HttpServer
 from vex import Port
-from vex import Url
 
-variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "http://localhost:8080")], max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = ["http://localhost:8080".to_url()], max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 10, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 ```
 
 - [serve (HttpServer)](#serve-httpserver)
@@ -11703,9 +11818,8 @@ from vex import Port
 from vex import Result
 from vex import ServeError
 from vex import Stop
-from vex import Url
 
-variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "http://localhost:8080")])
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = ["http://localhost:8080".to_url()])
 
 variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.text(status = HttpStatus.Ok, content = "hello")
@@ -11723,9 +11837,8 @@ An HttpRequest is a request a server got, given to its handler, or one to [send]
 ```typescript
 from vex import HttpMethod
 from vex import HttpRequest
-from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost:8080/books?page=2"), body = "Dune".to_bytes())
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost:8080/books?page=2".to_url(), body = "Dune".to_bytes())
 ```
 
 - [method (HttpRequest)](#method-httprequest)
@@ -11812,9 +11925,8 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import Maybe
 from vex import String
-from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books?page=2"), body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books?page=2".to_url(), body = Bytes(value = []))
 
 // "2"
 variable page: String = match request.query().get(key = "page") {
@@ -11957,9 +12069,8 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import InvalidHeaderError
 from vex import Result
-from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books"), body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books".to_url(), body = Bytes(value = []))
 
 // Result.Ok, with the header accept: application/json.
 variable asking: Result<HttpRequest, InvalidHeaderError> = request.with_header(name = HttpHeader.Accept, value = "application/json")
@@ -11989,9 +12100,8 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import Result
-from vex import Url
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "http://example.com/books"), body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "http://example.com/books".to_url(), body = Bytes(value = []))
 
 // The response of the last server, or a RedirectError after more than 5 redirects.
 variable answer: Result<HttpResponse, HttpError> = await request.with_redirects(maximum = 5).send(
@@ -12039,10 +12149,9 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import HttpResponse
 from vex import Result
-from vex import Url
 
 // A ConnectionRefusedError, when nothing listens on port 8080.
-variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://localhost:8080/books"), body = Bytes(value = [])).send(
+variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://localhost:8080/books".to_url(), body = Bytes(value = [])).send(
   within = Duration(value = 5, unit = DurationUnit.Seconds),
   max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
 )
@@ -12458,10 +12567,9 @@ from vex import Duration
 from vex import DurationUnit
 from vex import FileSize
 from vex import FileSizeUnit
-from vex import Url
 from vex import WebSocketRequest
 
-variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://localhost:8080/chat"), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat".to_url(), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 ```
 
 - [open (WebSocketRequest)](#open-websocketrequest)
@@ -12482,12 +12590,11 @@ from vex import DurationUnit
 from vex import FileSize
 from vex import FileSizeUnit
 from vex import Result
-from vex import Url
 from vex import WebSocket
 from vex import WebSocketConnectError
 from vex import WebSocketRequest
 
-variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://localhost:8080/chat"), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+variable request: WebSocketRequest = WebSocketRequest(url = "ws://localhost:8080/chat".to_url(), max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 
 // Whether the text was sent, or a ConnectionRefusedError when nothing listens on port 8080.
 variable sent: Result<Boolean, WebSocketConnectError> = await request.open(within = Duration(value = 5, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): Boolean {
@@ -12699,31 +12806,55 @@ variable address: String = "http://localhost:${port}"
 
 #### Url
 
-Where a request goes, or the site of a page: see [URLs](#urls). An [HttpRequest](#httprequest), a [WebSocketRequest](#websocketrequest) and [HttpResponse.websocket](#websocket-httpresponse-static) take one.
+Where a request goes, where to connect, or the site of a page: see [URLs](#urls). An [HttpRequest](#httprequest), a [WebSocketRequest](#websocketrequest), the `origins` of an [HttpServer](#httpserver), a [Tcp](#tcp-1) and a [PostgreSqlConnection](#postgresqlconnection) take one.
+
+It is made from its parts, or read from a whole text with [to_url](#to_url-string). These are arguments, not fields: a Url keeps its text, and the functions below read it.
 
 <!-- skip -->
 ```typescript
 type Url {
-  value: String
+  scheme: UrlScheme
+  base: String
+  domain: Maybe<Domain> = Maybe.None
+  port: Maybe<Port> = Maybe.None
+  path: UrlPath = UrlPath.root()
+  query: Map<String, String> = Map<String, String>()
 }
 ```
 
-Like a type that [checks its values](#check-at-instantiation-new), a Url written in the code is checked while compiling, so it gives the Url directly: `Url(value = "example.com")` does not compile, since it does not say `https://`. One with a text known only while running gives a Result, with an `InvalidUrlError` when it is not a URL.
-
 ```typescript
+from vex import Domain
 from vex import InvalidUrlError
+from vex import Maybe
 from vex import Result
 from vex import String
 from vex import Url
+from vex import UrlPath
+from vex import UrlScheme
 
-variable books: Url = Url(value = "https://example.com/books?page=2")
+// https://example.com/books?page=2
+variable books: Url = Url(
+  scheme = UrlScheme.Https,
+  base = "example",
+  domain = Maybe.Some(value = Domain.Com),
+  path = UrlPath(segments = ["books"]),
+  query = ["page": "2"]
+)
 
-function (text: String) read_url(): Result<Url, InvalidUrlError> {
-  return Url(value = text)
+// The same, from its text
+variable same: Url = "https://example.com/books?page=2".to_url()
+
+// Known only when the program runs: a Result.
+function (host: String) site(): Result<Url, InvalidUrlError> {
+  return Url(scheme = UrlScheme.Https, base = host)
 }
 ```
 
-- [from_parts (Url, static)](#from_parts-url-static)
+- **It gives the Url directly when everything is written in the code**, and a Result otherwise, like a type that [checks its values](#check-at-instantiation-new).
+- **`base` is only a host**: a scheme, a port, a path or a `@` inside is an `InvalidUrlError`, so it never changes the rest of the URL. An IPv6 address is written without its brackets, like `::1`.
+- **`domain`, `port`, `path` and `query` can be left out.** The URL then says nothing of them, but a `tcp://` always has a port.
+- **The path is a [UrlPath](#urlpath)**, and the query is written like by [with_query](#with_query-url).
+
 - [scheme (Url)](#scheme-url)
 - [host (Url)](#host-url)
 - [port (Url)](#port-url)
@@ -12733,33 +12864,6 @@ function (text: String) read_url(): Result<Url, InvalidUrlError> {
 - [with_path (Url)](#with_path-url)
 - [with_query (Url)](#with_query-url)
 - [to_string (Url)](#to_string-url)
-
-##### from_parts (Url, static)
-
-Makes a URL from its parts, for one whose host is only known while running. Fails with an `InvalidUrlError` when the host is not one: a host that holds a `/`, a `?`, a `#`, a `@` or a `:` never changes the rest of the URL. An IPv6 address is written without its brackets, like `::1`.
-
-With `Maybe.None`, the URL says no port. An empty `path` or an empty `query` writes nothing. The segments of the path are written like by [UrlPath](#urlpath), and the query like by [with_query](#with_query-url).
-
-<!-- skip -->
-```typescript
-function Url.from_parts(scheme: UrlScheme, host: String, port: Maybe<Port>, path: List<String>, query: Map<String, String>): Result<Url, InvalidUrlError>
-```
-
-```typescript
-from vex import InvalidUrlError
-from vex import Maybe
-from vex import Result
-from vex import String
-from vex import Url
-from vex import UrlScheme
-
-// For "example.com": https://example.com/books?page=2
-function (host: String) second_page(): Result<Url, InvalidUrlError> {
-  return Url.from_parts(scheme = UrlScheme.Https, host = host, port = Maybe.None, path = ["books"], query = ["page": "2"])
-}
-```
-
-[Back to Url](#url)
 
 ##### scheme (Url)
 
@@ -12771,18 +12875,17 @@ function (url: Url) scheme(): UrlScheme
 ```
 
 ```typescript
-from vex import Url
 from vex import UrlScheme
 
 // UrlScheme.Https
-variable scheme: UrlScheme = Url(value = "https://example.com/books").scheme()
+variable scheme: UrlScheme = "https://example.com/books".to_url().scheme()
 ```
 
 [Back to Url](#url)
 
 ##### host (Url)
 
-Gives the name or the address of the server, as it is written. An IPv6 address comes without its brackets.
+Gives the name or the address of the server, as it is written, with its base and its domain together. An IPv6 address comes without its brackets.
 
 <!-- skip -->
 ```typescript
@@ -12791,13 +12894,12 @@ function (url: Url) host(): String
 
 ```typescript
 from vex import String
-from vex import Url
 
 // "example.com"
-variable host: String = Url(value = "https://example.com:8443/books").host()
+variable host: String = "https://example.com:8443/books".to_url().host()
 
 // "::1"
-variable address: String = Url(value = "http://[::1]:8080").host()
+variable address: String = "http://[::1]:8080".to_url().host()
 ```
 
 [Back to Url](#url)
@@ -12813,10 +12915,9 @@ function (url: Url) port(): Port
 
 ```typescript
 from vex import Port
-from vex import Url
 
 // 443
-variable port: Port = Url(value = "https://example.com/books").port()
+variable port: Port = "https://example.com/books".to_url().port()
 ```
 
 [Back to Url](#url)
@@ -12835,11 +12936,10 @@ function (url: Url) path(): UrlPath
 ```typescript
 from vex import List
 from vex import String
-from vex import Url
 from vex import UrlPath
 
 // /books/Dune%20Messiah
-variable path: UrlPath = Url(value = "https://example.com/books/Dune%20Messiah?page=2").path()
+variable path: UrlPath = "https://example.com/books/Dune%20Messiah?page=2".to_url().path()
 
 // ["books", "Dune Messiah"]
 variable segments: List<String> = path.segments()
@@ -12861,10 +12961,9 @@ from vex import DuplicateKeyError
 from vex import Map
 from vex import Result
 from vex import String
-from vex import Url
 
 // Result.Ok, with ["title": "Dune Messiah", "page": "2"]
-variable query: Result<Map<String, String>, DuplicateKeyError> = Url(value = "https://example.com/books?title=Dune%20Messiah&page=2").query()
+variable query: Result<Map<String, String>, DuplicateKeyError> = "https://example.com/books?title=Dune%20Messiah&page=2".to_url().query()
 ```
 
 [Back to Url](#url)
@@ -12883,7 +12982,7 @@ from vex import Port
 from vex import Url
 
 // https://example.com:8443/books
-variable books: Url = Url(value = "https://example.com/books").with_port(port = Port(value = 8443))
+variable books: Url = "https://example.com/books".to_url().with_port(port = Port(value = 8443))
 ```
 
 [Back to Url](#url)
@@ -12905,7 +13004,7 @@ from vex import UrlPath
 variable title: String = "AC/DC"
 
 // https://example.com/books/AC%2FDC
-variable book: Url = Url(value = "https://example.com").with_path(path = UrlPath(segments = ["books", title]))
+variable book: Url = "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", title]))
 
 // https://example.com
 variable home: Url = book.with_path(path = UrlPath.root())
@@ -12926,7 +13025,7 @@ function (url: Url) with_query(values: Map<String, String>): Url
 from vex import Url
 
 // https://example.com/books?title=Dune%20Messiah&page=2
-variable search: Url = Url(value = "https://example.com/books").with_query(values = ["title": "Dune Messiah", "page": "2"])
+variable search: Url = "https://example.com/books".to_url().with_query(values = ["title": "Dune Messiah", "page": "2"])
 ```
 
 [Back to Url](#url)
@@ -12944,7 +13043,7 @@ function (url: Url) to_string(): String
 from vex import String
 from vex import Url
 
-variable books: Url = Url(value = "https://example.com/books")
+variable books: Url = "https://example.com/books".to_url()
 
 // Read https://example.com/books
 variable line: String = "Read ${books}"
@@ -13097,33 +13196,66 @@ enumerable UrlScheme {
   Https
   Ws
   Wss
+  Tcp
+  PostgreSql
 }
 ```
 
+| Variant | Starts with | Taken by | Port left out |
+|---|---|---|---|
+| `Http` | `http://` | [HttpRequest](#httprequest), and `origins` | 80 |
+| `Https` | `https://` | [HttpRequest](#httprequest), and `origins` | 443 |
+| `Ws` | `ws://` | [WebSocketRequest](#websocketrequest) | 80 |
+| `Wss` | `wss://` | [WebSocketRequest](#websocketrequest) | 443 |
+| `Tcp` | `tcp://` | [Tcp](#tcp-1) | an error |
+| `PostgreSql` | `postgresql://` | [PostgreSqlConnection](#postgresqlconnection) | 5432 |
+
+`tcp://` and `postgresql://` do not say whether TLS is used: [secure](#secure-tcpconnection) and the field `tls` do.
+
 ```typescript
 from vex import Boolean
-from vex import Url
 from vex import UrlScheme
 
-// Whether nobody on the way can read what is sent.
+// Whether the scheme alone says that nobody on the way can read what is sent.
 function (scheme: UrlScheme) is_safe(): Boolean {
   return match scheme {
     UrlScheme.Https
     UrlScheme.Wss -> Boolean.True
     UrlScheme.Http
-    UrlScheme.Ws -> Boolean.False
+    UrlScheme.Ws
+    UrlScheme.Tcp
+    UrlScheme.PostgreSql -> Boolean.False
   }
 }
 
 // Boolean.True
-variable safe: Boolean = Url(value = "https://example.com").scheme().is_safe()
+variable safe: Boolean = "https://example.com".to_url().scheme().is_safe()
 ```
+
+[Back to API](#api)
+
+#### Domain
+
+What a host ends with, like `Domain.Com` for `example.com`. An enumerable with the 1,435 domains of the [list of IANA](https://data.iana.org/TLD/tlds-alpha-by-domain.txt). A variant is the domain with a capital and without `-`: `fr` is `Domain.Fr`, and `xn--fiqs8s` is `Domain.Xnfiqs8s`.
+
+```typescript
+from vex import Domain
+from vex import Maybe
+from vex import Url
+from vex import UrlScheme
+
+// https://example.co.uk
+variable shop: Url = Url(scheme = UrlScheme.Https, base = "example.co", domain = Maybe.Some(value = Domain.Uk))
+```
+
+- **The list comes with `vexc`**, from 31 December 2026. A newer `vexc` brings the new domains, and keeps those that IANA removes.
+- **[to_url](#to_url-string) takes any domain**, so a new one can be used before `vexc` knows it.
 
 [Back to API](#api)
 
 #### Tcp
 
-A place to connect to: `Tcp(host =, port =)`. The host is a name or an address, and the port is a [Port](#port). It only says where: nothing is opened before [connect](#connect-tcp). See [Tcp](#tcp).
+A place to connect to, from its [Url](#url): `Tcp(url = "tcp://localhost:6379".to_url())`. The host is a name or an address, and the port is always there. It only says where: nothing is opened before [connect](#connect-tcp). See [Tcp](#tcp).
 
 - [connect (Tcp)](#connect-tcp)
 
@@ -13139,13 +13271,12 @@ async function (tcp: Tcp) connect(within: Duration): Result<TcpConnection, TcpCo
 ```typescript
 from vex import Duration
 from vex import DurationUnit
-from vex import Port
 from vex import Result
 from vex import Tcp
 from vex import TcpConnectError
 from vex import TcpConnection
 
-variable opened: Result<TcpConnection, TcpConnectError> = await Tcp(host = "localhost", port = Port(value = 6379)).connect(within = Duration(value = 5, unit = DurationUnit.Seconds))
+variable opened: Result<TcpConnection, TcpConnectError> = await Tcp(url = "tcp://localhost:6379".to_url()).connect(within = Duration(value = 5, unit = DurationUnit.Seconds))
 ```
 
 [Back to Tcp](#tcp-1)
@@ -13238,7 +13369,7 @@ async function (connection: TcpConnection) receive_until(byte: Integer, within: 
 
 ##### secure (TcpConnection)
 
-Starts [TLS](#tls), and gives the connection to use from there. The certificate must be for the `host` of the [Tcp](#tcp-1). Fails with a [TlsError](#tls-errors).
+Starts [TLS](#tls), and gives the connection to use from there. The certificate must be for the host of the [Tcp](#tcp-1). Fails with a [TlsError](#tls-errors).
 
 <!-- skip -->
 ```typescript
@@ -14075,8 +14206,7 @@ A PostgreSQL database, and the connections to it that the tasks share. See [Post
 <!-- skip -->
 ```typescript
 type PostgreSqlConnection {
-  host: String
-  port: Port
+  url: Url
   database: String
   user: String
   password: Maybe<Secret<String>>
@@ -14108,7 +14238,6 @@ from vex import DurationUnit
 from vex import Integer
 from vex import List
 from vex import Maybe
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlQueryError
 from vex import Result
@@ -14121,8 +14250,7 @@ type AuthorCount {
 }
 
 variable connection: PostgreSqlConnection = PostgreSqlConnection(
-  host = "localhost",
-  port = Port(value = 5432),
+  url = "postgresql://localhost:5432".to_url(),
   database = "library",
   user = "librarian",
   password = Maybe.None,
@@ -14157,15 +14285,13 @@ from vex import DurationUnit
 from vex import Integer
 from vex import Maybe
 from vex import Nothing
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import Result
 from vex import SqlChange
 
 variable connection: PostgreSqlConnection = PostgreSqlConnection(
-  host = "localhost",
-  port = Port(value = 5432),
+  url = "postgresql://localhost:5432".to_url(),
   database = "library",
   user = "librarian",
   password = Maybe.None,
@@ -14211,7 +14337,6 @@ from vex import DurationUnit
 from vex import Integer
 from vex import Maybe
 from vex import Nothing
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlTransaction
 from vex import PostgreSqlTransactionError
@@ -14232,8 +14357,7 @@ variable authors: SqlTable<Author> = SqlTable(name = "authors")
 variable books: SqlTable<Book> = SqlTable(name = "books")
 variable limit: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
 variable connection: PostgreSqlConnection = PostgreSqlConnection(
-  host = "localhost",
-  port = Port(value = 5432),
+  url = "postgresql://localhost:5432".to_url(),
   database = "library",
   user = "librarian",
   password = Maybe.None,
@@ -14609,57 +14733,56 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [`Url` from its parts](spec/0073-url-from-its-parts.md): with an enumerable for its domain, like `Domain.Com`, and texts written in the code, like `"1990-02-28".to_date()`, checked while compiling
-2. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-3. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-4. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-5. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
-6. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
+1. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
+2. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+3. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+4. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+5. [ ] [Going to a declaration](spec/0060-language-server.md): from a name to the line that declares it, in the editor
 
 ### Later
 
-8. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-9. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-10. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-11. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-12. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-13. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-14. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-15. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-16. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-17. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-18. [ ] [Indented JSON](spec/0028-indented-json.md)
-19. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-20. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-21. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-22. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-23. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-24. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-25. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
-26. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-27. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-28. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-29. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-30. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-31. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-32. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-33. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-34. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-35. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-36. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-37. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-38. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-39. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
-40. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-41. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-42. [ ] [JSON Lines](spec/0055-json-lines.md)
-43. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-44. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-45. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
-46. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-47. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-48. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-49. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-50. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+6. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+7. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+8. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+9. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+10. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+11. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+12. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+13. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
+14. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+15. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+16. [ ] [Indented JSON](spec/0028-indented-json.md)
+17. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+18. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+19. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+20. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+21. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+22. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
+23. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line
+24. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+25. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+26. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+27. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+28. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+29. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+30. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+31. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+32. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+33. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+34. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+35. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+36. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+37. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
+38. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+39. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+40. [ ] [JSON Lines](spec/0055-json-lines.md)
+41. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+42. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+43. [ ] [`--usage`](spec/0059-usage.md): the time and the memory a program took
+44. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+45. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+46. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+47. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+48. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

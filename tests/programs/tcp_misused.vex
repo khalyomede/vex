@@ -14,6 +14,8 @@ from vex import String
 from vex import Tcp
 from vex import TcpConnection
 from vex import TcpError
+from vex import Url
+from vex import UrlScheme
 
 type Client {
     limit: Duration
@@ -44,8 +46,15 @@ function (client: Client) asks(connection: TcpConnection): Integer {
 }
 
 variable client: Client = Client(limit = Duration(value = 5, unit = DurationUnit.Seconds))
-variable made: TcpConnection = TcpConnection(host = "localhost", port = Port(value = 6379))
-variable tcp: Tcp = Tcp(host = "localhost", port = Port(value = 6379))
+variable made: TcpConnection = TcpConnection(url = "tcp://localhost:6379".to_url())
+variable tcp: Tcp = Tcp(url = "tcp://localhost:6379".to_url())
 variable same: String = tcp.host
+variable parts: Tcp = Tcp(url = Url(scheme = UrlScheme.Tcp, base = "localhost"))
+variable text: Tcp = Tcp(url = "tcp://localhost:6379")
+variable no_port: Tcp = Tcp(url = "tcp://localhost".to_url())
+variable other: Tcp = Tcp(url = "http://localhost:6379".to_url())
+variable path: Tcp = Tcp(url = "tcp://localhost:6379/0".to_url())
+variable query: Tcp = Tcp(url = Url(scheme = UrlScheme.Tcp, base = "localhost", port = Maybe.Some(value = Port(value = 6379)), query = ["a": "b"]))
+variable login: Tcp = Tcp(url = "tcp://ada:secret@localhost:6379".to_url())
 
 return 0

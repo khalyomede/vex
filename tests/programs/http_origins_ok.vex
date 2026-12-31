@@ -26,7 +26,6 @@ from vex import Tcp
 from vex import TcpConnectError
 from vex import TcpConnection
 from vex import TcpError
-from vex import Url
 from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
@@ -102,7 +101,7 @@ async function (page: Page) asks(start: String, headers: List<String> = List<Str
 
     variable request: String = "${start} HTTP/1.1${line_end}Host: localhost${line_end}${origin}${others}${line_end}"
 
-    variable said: String = match await Tcp(host = "127.0.0.1", port = page.port).connect(within = page.limit) {
+    variable said: String = match await Tcp(url = "tcp://127.0.0.1:1".to_url().with_port(port = page.port)).connect(within = page.limit) {
         Result.Ok(connection: TcpConnection) -> match await page.answer(connection = connection, bytes = request.to_bytes()) {
             Result.Ok(text: String) -> text
             Result.Error(error: TcpError) -> error.message()
@@ -221,7 +220,7 @@ async function Page.visits(): Result<Nothing, OutputError> {
 
 variable site: Site = Site(name = "books")
 variable stop: Stop = Stop()
-variable server: HttpServer = HttpServer(port = Port(value = 18380), origins = [Url(value = "https://example.com"), Url(value = "http://localhost:8080")], open_to_every_site = [UrlPath(segments = ["payments", "return"]), UrlPath(segments = ["hooks"])], stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
+variable server: HttpServer = HttpServer(port = Port(value = 18380), origins = ["https://example.com".to_url(), "http://localhost:8080".to_url()], open_to_every_site = [UrlPath(segments = ["payments", "return"]), UrlPath(segments = ["hooks"])], stop_timeout = Duration(value = 1, unit = DurationUnit.Seconds))
 
 variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until = stop, handler = async function (request: HttpRequest): HttpResponse {
     return site.answer(request = request)

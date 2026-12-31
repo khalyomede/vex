@@ -1,0 +1,97 @@
+platform console
+
+from vex import Base64Format
+from vex import Boolean
+from vex import Bytes
+from vex import ConversionError
+from vex import Date
+from vex import DateTime
+from vex import Decimal
+from vex import Error
+from vex import Float
+from vex import Instant
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Output
+from vex import Path
+from vex import Result
+from vex import String
+from vex import Time
+from vex import Timezone
+from vex import Url
+
+type Birthday {
+    date: Date
+    site: Url = "https://example.com".to_url()
+}
+
+type FutureError implements Error {
+    date: Date
+}
+
+function (error: FutureError) message(): String {
+    return "${error.date} is still to come."
+}
+
+function Birthday.new(date: Date, site: Url = "https://example.com".to_url()): Result<Birthday, FutureError> {
+    return match date.is_after(value = "2026-12-31".to_date()) {
+        Boolean.True -> Result.Error(value = FutureError(date = date))
+        Boolean.False -> Result.Ok(value = Birthday { date = date, site = site })
+    }
+}
+
+// Every text is written in the code, so new runs while compiling, and gives the value.
+variable birthday: Birthday = Birthday(date = "1815-12-10".to_date())
+variable days: List<Date> = ["2026-12-28".to_date(), "0001-01-01".to_date(), "9999-12-31".to_date(), "2028-02-29".to_date()]
+variable by_name: Map<Integer, Instant> = ["1".to_integer(): "0001-01-02T00:00:00Z".to_instant(), 2: "9999-12-30T23:59:59.999999Z".to_instant()]
+variable format: Base64Format = Base64Format.Standard
+variable url: Url = "https://example.com:8080/books?page=2".to_url()
+variable date: Date = "1990-02-28".to_date()
+variable time: Time = "09:30:00.25".to_time()
+variable both: DateTime = "2026-12-28T09:30:00".to_date_time()
+variable instant: Instant = "2026-12-28T10:30:00+01:00".to_instant()
+variable zone: Timezone = "Europe/Paris".to_timezone()
+variable path: Path = "src/main.vex".to_path()
+variable whole: Integer = "-12".to_integer()
+variable float: Float = "2.5".to_float()
+variable price: Decimal = "2.50".to_decimal()
+variable hex: Bytes = "0010ff".parse_hex()
+variable base: Bytes = "YWJj".parse_base64(format = Base64Format.Standard)
+variable later: Result<Bytes, ConversionError> = "YWJj".parse_base64(format = format)
+variable text: String = "12"
+variable read: Result<Integer, ConversionError> = text.to_integer()
+variable inside: Result<Integer, ConversionError> = "${text}3".to_integer()
+
+variable shown: String = match read {
+    Result.Ok(value: Integer) -> value.to_string()
+    Result.Error -> "no"
+}
+
+variable shown_inside: String = match inside {
+    Result.Ok(value: Integer) -> value.to_string()
+    Result.Error -> "no"
+}
+
+variable shown_later: String = match later {
+    Result.Ok(value: Bytes) -> value.to_hex()
+    Result.Error -> "no"
+}
+
+variable all_days: String = days.map(with = function (day: Date): String {
+    return day.to_string()
+}).join(separator = " ")
+
+variable instants: String = by_name.values().map(with = function (moment: Instant): String {
+    return moment.to_string()
+}).join(separator = " ")
+
+variable zone_name: String = zone.name()
+variable path_text: String = path.to_string()
+variable hex_text: String = hex.to_hex()
+variable base_text: String = base.to_hex()
+
+return match await Output.log(message = "${url} ${date} ${time} ${both} ${instant} ${zone_name} ${path_text} ${whole} ${float} ${price} ${hex_text} ${base_text} ${shown_later} ${shown} ${shown_inside} ${birthday.date} ${birthday.site} ${all_days} ${instants}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

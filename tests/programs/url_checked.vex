@@ -11,20 +11,21 @@ from vex import Port
 from vex import Result
 from vex import String
 from vex import Url
+from vex import UrlPath
 from vex import UrlScheme
 
 // Texts known only while running: which ones are URLs. Then URLs made of parts.
 type Check {}
 
 function (check: Check) text(value: String): String {
-    return match Url(value = value) {
+    return match value.to_url() {
         Result.Ok(url: Url) -> "yes  ${url}"
         Result.Error -> "no   ${value}"
     }
 }
 
 function (check: Check) host(value: String): String {
-    return match Url.from_parts(scheme = UrlScheme.Https, host = value, port = Maybe.None, path = List<String>(), query = Map<String, String>()) {
+    return match Url(scheme = UrlScheme.Https, base = value) {
         Result.Ok(url: Url) -> "host ${url}"
         Result.Error -> "none ${value}"
     }
@@ -160,9 +161,12 @@ variable second: String = hosts.map(with = function (host: String): String {
     return check.host(value = host)
 }).join(separator = line)
 
-variable whole: String = check.made(value = Url.from_parts(scheme = UrlScheme.Wss, host = "example.com", port = Maybe.Some(value = Port(value = 8443)), path = ["rooms", "a/b"], query = ["name": "Ada & co"]))
-variable address: String = check.made(value = Url.from_parts(query = Map<String, String>(), path = ["books"], port = Maybe.Some(value = Port(value = 80)), host = "::1", scheme = UrlScheme.Http))
-variable wrong: String = check.made(value = Url.from_parts(scheme = UrlScheme.Http, host = "a/b", port = Maybe.None, path = ["x"], query = ["y": "z"]))
+variable name: String = "example.com"
+variable room: String = "a/b"
+variable hosts_address: String = "::1"
+variable whole: String = check.made(value = Url(scheme = UrlScheme.Wss, base = name, port = Maybe.Some(value = Port(value = 8443)), path = UrlPath(segments = ["rooms", room]), query = ["name": "Ada & co"]))
+variable address: String = check.made(value = Url(query = Map<String, String>(), path = UrlPath(segments = ["books"]), port = Maybe.Some(value = Port(value = 80)), base = hosts_address, scheme = UrlScheme.Http))
+variable wrong: String = check.made(value = Url(scheme = UrlScheme.Http, base = room, path = UrlPath(segments = ["x"]), query = ["y": "z"]))
 variable result: Result<Nothing, OutputError> = await Output.log(message = [first, second, whole, address, wrong].join(separator = line))
 
 return match result {

@@ -172,7 +172,7 @@ function FormValue.port(part: FormPart): Result<Port, FormError> {
 function FormValue.url(part: FormPart): Result<Url, FormError> {
     variable text: String = try FormValue.string(part = part)
 
-    return match Url(value = text) {
+    return match text.to_url() {
         Result.Ok(value: Url) -> Result.Ok(value = value)
         Result.Error -> Result.Error(value = FormValue.wrong(part = part, expected = "a Url"))
     }

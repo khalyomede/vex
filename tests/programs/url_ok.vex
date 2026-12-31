@@ -89,20 +89,20 @@ async function (printed: Printed) print(index: Integer): Result<Nothing, OutputE
     }
 }
 
-variable books: Url = Url(value = "https://example.com/books?page=2")
-variable made: Url = Url(value = "https://example.com").with_path(path = UrlPath(segments = ["books"])).with_query(values = ["page": "2"])
+variable books: Url = "https://example.com/books?page=2".to_url()
+variable made: Url = "https://example.com".to_url().with_path(path = UrlPath(segments = ["books"])).with_query(values = ["page": "2"])
 variable same: Boolean = books.equals(value = made)
 
 // Two texts that lead to the same place are two URLs.
-variable upper: Boolean = books.equals(value = Url(value = "https://EXAMPLE.com/books?page=2"))
-variable slash: Boolean = Url(value = "https://example.com").equals(value = Url(value = "https://example.com/"))
-variable secret: Secret<Url> = Secret(value = Url(value = "https://example.com/reset?token=abc"))
+variable upper: Boolean = books.equals(value = "https://EXAMPLE.com/books?page=2".to_url())
+variable slash: Boolean = "https://example.com".to_url().equals(value = "https://example.com/".to_url())
+variable secret: Secret<Url> = Secret(value = "https://example.com/reset?token=abc".to_url())
 variable token: Url = secret.reveal()
 
 // Checked while compiling, then while running.
-variable page: Page = Page(url = Url(value = "https://example.com/a?b=c"))
+variable page: Page = Page(url = "https://example.com/a?b=c".to_url())
 
-variable pages: List<String> = [books, made, Url(value = "http://localhost")].map(with = function (url: Url): String {
+variable pages: List<String> = [books, made, "http://localhost".to_url()].map(with = function (url: Url): String {
     return match Page(url = url) {
         Result.Ok(found: Page) -> "${found.url}"
         Result.Error(error: NoSiteError) -> error.message()
@@ -112,16 +112,16 @@ variable pages: List<String> = [books, made, Url(value = "http://localhost")].ma
 variable shown: String = pages.join(separator = " ")
 variable scheme: Boolean = books.scheme().equals(value = UrlScheme.Https)
 
-variable asserted: String = match Assert.equal(actual = books, expected = Url(value = "https://example.com/")) {
+variable asserted: String = match Assert.equal(actual = books, expected = "https://example.com/".to_url()) {
     Result.Ok -> "equal"
     Result.Error(error: AssertionError) -> error.message()
 }
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com?a=1&b=%C3%A9"), body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com?a=1&b=%C3%A9".to_url(), body = Bytes(value = []))
 
 return match await Printed(lines = [
     "${books} ${same} ${upper} ${slash} ${scheme}",
-    "${token} ${page.url} ${books.value}",
+    "${token} ${page.url} ${books}",
     "${books}",
     shown,
     asserted,

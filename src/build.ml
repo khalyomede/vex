@@ -11,6 +11,7 @@
    src/runtime/check): Runtime leaves out all that, up to the first empty line.
 
    Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py).
+   Runtime.domain_names is src/domains.txt, what a host can end with (see tools/domains.py).
    Runtime.library has the types written in Vex, the files of src/library, each with its name.
    Runtime.documentation has what the README says of each built-in, for editors.
    src/clock.c, src/tls.c and src/sqlite.c are no part of the programs: they are C that vexc
@@ -132,6 +133,7 @@ let runtime () =
   let text name contents = Printf.sprintf "let %s = %S\n" name contents in
   String.concat "" (List.map (fun file -> text (Filename.remove_extension file) (after_head file (read (folder / file)) 0)) files)
   ^ text "timezone_clocks" (read (source / "timezones.txt"))
+  ^ text "domain_names" (read (source / "domains.txt"))
   ^ library ()
   ^ documentation ()
 

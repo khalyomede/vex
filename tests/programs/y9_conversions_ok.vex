@@ -37,9 +37,27 @@ return await Test.run(tests = [
         return Result.Ok
     }),
     Test(name = "text to numbers", run = function (): Result<Nothing, ConversionTestError> {
-        try Assert.equal(actual = try "-12".to_integer(), expected = -12)
-        try Assert.equal(actual = try "2.5".to_float(), expected = 2.5)
-        try Assert.equal(actual = try "7".to_float(), expected = 7.0)
+        variable texts: List<String> = ["-12", "2.5", "7"]
+
+        variable whole: List<Integer> = texts.map(with = function (text: String): Integer {
+            return match text.to_integer() {
+                Result.Ok(number: Integer) -> number
+                Result.Error -> 0
+            }
+        })
+
+        variable parts: List<Float> = texts.map(with = function (text: String): Float {
+            return match text.to_float() {
+                Result.Ok(number: Float) -> number
+                Result.Error -> 0.0
+            }
+        })
+
+        try Assert.equal(actual = whole, expected = [-12, 0, 7])
+        try Assert.equal(actual = parts, expected = [-12.0, 2.5, 7.0])
+        try Assert.equal(actual = "-12".to_integer(), expected = -12)
+        try Assert.equal(actual = "2.5".to_float(), expected = 2.5)
+        try Assert.equal(actual = "7".to_float(), expected = 7.0)
 
         return Result.Ok
     }),

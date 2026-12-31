@@ -1,63 +1,63 @@
-form_misused.vex:52:25
+form_misused.vex:51:25
 Page<Value> cannot be read from a form: its field "value" is a Value.
 Value stands for any type, and a form needs the type itself.
 
-form_misused.vex:57:46
+form_misused.vex:56:46
 form reads the body into a type, written after its name: request.form<Upload>()
 
-form_misused.vex:58:48
+form_misused.vex:57:48
 form reads one type, written after its name: request.form<Upload>()
 
-form_misused.vex:59:67
+form_misused.vex:58:67
 "form" takes no arguments.
 
-form_misused.vex:60:50
+form_misused.vex:59:50
 form reads the body of an HttpRequest, but this is an HttpResponse.
 
-form_misused.vex:61:46
+form_misused.vex:60:46
 form reads the body of an HttpRequest, but this is a String.
 
-form_misused.vex:62:69
+form_misused.vex:61:69
 A form is read into a type of yours, with a field for each of its fields, but this is a String.
 
-form_misused.vex:63:71
+form_misused.vex:62:71
 A form is read into a type of yours, with a field for each of its fields, but this is a Map<String, String>.
 
-form_misused.vex:64:61
+form_misused.vex:63:61
 FormFile cannot be read from a form: its field "content" is a Bytes.
 A form holds String, FormFile, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, Port, Url, enumerables, and a Maybe or a List of one of them.
 
-form_misused.vex:65:57
+form_misused.vex:64:57
 Boxes cannot be read from a form: its field "boxes" is a List<Boolean>.
 Browsers do not send a box that is not checked, so a List<Boolean> would lose it: give each box its own name, and its own Boolean.
 
-form_misused.vex:66:57
+form_misused.vex:65:57
 Login cannot be read from a form: its field "password" is a Secret<String>.
 The body of the request holds the text anyway: read a String, then write Secret(value = ...).
 
-form_misused.vex:67:53
+form_misused.vex:66:53
 Raw cannot be read from a form: its field "content" is a Bytes.
 A form holds String, FormFile, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, Port, Url, enumerables, and a Maybe or a List of one of them.
 
-form_misused.vex:68:55
+form_misused.vex:67:55
 Deep cannot be read from a form: its field "title" is a Maybe<Title>.
 A form holds String, FormFile, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, Port, Url, enumerables, and a Maybe or a List of one of them.
 
-form_misused.vex:69:57
+form_misused.vex:68:57
 Twice cannot be read from a form: its field "titles" is a Maybe<List<String>>.
 A form holds String, FormFile, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, Port, Url, enumerables, and a Maybe or a List of one of them.
 
-form_misused.vex:70:57
+form_misused.vex:69:57
 Empty has no fields, so nothing of the form would be read.
 
-form_misused.vex:71:62
+form_misused.vex:70:62
 Page<Bytes> cannot be read from a form: its field "value" is a Bytes.
 A form holds String, FormFile, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, Port, Url, enumerables, and a Maybe or a List of one of them.
 
-form_misused.vex:72:49
+form_misused.vex:71:49
 Expected Result<Title, JsonBodyError>, but this is Result<Title, FormError>.
 
-form_misused.vex:73:49
+form_misused.vex:72:49
 from takes no type written after its name: only parse_json<Type>(), json<Type>() and form<Type>() do. Did you mean 'form'? The types of other functions come from their arguments, or from where the value goes.
 
 18 errors.

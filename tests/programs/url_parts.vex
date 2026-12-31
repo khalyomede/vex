@@ -37,6 +37,8 @@ function (reader: Reader) scheme(url: Url): String {
         UrlScheme.Https -> "https"
         UrlScheme.Ws -> "ws"
         UrlScheme.Wss -> "wss"
+        UrlScheme.Tcp -> "tcp"
+        UrlScheme.PostgreSql -> "postgresql"
     }
 }
 
@@ -74,38 +76,41 @@ async function (reader: Reader) show_again(url: Url): Result<Nothing, OutputErro
 
 async function (reader: Reader) show_all(): Result<Nothing, OutputError> {
     // The usual port of each scheme, and one that is written.
-    try await reader.show(url = Url(value = "http://example.com"))
-    try await reader.show(url = Url(value = "https://example.com/"))
-    try await reader.show(url = Url(value = "ws://localhost:8080/chat"))
-    try await reader.show(url = Url(value = "wss://example.com:443/chat?room=1"))
-    try await reader.show(url = Url(value = "HTTPS://Example.COM/Books"))
+    try await reader.show(url = "http://example.com".to_url())
+    try await reader.show(url = "https://example.com/".to_url())
+    try await reader.show(url = "ws://localhost:8080/chat".to_url())
+    try await reader.show(url = "wss://example.com:443/chat?room=1".to_url())
+    try await reader.show(url = "HTTPS://Example.COM/Books".to_url())
+    try await reader.show(url = "tcp://localhost:6379".to_url())
+    try await reader.show(url = "postgresql://db.example.com".to_url())
+    try await reader.show(url = "PostgreSQL://db:5433".to_url())
 
     // Addresses, of both kinds.
-    try await reader.show(url = Url(value = "http://127.0.0.1:18080/books"))
-    try await reader.show(url = Url(value = "http://[::1]:8080/books"))
-    try await reader.show(url = Url(value = "http://[2001:db8::ff00:42:8329]"))
-    try await reader.show(url = Url(value = "http://[::ffff:192.168.0.1]/"))
+    try await reader.show(url = "http://127.0.0.1:18080/books".to_url())
+    try await reader.show(url = "http://[::1]:8080/books".to_url())
+    try await reader.show(url = "http://[2001:db8::ff00:42:8329]".to_url())
+    try await reader.show(url = "http://[::ffff:192.168.0.1]/".to_url())
 
     // What is decoded: a + is a space in a query, and only there.
-    try await reader.show(url = Url(value = "https://example.com/my%20books/caf%C3%A9+th%c3%a9?q=a+b%2Bc&name=%C3%A9t%C3%A9&empty=&alone&&x=1=2"))
-    try await reader.show(url = Url(value = "https://example.com/a%2Fb?c%26d=e%3Df#part?not=query"))
-    try await reader.show(url = Url(value = "https://example.com?page=2#top"))
-    try await reader.show(url = Url(value = "https://example.com#top"))
-    try await reader.show(url = Url(value = "https://example.com/?"))
+    try await reader.show(url = "https://example.com/my%20books/caf%C3%A9+th%c3%a9?q=a+b%2Bc&name=%C3%A9t%C3%A9&empty=&alone&&x=1=2".to_url())
+    try await reader.show(url = "https://example.com/a%2Fb?c%26d=e%3Df#part?not=query".to_url())
+    try await reader.show(url = "https://example.com?page=2#top".to_url())
+    try await reader.show(url = "https://example.com#top".to_url())
+    try await reader.show(url = "https://example.com/?".to_url())
 
     // A name that is there twice.
-    try await reader.show(url = Url(value = "https://example.com/books?page=1&page=2"))
-    try await reader.show(url = Url(value = "https://example.com/books?a%62=1&ab=2"))
+    try await reader.show(url = "https://example.com/books?page=1&page=2".to_url())
+    try await reader.show(url = "https://example.com/books?a%62=1&ab=2".to_url())
 
     // The same path is always written the same way, and a "/" that is written %2F stays in its segment.
-    try await reader.show_again(url = Url(value = "https://example.com/a:b/%61%3ab/100%25/~x"))
-    try await reader.show_again(url = Url(value = "https://example.com//a//b/?q=/a"))
-    try await reader.show_again(url = Url(value = "https://example.com/a%2fb/%2F/%2e/..#c"))
-    try await reader.show_again(url = Url(value = "https://example.com/"))
-    try await reader.show_again(url = Url(value = "https://example.com//"))
-    try await reader.show_again(url = Url(value = "https://example.com/.a/b./.../..c/-_~"))
+    try await reader.show_again(url = "https://example.com/a:b/%61%3ab/100%25/~x".to_url())
+    try await reader.show_again(url = "https://example.com//a//b/?q=/a".to_url())
+    try await reader.show_again(url = "https://example.com/a%2fb/%2F/%2e/..#c".to_url())
+    try await reader.show_again(url = "https://example.com/".to_url())
+    try await reader.show_again(url = "https://example.com//".to_url())
+    try await reader.show_again(url = "https://example.com/.a/b./.../..c/-_~".to_url())
 
-    variable site: Url = Url(value = "https://example.com/old?a=1#end")
+    variable site: Url = "https://example.com/old?a=1#end".to_url()
     variable none: String = ""
 
     // What a value holds never becomes another part of the URL.
@@ -123,13 +128,13 @@ async function (reader: Reader) show_all(): Result<Nothing, OutputError> {
     ]))
 
     try await reader.show(url = site.with_query(values = Map<String, String>()))
-    try await reader.show(url = Url(value = "https://example.com").with_query(values = ["page": "2"]))
+    try await reader.show(url = "https://example.com".to_url().with_query(values = ["page": "2"]))
     try await reader.show(url = site.with_path(path = UrlPath(segments = ["books"])).with_query(values = ["page": "2"]).with_port(port = Port(value = 8443)))
 
     // The port that is there already is replaced, and written also when it is the usual one.
-    try await reader.show(url = Url(value = "http://[::1]:8080/a").with_port(port = Port(value = 80)))
-    try await reader.show(url = Url(value = "http://[::1]?a=1").with_port(port = Port(value = 81)))
-    try await reader.show(url = Url(value = "ws://localhost:1").with_port(port = Port(value = 65535)))
+    try await reader.show(url = "http://[::1]:8080/a".to_url().with_port(port = Port(value = 80)))
+    try await reader.show(url = "http://[::1]?a=1".to_url().with_port(port = Port(value = 81)))
+    try await reader.show(url = "ws://localhost:1".to_url().with_port(port = Port(value = 65535)))
 
     // Characters that need no change.
     return await reader.show(url = site.with_path(path = UrlPath(segments = ["AZaz09-._~", reader.symbols])))

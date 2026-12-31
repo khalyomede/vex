@@ -26,4 +26,8 @@ lines] [last]=[end]
 /  | [a]=[1]
 /a [a] | [b]=[c]
 /%C3%A9t%C3%A9/a%2Fb [été][a/b] | [q]=[x&y]
+/  | 
+/  | [q]=[x&y]
+/  | 
+/books/new [books][new] | 
 exit 0

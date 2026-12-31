@@ -50,7 +50,7 @@ variable formatter: Formatter = Formatter(format = function (price: Integer, cur
 })
 
 variable buttons: List<Button> = [save, Button.counting(name = "Count"), Button(label = "Quit", on_click = function (clicks: Integer): Result<String, ConversionError> {
-    variable code: Integer = try "quit".to_integer()
+    variable code: Integer = try "quit ${clicks}".to_integer()
 
     return Result.Ok(value = "code ${code}")
 })]

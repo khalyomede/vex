@@ -2,6 +2,7 @@ platform console
 
 from vex import Boolean
 from vex import Bytes
+from vex import Domain
 from vex import DuplicateKeyError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -25,7 +26,7 @@ type Counter {
 }
 
 function (counter: Counter) check(text: String): String {
-    return match Url(value = text) {
+    return match text.to_url() {
         Result.Ok(url: Url) -> match url.query() {
             Result.Ok(values: Map<String, String>) -> {
                 variable names: String = values.keys().join(separator = ",")
@@ -45,19 +46,29 @@ function (counter: Counter) round(left: Integer): String {
     variable wrong: String = counter.check(text = "${url} ")
     variable twice: String = counter.check(text = "${url}&left=1")
 
-    variable made: String = match Url.from_parts(scheme = url.scheme(), host = url.host(), port = Maybe.Some(value = url.port()), path = ["${left}"], query = Map<String, String>()) {
+    variable made: String = match Url(scheme = url.scheme(), base = url.host(), port = Maybe.Some(value = url.port()), path = UrlPath(segments = ["${left}"])) {
         Result.Ok(other: Url) -> "${other}"
         Result.Error(error: InvalidUrlError) -> error.message()
     }
 
-    variable none: String = match Url.from_parts(scheme = UrlScheme.Ws, host = "${left}/", port = Maybe.None, path = ["${left}"], query = Map<String, String>()) {
+    variable none: String = match Url(scheme = UrlScheme.Ws, base = "${left}/", path = UrlPath(segments = ["${left}"])) {
+        Result.Ok(other: Url) -> "${other}"
+        Result.Error -> "none"
+    }
+
+    variable domain: Domain = match left.equals(value = 1) {
+        Boolean.True -> Domain.Com
+        Boolean.False -> Domain.Coop
+    }
+
+    variable site: String = match Url(scheme = UrlScheme.Https, base = "a${left}", domain = Maybe.Some(value = domain), query = ["q": "${left}"]) {
         Result.Ok(other: Url) -> "${other}"
         Result.Error -> "none"
     }
 
     variable path: UrlPath = HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = [])).path()
 
-    return "${good} | ${wrong} | ${twice} | ${made} | ${none} | ${path}"
+    return "${good} | ${wrong} | ${twice} | ${made} | ${none} | ${site} | ${path}"
 }
 
 function (counter: Counter) count(left: Integer, last: String): Result<String, OverflowError> {
@@ -71,7 +82,7 @@ function (counter: Counter) count(left: Integer, last: String): Result<String, O
     }
 }
 
-return match Counter(name = "é/è", base = Url(value = "http://[::1]:8080/?a=1")).count(left = 100000, last = "") {
+return match Counter(name = "é/è", base = "http://[::1]:8080/?a=1".to_url()).count(left = 100000, last = "") {
     Result.Ok(last: String) -> match await Output.log(message = last) {
         Result.Ok -> 0
         Result.Error -> 1

@@ -10,9 +10,11 @@ from vex import SqlQueryError
 from vex import SqlUniqueError
 from vex import TimeoutError
 from vex import TlsProtocolError
+from vex import UrlSchemeError
 
 // Why a change was not made, or may not have been.
 union PostgreSqlExecuteError {
+    UrlSchemeError
     HostNotFoundError
     ConnectionRefusedError
     CertificateError

@@ -106,12 +106,12 @@ async function (visitor: Visitor) visit(url: Url): Result<Nothing, OutputError> 
 }
 
 async function (visitor: Visitor) run(): Result<Nothing, OutputError> {
-    try await visitor.visit(url = Url(value = "http://127.0.0.1:18147/"))
-    try await visitor.visit(url = Url(value = "https://127.0.0.1:18147/"))
-    try await visitor.visit(url = Url(value = "ws://127.0.0.1:18147/"))
-    try await visitor.visit(url = Url(value = "wss://127.0.0.1:18147/"))
+    try await visitor.visit(url = "http://127.0.0.1:18147/".to_url())
+    try await visitor.visit(url = "https://127.0.0.1:18147/".to_url())
+    try await visitor.visit(url = "ws://127.0.0.1:18147/".to_url())
+    try await visitor.visit(url = "wss://127.0.0.1:18147/".to_url())
 
-    return await visitor.visit(url = Url(value = "WSS://127.0.0.1:18147/"))
+    return await visitor.visit(url = "WSS://127.0.0.1:18147/".to_url())
 }
 
 // A request that a server received says no URL to send it to, whoever sent it.
@@ -123,7 +123,7 @@ async function (visitor: Visitor) relay(): String {
         return HttpResponse.text(status = HttpStatus.Ok, content = await visitor.get(request = request))
     })
 
-    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18148/books"), body = Bytes(value = [])).send(within = visitor.limit, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes))
+    variable answer: Result<HttpResponse, HttpError> = await HttpRequest(method = HttpMethod.Get, url = "http://127.0.0.1:18148/books".to_url(), body = Bytes(value = [])).send(within = visitor.limit, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes))
 
     await stop.now()
 

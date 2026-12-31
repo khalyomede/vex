@@ -1,6 +1,7 @@
 platform console
 
 from vex import Bytes
+from vex import Domain
 from vex import DuplicateKeyError
 from vex import HttpMethod
 from vex import HttpRequest
@@ -19,7 +20,7 @@ from vex import UrlScheme
 // Checked, read and changed in a browser too, where integers have 32 bits and texts are not
 // bytes. A request reads its URL there, but sends nothing.
 function (text: String) checked(): String {
-    return match Url(value = text) {
+    return match text.to_url() {
         Result.Ok(url: Url) -> {
             variable path: UrlPath = url.path()
             variable host: String = url.host()
@@ -31,7 +32,7 @@ function (text: String) checked(): String {
     }
 }
 
-variable books: Url = Url(value = "https://example.com/books?q=caf%C3%A9+cr%C3%A8me#top")
+variable books: Url = "https://example.com/books?q=caf%C3%A9+cr%C3%A8me#top".to_url()
 variable several: String = "a/b"
 variable made: Url = books.with_path(path = UrlPath(segments = ["été", several, "日本語 🎉"])).with_query(values = ["q": "a&b=c", "€": "100%"])
 
@@ -40,7 +41,10 @@ variable query: String = match made.query() {
     Result.Error(error: DuplicateKeyError) -> error.message()
 }
 
-variable parts: String = match Url.from_parts(scheme = UrlScheme.Wss, host = "::1", port = Maybe.Some(value = Port(value = 65535)), path = ["chat"], query = Map<String, String>()) {
+variable site: Url = Url(scheme = UrlScheme.Https, base = "api.example.co", domain = Maybe.Some(value = Domain.Uk), path = UrlPath(segments = ["a b"]))
+variable address: String = "::1"
+
+variable parts: String = match Url(scheme = UrlScheme.Wss, base = address, port = Maybe.Some(value = Port(value = 65535)), path = UrlPath(segments = ["chat"])) {
     Result.Ok(url: Url) -> url.to_json()
     Result.Error(error: InvalidUrlError) -> error.message()
 }

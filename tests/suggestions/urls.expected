@@ -1,0 +1,49 @@
+== the parts of a Url, with their defaults
+variable site: Url = Url(|)
+  scheme: UrlScheme | scheme = $1
+  base: String | base = $1
+  domain: Maybe<Domain> = Maybe.None | domain = ${1:Maybe.None} + 2: from vex import Maybe\n
+  port: Maybe<Port> = Maybe.None | port = ${1:Maybe.None} + 2: from vex import Maybe\n
+  path: UrlPath = UrlPath.root() | path = ${1:UrlPath.root()} + 3: from vex import UrlPath\n
+  query: Map<String, String> = Map<String, String>() | query = ${1:Map<String, String>()} + 2: from vex import Map\nfrom vex import String\n
+== the schemes
+variable site: Url = Url(scheme = UrlScheme.|, base = "localhost")
+  Http | Http
+  Https | Https
+  Ws | Ws
+  Wss | Wss
+  Tcp | Tcp
+  PostgreSql | PostgreSql
+== a domain that starts with fr
+variable site: Url = Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Fr|))
+  Aaa | Aaa
+  Aarp | Aarp
+  Abb | Abb
+  Abbott | Abbott
+  Abbvie | Abbvie
+  Abc | Abc
+  Able | Able
+  Abogado | Abogado
+  ...
+== after a Url
+variable next: Url = site.|
+  equals(value: Url) -> Boolean | equals(value = $1)
+  host() -> String | host()
+  path() -> UrlPath | path()
+  port() -> Port | port()
+  query() -> Result<Map<String, String>, DuplicateKeyError> | query()
+  scheme() -> UrlScheme | scheme()
+  to_json() -> String | to_json()
+  to_string() -> String | to_string()
+  ...
+== a Tcp
+variable server: Tcp = Tcp(|)
+  url: Url | url = $1
+== a PostgreSqlConnection
+variable connection: PostgreSqlConnection = PostgreSqlConnection(|)
+  url: Url | url = $1
+  database: String | database = $1
+  user: String | user = $1
+  password: Maybe<Secret<String>> | password = $1
+  tls: Maybe<Tls> | tls = $1
+  max_connections: Integer | max_connections = $1

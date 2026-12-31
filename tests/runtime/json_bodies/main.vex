@@ -12,7 +12,6 @@ from vex import Maybe
 from vex import Output
 from vex import Result
 from vex import String
-from vex import Url
 
 enumerable Kind {
     Small
@@ -30,7 +29,7 @@ type Node {
     next: Maybe<Node>
 }
 
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = "{}".to_bytes())
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/".to_url(), body = "{}".to_bytes())
 
 variable said: String = match request.json<Node>() {
     Result.Ok(node: Node) -> node.to_json()

@@ -38,15 +38,15 @@ type Site {
 // and the query of the last two are not looked at: a browser never sends one. No page has a
 // ws:// address.
 function Site.origins(): List<Url> {
-    variable socket: Url = Url(value = "ws://ws.example.com")
+    variable socket: Url = "ws://ws.example.com".to_url()
 
     return [
         socket,
-        Url(value = "https://chat.example.com"),
-        Url(value = "HTTP://Local.example.com:80"),
-        Url(value = "https://example.com:8443"),
-        Url(value = "https://socket.example.com").with_path(path = UrlPath(segments = ["books"])),
-        Url(value = "https://query.example.com").with_query(values = ["a": "b"])
+        "https://chat.example.com".to_url(),
+        "HTTP://Local.example.com:80".to_url(),
+        "https://example.com:8443".to_url(),
+        "https://socket.example.com".to_url().with_path(path = UrlPath(segments = ["books"])),
+        "https://query.example.com".to_url().with_query(values = ["a": "b"])
     ]
 }
 

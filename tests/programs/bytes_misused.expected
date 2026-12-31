@@ -22,7 +22,7 @@ Bytes has no function "from_integer". Did you mean 'from_integers'? Available: B
 To read a text, write: text.to_bytes(), text.parse_hex() or text.parse_base64(format = <Base64Format>).
 
 bytes_misused.vex:27:54
-A String has no function "from_hex". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
+A String has no function "from_hex". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
 To add one, write in String.vex: function (string: String) from_hex(...): Type { ... }
 
 bytes_misused.vex:28:53

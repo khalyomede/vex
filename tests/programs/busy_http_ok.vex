@@ -123,7 +123,7 @@ async function (table: Table) game(): Result<Nothing, GameError> {
     return await Output.log(message = "one player ${one}, the other ${two}, the server answered ${code}")
 }
 
-return match await Table(url = Url(value = "http://127.0.0.1:18143/")).game() {
+return match await Table(url = "http://127.0.0.1:18143/".to_url()).game() {
     Result.Ok -> 0
     Result.Error -> 1
 }

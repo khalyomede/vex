@@ -1,7 +1,7 @@
 # 0073: `Url` from its parts, and written texts read while compiling
 
 - **Version**: 0.4, after [0077](0077-url-path.md)
-- **Status**: accepted
+- **Status**: done, on 2026-12-31
 - **Needs**: [0077](0077-url-path.md), [0070](0070-url.md), [0069](0069-port.md), [0013](0013-default-values.md)
 
 ## Why
@@ -216,6 +216,15 @@ The compiler already runs constructors with the interpreter of `--run`. It will 
 - A `Url` with each argument left out, sent to an `HttpServer` that gives back what it got.
 - A wrong scheme and a wrong origin, with both ways to make a `Url`.
 - `Tcp` and `PostgreSqlConnection` with each scheme, no port, a path and a query, written in the code and known only while running.
+
+## Settled while building
+
+- **What comes after the host and the port of a `Tcp` or a `PostgreSqlConnection` is refused, also a `/` alone**, like in `origins`.
+- **A base written in the code is checked also when another part is only known while running.** So is a missing port after `tcp://`.
+- **A number read from a written text counts as written in the code**: `Port(value = "8080".to_integer())` is a `Port`.
+- **`url.value` is gone**, like the text of a `UrlPath`. A failed `Assert.equal` shows a `Url` as `"https://example.com".to_url()`.
+- **The message of an `InvalidUrlError` says what a base can hold.** It is the same for every wrong URL. The compiler says what is wrong in one that is written in the code.
+- **A program holds the text of the domains it names**, and all of them only when it reads a `Domain` from JSON or from a form.
 
 ## Refused
 

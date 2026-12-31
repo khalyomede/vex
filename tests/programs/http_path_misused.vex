@@ -8,11 +8,10 @@ from vex import HttpResponse
 from vex import HttpStatus
 from vex import List
 from vex import String
-from vex import Url
 
 // What a server that reads the path as a text has to change.
 variable id: String = "42"
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com/books/42"), body = Bytes(value = []))
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com/books/42".to_url(), body = Bytes(value = []))
 variable path: String = request.path()
 variable hello: Boolean = request.path().equals(value = "/hello")
 variable home: Boolean = request.path().equals(value = "/")

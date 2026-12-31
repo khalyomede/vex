@@ -179,40 +179,40 @@ async function (site: Site) requests(own: Tls): Result<Nothing, OutputError> {
         Result.Error -> small
     }
 
-    try await site.show(name = "https", request = site.post(url = Url(value = "https://localhost:18251/"), body = small))
-    try await site.show(name = "in capitals", request = site.post(url = Url(value = "HTTPS://LOCALHOST:18251"), body = small))
-    try await site.show(name = "by its address", request = site.post(url = Url(value = "https://127.0.0.1:18251/"), body = small))
-    try await site.show(name = "5 MB each way", request = site.post(url = Url(value = "https://localhost:18251/"), body = large))
-    try await site.show(name = "5 MB, to one that stops reading for a while", request = site.post(url = Url(value = "https://localhost:18252/"), body = large))
-    try await site.show_within(name = "a body over the limit", request = site.post(url = Url(value = "https://localhost:18251/"), body = large), limit = site.limit, largest = FileSize(value = 4, unit = FileSizeUnit.MegaBytes))
+    try await site.show(name = "https", request = site.post(url = "https://localhost:18251/".to_url(), body = small))
+    try await site.show(name = "in capitals", request = site.post(url = "HTTPS://LOCALHOST:18251".to_url(), body = small))
+    try await site.show(name = "by its address", request = site.post(url = "https://127.0.0.1:18251/".to_url(), body = small))
+    try await site.show(name = "5 MB each way", request = site.post(url = "https://localhost:18251/".to_url(), body = large))
+    try await site.show(name = "5 MB, to one that stops reading for a while", request = site.post(url = "https://localhost:18252/".to_url(), body = large))
+    try await site.show_within(name = "a body over the limit", request = site.post(url = "https://localhost:18251/".to_url(), body = large), limit = site.limit, largest = FileSize(value = 4, unit = FileSizeUnit.MegaBytes))
 
     // Which certificates are trusted.
-    try await site.show(name = "the computer does not trust it", request = site.post(url = Url(value = "https://localhost:18253/"), body = small))
-    try await site.show(name = "the program trusts it", request = HttpRequest(method = HttpMethod.Post, url = Url(value = "https://localhost:18253/"), body = small, tls = own))
-    try await site.show(name = "the program only trusts it", request = HttpRequest(method = HttpMethod.Post, url = Url(value = "https://localhost:18251/"), body = small, tls = own))
-    try await site.show(name = "the computer, written", request = HttpRequest(method = HttpMethod.Post, url = Url(value = "https://localhost:18251/"), body = small, tls = Tls.system()))
-    try await site.show(name = "trusted, but plain", request = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost:18260/"), body = small, tls = own))
+    try await site.show(name = "the computer does not trust it", request = site.post(url = "https://localhost:18253/".to_url(), body = small))
+    try await site.show(name = "the program trusts it", request = HttpRequest(method = HttpMethod.Post, url = "https://localhost:18253/".to_url(), body = small, tls = own))
+    try await site.show(name = "the program only trusts it", request = HttpRequest(method = HttpMethod.Post, url = "https://localhost:18251/".to_url(), body = small, tls = own))
+    try await site.show(name = "the computer, written", request = HttpRequest(method = HttpMethod.Post, url = "https://localhost:18251/".to_url(), body = small, tls = Tls.system()))
+    try await site.show(name = "trusted, but plain", request = HttpRequest(method = HttpMethod.Post, url = "http://localhost:18260/".to_url(), body = small, tls = own))
 
     // Connections that are not safe.
-    try await site.show(name = "HTTP instead", request = site.get(url = Url(value = "https://localhost:18254/")))
-    try await site.show_within(name = "nothing instead", request = site.get(url = Url(value = "https://localhost:18255/")), limit = Duration(value = 200, unit = DurationUnit.Milliseconds), largest = site.largest)
-    try await site.show(name = "nobody there", request = site.get(url = Url(value = "https://localhost:18249/")))
-    try await site.show(name = "until the end", request = site.get(url = Url(value = "https://localhost:18256/")))
-    try await site.show(name = "until it is cut", request = site.get(url = Url(value = "https://localhost:18257/")))
-    try await site.show(name = "cut before the body", request = site.get(url = Url(value = "https://localhost:18258/")))
-    try await site.show(name = "cut in the body", request = site.get(url = Url(value = "https://localhost:18259/")))
-    try await site.show(name = "no answer", request = site.get(url = Url(value = "https://localhost:18261/")))
-    try await site.give_up(name = "given up before it is safe", request = site.get(url = Url(value = "https://localhost:18255/")))
-    try await site.give_up(name = "given up before the answer", request = site.get(url = Url(value = "https://localhost:18251/slow")))
-    try await site.give_up(name = "given up in the body", request = site.post(url = Url(value = "https://localhost:18252/"), body = large))
+    try await site.show(name = "HTTP instead", request = site.get(url = "https://localhost:18254/".to_url()))
+    try await site.show_within(name = "nothing instead", request = site.get(url = "https://localhost:18255/".to_url()), limit = Duration(value = 200, unit = DurationUnit.Milliseconds), largest = site.largest)
+    try await site.show(name = "nobody there", request = site.get(url = "https://localhost:18249/".to_url()))
+    try await site.show(name = "until the end", request = site.get(url = "https://localhost:18256/".to_url()))
+    try await site.show(name = "until it is cut", request = site.get(url = "https://localhost:18257/".to_url()))
+    try await site.show(name = "cut before the body", request = site.get(url = "https://localhost:18258/".to_url()))
+    try await site.show(name = "cut in the body", request = site.get(url = "https://localhost:18259/".to_url()))
+    try await site.show(name = "no answer", request = site.get(url = "https://localhost:18261/".to_url()))
+    try await site.give_up(name = "given up before it is safe", request = site.get(url = "https://localhost:18255/".to_url()))
+    try await site.give_up(name = "given up before the answer", request = site.get(url = "https://localhost:18251/slow".to_url()))
+    try await site.give_up(name = "given up in the body", request = site.post(url = "https://localhost:18252/".to_url(), body = large))
 
     // Redirects, with the same certificates.
-    try await site.show(name = "http, then https", request = site.post(url = Url(value = "http://localhost:18260/?to=https://localhost:18251/"), body = small).with_redirects(maximum = 1))
-    try await site.show(name = "https, then https", request = site.post(url = Url(value = "https://localhost:18251/?to=/"), body = small).with_redirects(maximum = 1))
-    try await site.show(name = "https, then http", request = site.post(url = Url(value = "https://localhost:18251/?to=http://localhost:18260/"), body = small).with_redirects(maximum = 1))
-    try await site.show(name = "https, then not trusted", request = site.post(url = Url(value = "https://localhost:18251/?to=https://localhost:18253/"), body = small).with_redirects(maximum = 1))
+    try await site.show(name = "http, then https", request = site.post(url = "http://localhost:18260/?to=https://localhost:18251/".to_url(), body = small).with_redirects(maximum = 1))
+    try await site.show(name = "https, then https", request = site.post(url = "https://localhost:18251/?to=/".to_url(), body = small).with_redirects(maximum = 1))
+    try await site.show(name = "https, then http", request = site.post(url = "https://localhost:18251/?to=http://localhost:18260/".to_url(), body = small).with_redirects(maximum = 1))
+    try await site.show(name = "https, then not trusted", request = site.post(url = "https://localhost:18251/?to=https://localhost:18253/".to_url(), body = small).with_redirects(maximum = 1))
 
-    return await site.show(name = "both trusted by the program", request = HttpRequest(method = HttpMethod.Post, url = Url(value = "https://localhost:18253/?to=/"), body = small, tls = own).with_redirects(maximum = 1))
+    return await site.show(name = "both trusted by the program", request = HttpRequest(method = HttpMethod.Post, url = "https://localhost:18253/?to=/".to_url(), body = small, tls = own).with_redirects(maximum = 1))
 }
 
 // Sends bytes that must come back, then the same ones many times without waiting for anything.
@@ -301,21 +301,21 @@ async function (site: Site) give_up_socket(name: String, request: WebSocketReque
 }
 
 async function (site: Site) sockets(own: Tls): Result<Nothing, OutputError> {
-    try await site.open(name = "wss", request = site.socket(url = Url(value = "wss://localhost:18251/chat")), length = 20, times = 3)
-    try await site.open(name = "wss, 2 MB", request = site.socket(url = Url(value = "WSS://localhost:18251/chat")), length = 2000000, times = 3)
-    try await site.open(name = "wss, to one that stops reading for a while", request = site.socket(url = Url(value = "wss://localhost:18252/chat")), length = 5000, times = 1500)
-    try await site.open(name = "wss, the computer does not trust it", request = site.socket(url = Url(value = "wss://localhost:18253/chat")), length = 20, times = 1)
-    try await site.open(name = "wss, the program trusts it", request = WebSocketRequest(url = Url(value = "wss://localhost:18253/chat"), max_message_size = site.largest, ping_every = site.limit, tls = own), length = 20, times = 1)
-    try await site.open(name = "wss, HTTP instead", request = site.socket(url = Url(value = "wss://localhost:18254/chat")), length = 20, times = 1)
-    try await site.open(name = "wss, nothing instead", request = site.socket(url = Url(value = "wss://localhost:18255/chat")), length = 20, times = 1)
-    try await site.open(name = "wss, not a socket", request = site.socket(url = Url(value = "wss://localhost:18256/chat")), length = 20, times = 1)
-    try await site.open(name = "wss, cut in its answer", request = site.socket(url = Url(value = "wss://localhost:18258/chat")), length = 20, times = 1)
-    try await site.open(name = "wss, no answer", request = site.socket(url = Url(value = "wss://localhost:18261/chat")), length = 20, times = 1)
-    try await site.open(name = "ws, to one that speaks TLS", request = site.socket(url = Url(value = "ws://localhost:18251/chat")), length = 20, times = 1)
-    try await site.give_up_socket(name = "wss, given up before it is safe", request = site.socket(url = Url(value = "wss://localhost:18255/chat")))
-    try await site.give_up_socket(name = "wss, given up once open", request = site.socket(url = Url(value = "wss://localhost:18251/chat")))
+    try await site.open(name = "wss", request = site.socket(url = "wss://localhost:18251/chat".to_url()), length = 20, times = 3)
+    try await site.open(name = "wss, 2 MB", request = site.socket(url = "WSS://localhost:18251/chat".to_url()), length = 2000000, times = 3)
+    try await site.open(name = "wss, to one that stops reading for a while", request = site.socket(url = "wss://localhost:18252/chat".to_url()), length = 5000, times = 1500)
+    try await site.open(name = "wss, the computer does not trust it", request = site.socket(url = "wss://localhost:18253/chat".to_url()), length = 20, times = 1)
+    try await site.open(name = "wss, the program trusts it", request = WebSocketRequest(url = "wss://localhost:18253/chat".to_url(), max_message_size = site.largest, ping_every = site.limit, tls = own), length = 20, times = 1)
+    try await site.open(name = "wss, HTTP instead", request = site.socket(url = "wss://localhost:18254/chat".to_url()), length = 20, times = 1)
+    try await site.open(name = "wss, nothing instead", request = site.socket(url = "wss://localhost:18255/chat".to_url()), length = 20, times = 1)
+    try await site.open(name = "wss, not a socket", request = site.socket(url = "wss://localhost:18256/chat".to_url()), length = 20, times = 1)
+    try await site.open(name = "wss, cut in its answer", request = site.socket(url = "wss://localhost:18258/chat".to_url()), length = 20, times = 1)
+    try await site.open(name = "wss, no answer", request = site.socket(url = "wss://localhost:18261/chat".to_url()), length = 20, times = 1)
+    try await site.open(name = "ws, to one that speaks TLS", request = site.socket(url = "ws://localhost:18251/chat".to_url()), length = 20, times = 1)
+    try await site.give_up_socket(name = "wss, given up before it is safe", request = site.socket(url = "wss://localhost:18255/chat".to_url()))
+    try await site.give_up_socket(name = "wss, given up once open", request = site.socket(url = "wss://localhost:18251/chat".to_url()))
 
-    return await site.open(name = "https is not wss", request = site.socket(url = Url(value = "https://localhost:18251/chat")), length = 20, times = 1)
+    return await site.open(name = "https is not wss", request = site.socket(url = "https://localhost:18251/chat".to_url()), length = 20, times = 1)
 }
 
 variable site: Site = Site(limit = Duration(value = 20, unit = DurationUnit.Seconds), largest = FileSize(value = 10, unit = FileSizeUnit.MegaBytes))

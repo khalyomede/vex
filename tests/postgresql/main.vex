@@ -32,6 +32,7 @@ from vex import Task
 from vex import TimeoutError
 from vex import Tls
 from vex import TlsProtocolError
+from vex import UrlSchemeError
 
 type Answer {
     asked: String
@@ -49,6 +50,7 @@ function (trial: Trial) shown(error: PostgreSqlQueryError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
+        UrlSchemeError -> "UrlSchemeError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -69,6 +71,7 @@ function (trial: Trial) shown_change(error: PostgreSqlExecuteError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
+        UrlSchemeError -> "UrlSchemeError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -87,8 +90,7 @@ function (trial: Trial) shown_change(error: PostgreSqlExecuteError): String {
 function (trial: Trial) on(database: String, places: Integer): PostgreSqlConnection {
     return match places.equals(value = 1) {
         Boolean.True -> PostgreSqlConnection(
-            host = "127.0.0.1",
-            port = trial.port,
+            url = "postgresql://127.0.0.1:5432".to_url().with_port(port = trial.port),
             database = database,
             user = "ada",
             password = trial.password,
@@ -96,8 +98,7 @@ function (trial: Trial) on(database: String, places: Integer): PostgreSqlConnect
             max_connections = 1
         )
         Boolean.False -> PostgreSqlConnection(
-            host = "127.0.0.1",
-            port = trial.port,
+            url = "postgresql://127.0.0.1:5432".to_url().with_port(port = trial.port),
             database = database,
             user = "ada",
             password = trial.password,

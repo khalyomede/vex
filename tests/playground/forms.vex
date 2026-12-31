@@ -14,7 +14,6 @@ from vex import Output
 from vex import Result
 from vex import String
 from vex import Time
-from vex import Url
 
 // A page has no network, and reads the forms of the requests that the program made.
 type Upload {
@@ -31,7 +30,7 @@ type Sent {
 }
 
 function (sent: Sent) told(): String {
-    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = sent.body.to_bytes())
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/".to_url(), body = sent.body.to_bytes())
 
     variable request: HttpRequest = match bare.with_header(name = HttpHeader.ContentType, value = sent.content_type) {
         Result.Ok(request: HttpRequest) -> request

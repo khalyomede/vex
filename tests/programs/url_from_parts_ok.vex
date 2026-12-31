@@ -1,0 +1,79 @@
+platform console
+
+from vex import Domain
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Output
+from vex import Port
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlPath
+from vex import UrlScheme
+
+// A base that is only known while running.
+function (base: String) with_domain(domain: Maybe<Domain>): String {
+    return match Url(scheme = UrlScheme.Https, base = base, domain = domain) {
+        Result.Ok(url: Url) -> "${url}"
+        Result.Error -> "wrong"
+    }
+}
+
+function (base: String) alone(): String {
+    return base.with_domain(domain = Maybe.None)
+}
+
+variable site: Url = Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com))
+
+variable books: Url = Url(
+    scheme = UrlScheme.Https,
+    base = "api.example.co",
+    domain = Maybe.Some(value = Domain.Uk),
+    port = Maybe.Some(value = Port(value = "8080".to_integer())),
+    path = UrlPath(segments = ["books", "AC DC"]),
+    query = ["page": "2", "a&b": "é"]
+)
+
+variable local: Url = Url(scheme = UrlScheme.Http, base = "localhost")
+variable address: Url = Url(query = Map<String, String>(), path = UrlPath.root(), port = Maybe.None, domain = Maybe.None, base = "::1", scheme = UrlScheme.Ws)
+variable title: String = "AC/DC"
+
+variable inside: String = match Url(
+    scheme = UrlScheme.Https,
+    base = "example",
+    domain = Maybe.Some(value = Domain.Xnfiqs8s),
+    port = Maybe.Some(value = Port(value = 1)),
+    path = UrlPath(segments = [title]),
+    query = ["title": title]
+) {
+    Result.Ok(url: Url) -> "${url}"
+    Result.Error -> "wrong"
+}
+
+variable hosts: List<String> = [
+    "db.example.com".alone(),
+    "db.example".with_domain(domain = Maybe.Some(value = Domain.Map)),
+    "127.0.0.1".alone(),
+    "::1".alone(),
+    "127.0.0.1".with_domain(domain = Maybe.Some(value = Domain.Com)),
+    "::1".with_domain(domain = Maybe.Some(value = Domain.Com)),
+    "".alone(),
+    "a b".alone(),
+    "a:80".alone(),
+    "a/b".alone(),
+    "https://a".alone(),
+    "[::1]".alone(),
+    "é".alone()
+]
+
+variable said: String = hosts.join(separator = " ")
+variable host: String = books.host()
+variable port: Port = books.port()
+variable path: UrlPath = books.path()
+variable usual: Port = site.port()
+
+return match await Output.log(message = "${site} ${books} ${local} ${address} ${inside} | ${said} | ${host} ${port} ${path} ${usual}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

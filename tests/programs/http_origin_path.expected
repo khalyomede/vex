@@ -1,3 +1,3 @@
-http_origin_path.vex:7:92
-An origin has nothing after its host and its port: write Url(value = "https://example.com").
+http_origin_path.vex:6:80
+An origin has nothing after its host and its port: write "https://example.com".to_url().
 (does not compile)

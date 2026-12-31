@@ -131,7 +131,7 @@
    built_in_defaults). Both go through tls_secure, here and in src/runtime/tls_tasks.c. OpenSSL does
    the work, and only programs that send a request, open a WebSocketRequest, connect a Tcp or
    read certificates are linked with it (see with_runtime).
-   Tcp(host =, port =).connect(within =) gives a TcpConnection, to speak any protocol in bytes:
+   Tcp(url =).connect(within =) gives a TcpConnection, to speak any protocol in bytes:
    send, receive (what came, or Maybe.None once the other side ended), receive_exactly(length =)
    and receive_until(byte =, max_size =), each with its limit and a TcpError. One task receives
    at a time, a second one gets a ConnectionBusyError, and those that send take turns.
@@ -2909,6 +2909,7 @@ module Typed = struct
     | Decimal_lit of int64 * int  (* Decimal(value = 2.50): digits 250, scale 2 *)
     | Symbol_lit of string  (* Symbol(value = "é"): its UTF-8 text *)
     | Bytes_lit of string  (* Bytes(value = [104, 105]): the bytes themselves *)
+    | Instant_lit of int64  (* "2026-12-28T09:30:00Z".to_instant(): its microseconds since 1970 *)
     | Text of part list
     | Nothing_value  (* what an arm with nothing to do gives *)
     | List_lit of expr list
@@ -2992,7 +2993,7 @@ module Typed = struct
   let parts (e : expr) : expr list =
     let values = List.map (fun a -> a.value) in
     match e.desc with
-    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Text _ | Nothing_value | Empty | Variant (_, _, None) | Channel _ | Var _
+    | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Instant_lit _ | Text _ | Nothing_value | Empty | Variant (_, _, None) | Channel _ | Var _
     | Lambda _ ->
         []
     | List_lit items | Map_lit items -> items
@@ -3210,7 +3211,7 @@ let json_body_errors =
    ResponseTooLargeError carries its message, with the limit, a RedirectError why a redirect
    was not followed, and a UrlSchemeError how the URL starts. *)
 let response_too_large = ("ResponseTooLargeError", "The server's answer has a body larger than the limit.")
-let url_scheme = ("UrlSchemeError", "The URL does not start as this request takes it.")
+let url_scheme = ("UrlSchemeError", "The URL does not start as it should here.")
 let redirect_error = ("RedirectError", "The server redirects, and this cannot be followed.")
 let http_errors =
   [
@@ -3320,8 +3321,16 @@ let url_decode s plus = Option.bind (url_bytes s plus) utf8_text
 (* Where the first character of s that p wants is, from i: at the end when there is none. *)
 let index_from s i p = Option.value ~default:(String.length s) (String.find_first_index p ~start:i s)
 
+(* What a host can end with, like com, and its variant of Domain, Com: src/domains.txt has them (see
+   tools/domains.py). *)
+let domains : (string * string) list Lazy.t =
+  lazy
+    (List.map
+       (fun name -> (String.capitalize_ascii (String.concat "" (String.split_on_char '-' name)), name))
+       (List.tl (String.split_on_char '\n' (String.trim Runtime.domain_names))))
+
 (* The variants of UrlScheme, and how each one is written. *)
-let url_schemes = [ ("Http", "http"); ("Https", "https"); ("Ws", "ws"); ("Wss", "wss") ]
+let url_schemes = [ ("Http", "http"); ("Https", "https"); ("Ws", "ws"); ("Wss", "wss"); ("Tcp", "tcp"); ("PostgreSql", "postgresql") ]
 
 (* The parts of a URL. Its host is without the brackets of an IPv6 address, and what comes
    before its path has them. The other parts are where each one starts in the text: its path
@@ -3359,6 +3368,22 @@ let is_ipv6 s =
       | Some before, Some after -> before + after < 8
       | _ -> false)
 
+let host_refusal host =
+  sprintf "%s: a host has letters from a to z, digits, \"-\", \".\" and \"_\".%s"
+    (if String.exists (fun c -> Char.code c < 32) host then "This URL has no valid host" else sprintf "\"%s\" is not a host" host)
+    (if String.exists (fun c -> Char.code c >= 128) host then "\nA name with other letters also has a form without them, which starts with \"xn--\": write this one." else "")
+
+let no_login scheme =
+  "A URL has no user name and no password in Vex: URLs are often written in logs.\n"
+  ^
+  match scheme with
+  | "PostgreSql" -> "A PostgreSqlConnection takes them apart: user = \"...\", password = Maybe.Some(value = Secret(value = ...))"
+  | "Tcp" -> "Send them once the connection is open, the way this server asks for them."
+  | _ -> "Send them in a header: request.with_header(name = HttpHeader.Authorization, value = ...)"
+
+(* The port of a URL that does not say it. *)
+let usual_port = function "Https" | "Wss" -> Some 443 | "PostgreSql" -> Some 5432 | "Tcp" -> None | _ -> Some 80
+
 (* The parts of a URL, or why it is not one, for who wrote it. The %XX after its host are not
    read. *)
 let url_parts url : (url_parts, string) result =
@@ -3369,13 +3394,13 @@ let url_parts url : (url_parts, string) result =
     match List.find_opt (fun (_, s) -> s = String.lowercase_ascii (String.sub url 0 colon)) url_schemes with
     | Some (scheme, _) when colon + 2 < n && String.sub url colon 3 = "://" -> Ok scheme
     | Some (_, s) when colon + 3 <= n && String.sub url colon 3 = "://" -> Error (sprintf "This URL has no host, like example.com in \"%s://example.com\"." s)
-    | _ -> Error "A URL starts with http://, https://, ws:// or wss://, like \"https://example.com/books\"."
+    | _ -> Error "A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like \"https://example.com/books\"."
   in
   let from = colon + 3 in
   let path = index_from url from (fun c -> c = '/' || c = '?' || c = '#') in
   let between i j = String.sub url i (j - i) in
   let authority = between from path in
-  let* () = if String.contains authority '@' then Error "A URL has no user name and no password in Vex: URLs are often written in logs.\nSend them in a header: request.with_header(name = HttpHeader.Authorization, value = ...)" else Ok () in
+  let* () = if String.contains authority '@' then Error (no_login scheme) else Ok () in
   let* host, after =
     if authority <> "" && authority.[0] = '[' then
       match String.index_opt authority ']' with
@@ -3386,14 +3411,10 @@ let url_parts url : (url_parts, string) result =
       let host = between from j in
       if host = "" then Error "This URL has no host, like example.com in \"https://example.com/books\"."
       else if is_host_name host then Ok (host, j)
-      else
-        Error
-          (sprintf "%s: a host has letters from a to z, digits, \"-\", \".\" and \"_\".%s"
-             (if String.exists (fun c -> Char.code c < 32) host then "This URL has no valid host" else sprintf "\"%s\" is not a host" host)
-             (if String.exists (fun c -> Char.code c >= 128) host then "\nA name with other letters also has a form without them, which starts with \"xn--\": write this one." else ""))
+      else Error (host_refusal host)
   in
   let* port =
-    if after = path then Ok (if scheme = "Https" || scheme = "Wss" then 443 else 80)
+    if after = path then Option.to_result ~none:(sprintf "A URL that starts with tcp:// says its port, like \"tcp://%s:6379\": none is the usual one." authority) (usual_port scheme)
     else
       let digits = between (after + 1) path in
       let read = if digits <> "" && String.for_all is_digit digits then String.fold_left (fun n c -> if n > 65535 then n else (n * 10) + Char.code c - 48) 0 digits else 0 in
@@ -3412,7 +3433,7 @@ let url_parts url : (url_parts, string) result =
       in
       Error
         (sprintf "A URL has no %s: such characters are written with \"%%\", like %%20 for a space.\n\
-                  with_path and with_query write them for you: Url(value = \"https://example.com\").with_path(path = UrlPath(segments = [\"my books\"]))" found)
+                  with_path and with_query write them for you: \"https://example.com\".to_url().with_path(path = UrlPath(segments = [\"my books\"]))" found)
   in
   let query = index_from url path (fun c -> c = '?' || c = '#') in
   let fragment = index_from url query (fun c -> c = '#') in
@@ -3479,12 +3500,26 @@ let url_path url p = Option.get (url_path_read (String.sub url p.p_path (p.p_que
 let url_query_of = function [] -> "" | values -> "?" ^ String.concat "&" (List.map (fun (k, v) -> url_encode k ^ "=" ^ url_encode v) values)
 
 (* What each kind of request takes, for its UrlSchemeError and for the compiler. *)
-let request_schemes = [ ("HttpRequest", ("An HttpRequest takes a URL that starts with http:// or https://", [ "Http"; "Https" ])); ("WebSocketRequest", ("A WebSocketRequest takes a URL that starts with ws:// or wss://", [ "Ws"; "Wss" ])) ]
+let request_schemes =
+  [ ("HttpRequest", ("An HttpRequest takes a URL that starts with http:// or https://", [ "Http"; "Https" ])); ("WebSocketRequest", ("A WebSocketRequest takes a URL that starts with ws:// or wss://", [ "Ws"; "Wss" ]));
+    ("Tcp", ("A Tcp takes a URL that starts with tcp://", [ "Tcp" ])); ("PostgreSqlConnection", ("A PostgreSqlConnection takes a URL that starts with postgresql://", [ "PostgreSql" ])) ]
 
 (* The message for a URL that this request does not take, or None. *)
 let url_scheme_wrong request p =
   let takes, schemes = List.assoc request request_schemes in
   if List.mem p.p_scheme schemes then None else Some (sprintf "%s, and this one starts with %s://." takes (List.assoc p.p_scheme url_schemes))
+
+(* The same with what only a request takes: a Tcp and a PostgreSqlConnection have no use for a path or
+   a query. *)
+let url_refused request url p =
+  match url_scheme_wrong request p with
+  | None when p.p_path < String.length url -> (
+      match request with
+      | "Tcp" -> Some "A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them."
+      | "PostgreSqlConnection" ->
+          Some "A PostgreSqlConnection takes a URL with only a host and a port, like postgresql://localhost:5432, and this one has more after them. The name of the database is given apart, in database."
+      | _ -> None)
+  | why -> why
 
 (* Why a URL written in the code is not an origin: a browser sends the start of a page's
    address, and "null" for a page with no site, like a file. *)
@@ -3492,22 +3527,132 @@ let origin_refusal url =
   if String.contains url '*' then
     Some
       "No \"*\" stands for several origins, since any site could then ask this server for anything as its visitors, with their cookies.\n\
-       Write each origin of your pages, like Url(value = \"https://example.com\"). The paths that every site can use go in open_to_every_site."
-  else if url = "null" then Some "\"null\" is the origin of every page with no site, so it says nothing about who asks. Write the origins of your pages, like Url(value = \"https://example.com\")."
+       Write each origin of your pages, like \"https://example.com\".to_url(). The paths that every site can use go in open_to_every_site."
+  else if url = "null" then Some "\"null\" is the origin of every page with no site, so it says nothing about who asks. Write the origins of your pages, like \"https://example.com\".to_url()."
   else
     match url_read url with
     | Error _ -> None  (* told where the Url is made *)
-    | Ok p when p.p_scheme = "Ws" || p.p_scheme = "Wss" ->
+    | Ok p when p.p_scheme <> "Http" && p.p_scheme <> "Https" ->
         Some "An origin is the start of a page's address, so it starts with http:// or https://, also when the page opens a WebSocket with ws:// or wss://."
     | Ok p when p.p_path < String.length url ->
-        Some (sprintf "An origin has nothing after its host and its port: write Url(value = \"%s\")." (String.sub url 0 p.p_path))
+        Some (sprintf "An origin has nothing after its host and its port: write \"%s\".to_url()." (String.sub url 0 p.p_path))
     | Ok _ -> None
 
-(* The Url that is written there, with the place of its text: Url(value = "..."). *)
+(* The text of Url(...), or none when its base is not one, is an address with a domain, or when the port
+   is missing and has to be there. An empty
+   domain is none, and the path "/" writes nothing. *)
+let url_from_parts scheme base domain port path query =
+  let ipv6 = is_ipv6 base in
+  if not (ipv6 || is_host_name base) || (domain <> "" && (ipv6 || is_ipv4 base)) || (port = None && usual_port scheme = None) then None
+  else
+    Some
+      (String.concat ""
+         [ List.assoc scheme url_schemes; "://"; (if ipv6 then "[" ^ base ^ "]" else base); (if domain = "" then "" else "." ^ domain);
+           (match port with Some n -> sprintf ":%Ld" n | None -> ""); (if path = "/" then "" else path); url_query_of query ])
+
+(* Whether a text reads as a number the way Vex writes one: -12, or 2.5 when decimals
+   are allowed. Same rule as the C runtime's vex_number_text. *)
+let number_text decimals s =
+  let n = String.length s in
+  let digits i = let j = ref i in while !j < n && s.[!j] >= '0' && s.[!j] <= '9' do incr j done; !j in
+  let i = if n > 0 && s.[0] = '-' then 1 else 0 in
+  let j = digits i in
+  j > i && (j = n || (decimals && s.[j] = '.' && (let k = digits (j + 1) in k > j + 1 && k = n)))
+
+(* A number written in the code, also as a text that is read while compiling. *)
+let written_integer (e : expr) =
+  match e.desc with
+  | Int n -> Some n
+  | Method ({ desc = Text [ Lit text ]; _ }, "to_integer", []) -> if number_text false text then Int64.of_string_opt text else None
+  | _ -> None
+
+(* The text of Url(...), when every part is written in the code and is right. *)
+let written_parts (args : arg list) =
+  let text (e : expr) = match e.desc with Text [] -> "" | Text [ Lit text ] -> text | _ -> raise Exit in
+  let held (e : expr) = match e.desc with Variant ("Maybe", "Some", Some held) -> Some held | Variant ("Maybe", "None", None) -> None | _ -> raise Exit in
+  let arg n = List.find_map (fun a -> if a.arg_name = n then Some a.value else None) args in
+  let given n = Option.bind (arg n) held in
+  let variant enum (e : expr) = match e.desc with Variant (n, v, None) when n = enum -> v | _ -> raise Exit in
+  let port (e : expr) =
+    match e.desc with
+    | Call ("Port", [ { value; _ } ]) -> ( match written_integer value with Some n when n >= 1L && n <= 65535L -> n | _ -> raise Exit)
+    | _ -> raise Exit
+  in
+  let path (e : expr) =
+    match e.desc with
+    | Static ("UrlPath", "root", []) | Call ("UrlPath", [ { value = { desc = Empty_set _; _ }; _ } ]) -> "/"
+    | Call ("UrlPath", [ { value = { desc = List_lit segments; _ }; _ } ]) -> url_path_of (List.map text segments)
+    | _ -> raise Exit
+  in
+  let query (e : expr) =
+    match e.desc with Empty_set _ -> [] | Map_lit entries -> List.map (fun (_, key, value) -> (text key, text value)) entries | _ -> raise Exit
+  in
+  match (arg "scheme", arg "base") with
+  | Some scheme, Some base -> (
+      try
+        let domain = match given "domain" with Some d -> List.assoc (variant "Domain" d) (Lazy.force domains) | None -> "" in
+        url_from_parts (variant "UrlScheme" scheme) (text base) domain (Option.map port (given "port"))
+          (Option.fold ~none:"/" ~some:path (arg "path")) (Option.fold ~none:[] ~some:query (arg "query"))
+      with Exit | Not_found -> None)
+  | _ -> None
+
+(* The Url that is written there, with the place of what is wrong when it is: "...".to_url(), or
+   Url(...). *)
 let written_url (e : expr) =
   match e.desc with
-  | Call ("Url", [ { value = { desc = Text [ Lit url ]; pos }; _ } ]) -> Some (url, pos)
+  | Method ({ desc = Text [ Lit url ]; pos }, "to_url", []) -> Some (url, pos)
+  | Call ("Url", args) -> Option.map (fun url -> (url, e.pos)) (written_parts args)
   | _ -> None
+
+let no_domain base = sprintf "%s is an IP address, which has no domain: leave out domain." base
+
+(* The base of a Url, when it is written in the code, and a port that is missing: also when another
+   part is known only while running, since it would be wrong each time. *)
+let check_parts (args : arg list) =
+  let arg n = List.find_map (fun a -> if a.arg_name = n then Some a.value else None) args in
+  let domain = Option.map (fun (d : expr) -> (d.pos, d.desc)) (arg "domain") in
+  let refusal base =
+    let colon = index_from base 0 (fun c -> c = ':') in
+    if base = "" then Some "This URL has no host. Its base is what comes before its domain, like base = \"example\", or a host with no domain, like base = \"localhost\"."
+    else if is_ipv6 base then None
+    else if Result.is_ok (url_read base) then Some (sprintf "This is a whole URL, not the base of one. Write: \"%s\".to_url()" base)
+    else if colon + 2 < String.length base && String.sub base colon 3 = "://" then
+      Some (sprintf "A base has no scheme: \"%s\" is given apart, like scheme = UrlScheme.Https." (String.sub base 0 (colon + 3)))
+    else if String.contains base '@' then
+      Some (no_login (match arg "scheme" with Some { desc = Variant ("UrlScheme", scheme, None); _ } -> scheme | _ -> "Https"))
+    else if base.[0] = '[' then Some "The base has an IPv6 address without [ and ], like base = \"::1\", and no port: it is given apart, like port = Maybe.Some(value = Port(value = 8080))."
+    else if String.exists (fun c -> String.contains "/?#" c) base then
+      Some "A base has no path and no query: they are given apart, like path = UrlPath(segments = [\"books\"]) and query = [\"page\": \"2\"]."
+    else if colon < String.length base then
+      let after = String.sub base (colon + 1) (String.length base - colon - 1) in
+      Some
+        (sprintf "A base has no port: it is given apart, like port = Maybe.Some(value = Port(value = %s))."
+           (match int_of_string_opt after with Some n when n >= 1 && n <= 65535 && String.for_all is_digit after -> string_of_int n | _ -> "8080"))
+    else if not (is_host_name base) then Some (host_refusal base)
+    else
+      match domain with
+      | Some (at, Variant ("Maybe", "Some", _)) when is_ipv4 base -> fail at (no_domain base)
+      | None | Some (_, Variant ("Maybe", "None", _)) -> (
+          match String.rindex_opt base '.' with
+          | None -> None
+          | Some dot ->
+              let last = String.lowercase_ascii (String.sub base (dot + 1) (String.length base - dot - 1)) in
+              Option.map
+                (fun (variant, _) ->
+                  sprintf "The domain of a host is given apart, so that a wrong one does not compile. Write: base = \"%s\", domain = Maybe.Some(value = Domain.%s)"
+                    (String.sub base 0 dot) variant)
+                (List.find_opt (fun (_, name) -> name = last) (Lazy.force domains)))
+      | _ -> None
+  in
+  (match (arg "scheme", arg "port") with
+   | Some { desc = Variant ("UrlScheme", scheme, None); pos; _ }, (None | Some { desc = Variant ("Maybe", "None", None); _ }) when usual_port scheme = None ->
+       fail pos "A URL that starts with tcp:// says its port, like port = Maybe.Some(value = Port(value = 6379)): none is the usual one."
+   | _ -> ());
+  match (arg "base", domain) with
+  | Some { desc = Text [ Lit base ]; _ }, Some (at, Variant ("Maybe", "Some", _)) when is_ipv6 base -> fail at (no_domain base)
+  | Some { desc = Text [ Lit base ]; pos; _ }, _ -> Option.iter (fail pos) (refusal base)
+  | Some { desc = Text []; pos; _ }, _ -> Option.iter (fail pos) (refusal "")
+  | _ -> ()
 
 (* An origin written in the list of a server. *)
 let check_origin (origin : expr) =
@@ -3559,7 +3704,7 @@ let builtin_messages =
     ("InvalidTimeError", "The time does not exist: a time goes from 00:00:00 to 23:59:59.999999.");
     ("NegativePeriodError", "The period is negative: a period counts days, weeks, months or years, from 0.");
     ("InvalidPortError", "The number is not a port: a port is from 1 to 65535.");
-    ("InvalidUrlError", "The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat.");
+    ("InvalidUrlError", "The text is not a URL, which is written like https://example.com/books, wss://example.com/chat or tcp://localhost:6379, always with a port after tcp://. Made from its parts, a URL has only a host in its base, with no scheme, no port and no path, and an IP address has no domain.");
     ("ConversionError", "The value cannot be converted: a text that is not a number, a date, a time, a timezone, hexadecimal digits or base64, a number that does not fit, codes that do not make one symbol, or bytes that are not a text.");
     ("BrokenPipeError", "The output was closed before everything was written.");
     ("ConnectionResetError", "The connection was reset.");
@@ -3613,6 +3758,8 @@ let path_valid p =
   &&
   let rec no_empty_part i = i >= n - 1 || ((p.[i] <> '/' || p.[i + 1] <> '/') && no_empty_part (i + 1)) in
   no_empty_part 0
+
+let path_refusal = sprintf "\"%s\" is not a valid path: a path is not empty, and none of its parts is empty, so it has no \"//\" and does not end with \"/\"."
 
 (* A part added to a path: not empty, and without "/". *)
 let path_part_valid p = p <> "" && not (String.contains p '/')
@@ -3974,7 +4121,7 @@ let builtin_unions =
       [ "UrlSchemeError"; "HostNotFoundError"; "ConnectionRefusedError"; "ConnectionResetError"; "ConnectionLostError"; "CertificateError"; "TlsProtocolError";
         "InvalidResponseError"; "WebSocketRefusedError"; "TimeoutError" ] );
     ("TlsError", [ "CertificateError"; "TlsProtocolError"; "ConnectionLostError"; "ConnectionBusyError"; "TimeoutError" ]);
-    ("TcpConnectError", [ "HostNotFoundError"; "ConnectionRefusedError"; "TimeoutError" ]);
+    ("TcpConnectError", [ "UrlSchemeError"; "HostNotFoundError"; "ConnectionRefusedError"; "TimeoutError" ]);
     ("TcpError", [ "ConnectionLostError"; "ConnectionBusyError"; "ResponseTooLargeError"; "NegativeLengthError"; "ConversionError"; "TimeoutError" ]) ]
   @ file_unions
 
@@ -3994,11 +4141,11 @@ let form_types =
   [ "FormFile"; "FormError"; "FormContentTypeError"; "FormSyntaxError"; "FormNotUtf8Error"; "FormMissingFieldError"; "FormDuplicateFieldError"; "FormTypeError"; "FormValueError" ]
 
 let builtin_types =
-  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlPath"; "UrlScheme"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
+  [ "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlPath"; "UrlScheme"; "Domain"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Async"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ sql_types @ form_types @ error_types @ List.map fst builtin_unions
 
 let importable =
-  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlPath"; "UrlScheme"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
+  [ "Output"; "Input"; "Random"; "Clock"; "Integer"; "Float"; "Decimal"; "Rounding"; "Symbol"; "Bytes"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "Path"; "File"; "Directory"; "FileSize"; "FileSizeUnit"; "Duration"; "DurationUnit"; "Stopwatch"; "LineReader"; "Line"; "FileWriter"; "InputReader"; "InputLine"; "HttpServer"; "HttpRequest"; "HttpResponse"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "Stop"; "WebSocket"; "WebSocketMessage"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "WebSocketRoom"; "Tls"; "Port"; "Url"; "UrlPath"; "UrlScheme"; "Domain"; "Tcp"; "TcpConnection"; "String"; "Boolean"; "Nothing"; "Result"; "Task"; "Channel"; "Sender"; "Error"; "List"; "Map"; "Entry"; "Set"; "Test"; "Assert"; "Maybe"; "Secret" ]
   @ date_names @ sql_types @ form_types @ error_types @ List.map fst builtin_unions
 
 (* No type of a program has the name of a built-in, even of one it never imports. Output, Input, Random and
@@ -4009,7 +4156,7 @@ let a_type n = if List.mem n builtin_types then " type" else ""
 (* These are declared like a program's own types, so it can add functions to them. *)
 let () =
   let declared =
-    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Port"; "Url"; "UrlPath"; "UrlScheme"; "Tcp"; "SqlDirection"; "FormFile" ]
+    [ "Rounding"; "IntegerFormat"; "ByteOrder"; "Base64Format"; "FileSizeUnit"; "DurationUnit"; "HttpMethod"; "HttpStatus"; "HttpHeader"; "WebSocketText"; "WebSocketBytes"; "WebSocketClose"; "WebSocketRequest"; "Port"; "Url"; "UrlPath"; "UrlScheme"; "Domain"; "Tcp"; "SqlDirection"; "FormFile" ]
     @ List.filter (fun n -> n <> "Instant") date_names
   in
   built_in_type := (fun n -> List.mem n builtin_types || List.mem n importable);
@@ -4042,7 +4189,7 @@ let websocket_message : union_decl =
 
 (* The same for a Tcp, where to connect. *)
 let tcp_types : type_decl list =
-  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "String" "host"; field "Port" "port" ]; field_defaults = []; json_keys = []; sql_names = []; form_names = [] } ]
+  [ { tdname = "Tcp"; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field "Url" "url" ]; field_defaults = []; json_keys = []; sql_names = []; form_names = [] } ]
 
 (* Whether a program imports one of the built-in names starting like this. *)
 let imports_some prefix imports = List.exists (fun (i : import) -> i.from = "vex" && String.starts_with ~prefix i.name) imports
@@ -4064,8 +4211,8 @@ let date_types : type_decl list =
     ]
 
 (* A port, from 1 to 65535, and a URL: every program has them too, and they are checked when
-   they are made. The path of a URL holds its text, which no program reads as a field: it is made
-   from its segments, and segments() gives them back (see keeps_its_text). *)
+   they are made. A URL and its path hold their text, which no program reads as a field: their
+   functions give their parts (see keeps_its_text). *)
 let address_types : type_decl list =
   List.map
     (fun (n, value) -> { tdname = n; tdpos = no_pos; tparams_decl = []; implements = []; fields = [ field value "value" ]; field_defaults = []; json_keys = []; sql_names = []; form_names = [] })
@@ -4075,7 +4222,7 @@ let address_types : type_decl list =
 let is_given_type n = List.exists (fun d -> d.tdname = n) (date_types @ address_types)
 
 (* Whether the only field of this type is for vexc alone. *)
-let keeps_its_text n = n = "UrlPath"
+let keeps_its_text n = n = "Url" || n = "UrlPath"
 
 (* The message() of those that are errors: a text, with fields of the error inside. *)
 let date_messages : func list =
@@ -4195,6 +4342,9 @@ let tcp_client = T_user ("Tcp", [])
 let websocket_handler = T_func (true, [ ("socket", T_web_socket) ], T_user ("WebSocketClose", []))
 
 (* What HttpServer(...) takes. *)
+let url_params =
+  [ ("scheme", T_enum "UrlScheme"); ("base", T_string); ("domain", T_maybe (T_enum "Domain")); ("port", T_maybe t_port); ("path", t_url_path); ("query", T_map (T_string, T_string)) ]
+
 let http_server_params =
   [ ("port", t_port); ("origins", T_list t_url); ("open_to_every_site", T_list t_url_path); ("max_connections", T_integer); ("max_body_size", T_file_size);
     ("header_timeout", T_duration); ("stop_timeout", T_duration) ]
@@ -4641,6 +4791,7 @@ let methods =
     (T_enum "Timezone", "name", [], T_string);
     (* ISO 8601: "2026-12-28", "09:30:00.250000", and with both, "2026-12-28T09:30:00", which
        is an instant once followed by Z or by an offset like +01:00. *)
+    (T_string, "to_url", [], T_result (t_url, T_error "InvalidUrlError"));
     (T_string, "to_date", [], T_result (t_date, T_error "ConversionError"));
     (T_string, "to_time", [], T_result (t_time, T_error "ConversionError"));
     (T_string, "to_date_time", [], T_result (t_date_time, T_error "ConversionError"));
@@ -4726,6 +4877,8 @@ let methods =
    with the connection to keep. limit is a number that goes with it. *)
 let library_methods =
   [
+    (* Where a PostgreSqlConnection connects: only a postgresql:// with no path is one. *)
+    (t_url, "connect_postgresql", [ ("within", T_duration) ], T_async (T_result (T_tcp_connection, T_union "TcpConnectError")));
     (T_sql_pool, "take", [ ("within", T_duration) ], T_async (T_result (T_sql_place, T_error "TimeoutError")));
     (T_sql_place, "connection", [], T_maybe T_tcp_connection);
     (T_sql_place, "limit", [], T_integer);
@@ -4768,6 +4921,9 @@ let library_methods =
     (T_integer, "decreased", [ ("by", T_integer) ], T_integer);
   ]
 
+(* The functions that code written there can call. *)
+let methods_at pos = if in_library pos then methods @ library_methods else methods
+
 (* The texts that String's own functions give, since a backslash is a plain character:
    String.line_break() is the line break of a multi-line text, on every system. *)
 let string_constants = [ ("line_break", "\n"); ("carriage_return", "\r"); ("tab", "\t") ]
@@ -4782,7 +4938,7 @@ let static_functions = function
   | "Random" -> [ "integer"; "decimal"; "boolean"; "bytes"; "pick"; "shuffle" ]
   | "Test" -> [ "run" ]
   | "Assert" -> [ "true"; "false"; "equal"; "fail" ]
-  | "Path" | "Url" -> [ "from_parts" ]
+  | "Path" -> [ "from_parts" ]
   | "UrlPath" -> [ "root" ]
   | "Bytes" -> [ "from_integers" ]
   | "String" -> List.map fst string_constants
@@ -5519,7 +5675,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
   List.iter
     (fun (n, vs) -> Hashtbl.add u.enums n { uname = n; upos = no_pos; uparams = []; members = []; variants = List.map (fun v -> (v, no_pos)) vs; uimplements = [] })
     (List.map (fun (n, units) -> (n ^ "Unit", List.map fst units)) quantities
-    @ [ ("IntegerFormat", List.map fst integer_formats); ("ByteOrder", byte_orders); ("Base64Format", List.map fst base64_formats); ("UrlScheme", List.map fst url_schemes); ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
+    @ [ ("IntegerFormat", List.map fst integer_formats); ("ByteOrder", byte_orders); ("Base64Format", List.map fst base64_formats); ("UrlScheme", List.map fst url_schemes); ("Domain", List.map fst (Lazy.force domains)); ("HttpMethod", List.map fst http_methods); ("HttpStatus", List.map (fun (v, _, _) -> v) http_statuses); ("HttpHeader", List.map fst http_headers);
         ("Month", months); ("Weekday", weekdays); ("PeriodUnit", period_units); ("Timezone", List.map (fun z -> z.z_variant) (Lazy.force timezones)) ]);
   u
 
@@ -6112,7 +6268,10 @@ let field_type u pos t f =
            (if n = "SqlQuery" || n = "SqlChange" then " sql() gives its text." else ""))
   | T_user (n, _) when keeps_its_text n ->
       fail pos
-        (if f = "segments" then "segments is a function of a UrlPath, not a field. Write it with (): path.segments()"
+        (if n = "Url" then
+           if List.mem f [ "scheme"; "host"; "port"; "path"; "query" ] then sprintf "%s is a function of a Url, not a field. Write it with (): url.%s()" f f
+           else "A Url has no fields to read. Its functions give its parts, like url.host(), and to_string() gives its text."
+         else if f = "segments" then "segments is a function of a UrlPath, not a field. Write it with (): path.segments()"
          else "A UrlPath has no fields to read. segments() gives what is between its \"/\", and to_string() its text.")
   | _ ->
   match declared u t with
@@ -6133,6 +6292,10 @@ let field_type u pos t f =
 
 let is_result = function T_result _ -> true | _ -> false
 
+(* The functions of a String that read it: see Texts read while compiling. *)
+let text_readers =
+  [ "to_url"; "to_date"; "to_time"; "to_date_time"; "to_instant"; "to_timezone"; "to_path"; "to_integer"; "to_float"; "to_decimal"; "parse_hex"; "parse_base64" ]
+
 (* A value written in the code: a constructor given only these is checked at compile time.
    What holds others, like a list, an Entry or a Result, is one when they all are. Some can
    change later, like a Stop or a WebSocketRoom, but every run makes the same new one, and
@@ -6152,6 +6315,8 @@ and computed ?(constants = false) ?(left_out = fun _ -> []) (e : expr) : expr op
   | Variant (_, _, held) -> Option.bind held computed
   (* The path "/", which has no other way to be written. *)
   | Static ("UrlPath", "root", []) -> None
+  (* A text read while compiling, like "1990-02-28".to_date(). *)
+  | Method (({ desc = Text _; _ } as text), m, args) when List.mem m text_readers && computed text = None -> List.find_map (fun a -> computed a.value) args
   (* A value of a type, built from literals: Size(width = 1) or Size { width = 1 }. A Test
      holds a function. *)
   | (Call (n, args) | Construct (n, args)) when is_upper n.[0] && n <> "Test" ->
@@ -6185,6 +6350,12 @@ let checked_already (e : Typed.expr) =
   match e.desc with
   | Typed.New call when is_result call.callee.ret && not (is_result e.ty) ->
       Some (call.callee.of_type, "Every argument is written in the code, so the compiler already checked this value: it cannot fail.")
+  | _ -> None
+
+(* The same for a text read while compiling. *)
+let read_already (e : expr) =
+  match e.desc with
+  | Method (_, m, _) when List.mem m text_readers && is_literal e -> Some "This text is written in the code, so the compiler already read it: it cannot fail."
   | _ -> None
 
 (* The matches whose value is the value of e: e itself, and those its arms give. *)
@@ -6398,10 +6569,10 @@ let how_made u n =
   | "Boolean" -> "Write Boolean.True or Boolean.False."
   | "Instant" -> "The clock gives one: Clock.now(). A text too: \"2026-12-28T09:30:00Z\".to_instant()."
   | "Stopwatch" -> "The clock starts one: Clock.stopwatch()."
-  | "Url" -> "Build one with its text, Url(value = \"https://example.com/books\"), or with its parts, Url.from_parts(...)."
+  | "Url" -> "Read one from its text, \"https://example.com/books\".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = \"example\", domain = Maybe.Some(value = Domain.Com))."
   | "UrlPath" -> "Build one with its segments, UrlPath(segments = [\"books\", \"new\"]). The path \"/\" is UrlPath.root()."
   | "Tls" -> "Tls.system() trusts the certificates that the computer trusts, and Tls.trusting(certificates = ...) only those of a text."
-  | "TcpConnection" -> "A Tcp opens one: Tcp(host = \"localhost\", port = Port(value = 6379)).connect(within = ...)."
+  | "TcpConnection" -> "A Tcp opens one: Tcp(url = \"tcp://localhost:6379\".to_url()).connect(within = ...)."
   | "Maybe" -> "Write Maybe.Some(value = ...) or Maybe.None."
   | "Result" -> "Write Result.Ok(value = ...) or Result.Error(value = ...)."
   | "List" -> "A list is written with its items, like [1, 2], or List<Integer>() when it is empty."
@@ -6426,7 +6597,7 @@ let how_made u n =
   | "SqlUpdate" -> "It comes after a condition: books.where(condition = ...).set(column = ..., value = ...)."
   | "SqlQuery" -> "A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = \"...\", values = [...])."
   | "PostgreSqlConnection" ->
-      "Build one with PostgreSqlConnection(host = \"localhost\", port = Port(value = 5432), database = ..., user = ..., password = ..., tls = Maybe.None, max_connections = 10)."
+      "Build one with PostgreSqlConnection(url = \"postgresql://localhost:5432\".to_url(), database = ..., user = ..., password = ..., tls = Maybe.None, max_connections = 10)."
   | "Sqlite" -> "Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory()."
   | "SqliteTransaction" -> "A database gives one to the function of its transaction: database.transaction(within = ..., with = ...)."
   | "PostgreSqlTransaction" -> "A connection gives one to the function of its transaction: connection.transaction(within = ..., with = ...)."
@@ -6830,20 +7001,179 @@ let check_redirects args =
              it says how many redirects are followed, one after the other, before giving up.")
     args
 
-(* The URL of a request written in the code starts as this request takes it. *)
+(* The URL of a request, or of a Tcp, that is written in the code is one that it takes. *)
 let check_url_scheme request args =
   List.iter
     (fun a ->
       match if a.arg_name = "url" then written_url a.value else None with
-      | Some (url, pos) -> Option.iter (fail pos) (Option.bind (Result.to_option (url_read url)) (url_scheme_wrong request))
+      | Some (url, pos) -> Option.iter (fail pos) (Option.bind (Result.to_option (url_read url)) (url_refused request url))
       | None -> ())
     args
 
 (* A text with a value inside it is not a URL that can be trusted. *)
 let url_with_values =
   "The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.\n\
-   Give the value apart, so that it stays one: Url(value = \"https://example.com\").with_path(path = UrlPath(segments = [\"books\", id])), or with_query(values = ...).\n\
-   When a value is the host, write Url.from_parts(...)."
+   Give the value apart, so that it stays one: \"https://example.com\".to_url().with_path(path = UrlPath(segments = [\"books\", id])), or with_query(values = ...).\n\
+   When a value is the host, write Url(scheme = UrlScheme.Https, base = host)."
+
+(* ---------- Texts read while compiling ----------
+
+   A built-in function that reads a text runs now when the text is written in the code:
+   "1990-02-28".to_date() is a Date, not a Result, and "1990-02-30".to_date() does not compile. The
+   values are those that vexc --run makes, from the same functions. *)
+
+let integer_read text = if number_text false text then Int64.of_string_opt text else None
+
+(* Never -0.0, which Vex does not write. *)
+let float_read text =
+  match if number_text true text then float_of_string_opt text else None with
+  | Some f when Float.is_finite f -> Some (if f = 0.0 then 0.0 else f)
+  | _ -> None
+
+(* The bytes that a text writes with two hexadecimal digits each, in lowercase or in capitals, or
+   none when it holds anything else. *)
+let hex_read text =
+  let digit i = match hex_digit text.[i] with -1 -> raise Exit | n -> n in
+  match if String.length text land 1 = 1 then raise Exit else String.init (String.length text / 2) (fun i -> Char.chr ((digit (2 * i) lsl 4) lor digit ((2 * i) + 1))) with
+  | bytes -> Some bytes
+  | exception Exit -> None
+
+(* The bytes that a text writes in this format of Base64, or none when it holds anything else. *)
+let base64_read format text =
+  let worth = Array.make 256 64 in
+  String.iteri (fun i c -> worth.(Char.code c) <- i) (List.assoc format base64_formats);
+  let digit i = match worth.(Char.code text.[i]) with 64 -> raise Exit | n -> n in
+  let rec without_end most length = if most > 0 && length > 0 && text.[length - 1] = '=' then without_end (most - 1) (length - 1) else length in
+  let read () =
+    let length = String.length text in
+    if format = "Standard" && length land 3 <> 0 then raise Exit;
+    let digits = if format = "Standard" then without_end 2 length else length in
+    let rest = digits land 3 in
+    if rest = 1 then raise Exit;
+    let count = (digits / 4 * 3) + max 0 (rest - 1) in
+    let bytes = Bytes.create count in
+    for group = 0 to ((digits + 3) / 4) - 1 do
+      let digit k = let i = (4 * group) + k in if i < digits then digit i else 0 in
+      let v = (digit 0 lsl 18) lor (digit 1 lsl 12) lor (digit 2 lsl 6) lor digit 3 in
+      for k = 0 to 2 do
+        let i = (3 * group) + k and byte = (v lsr (16 - (8 * k))) land 255 in
+        (* Bits that no byte takes are always 0, or two texts would give the same bytes. *)
+        if i < count then Bytes.set bytes i (Char.chr byte) else if byte <> 0 then raise Exit
+      done
+    done;
+    Bytes.unsafe_to_string bytes
+  in
+  match read () with bytes -> Some bytes | exception Exit -> None
+
+(* Why a text is not a date, for who wrote it. *)
+let date_refusal text =
+  let n = if String.length text = 10 && text.[4] = '-' && text.[7] = '-' then digits_at text else fun _ _ -> -1 in
+  match (n 0 4, n 5 2, n 8 2) with
+  | -1, _, _ | _, -1, _ | _, _, -1 -> "A date is written with its year, its month and its day, like \"1990-02-28\"."
+  | 0, _, _ -> "The years of a Date go from 1 to 9999."
+  | _, month, _ when month < 1 || month > 12 -> sprintf "%d is not a month, which goes from 1 to 12." month
+  | year, month, day -> sprintf "%s %d has no day %d: its days go from 1 to %d." (List.nth months (month - 1)) year day (days_in_month year month)
+
+let time_refusal text =
+  let n = String.length text in
+  let at = if n >= 8 && text.[2] = ':' && text.[5] = ':' && (n = 8 || text.[8] = '.') then digits_at text else fun _ _ -> -1 in
+  match (at 0 2, at 3 2, at 6 2) with
+  | -1, _, _ | _, -1, _ | _, _, -1 -> "A time is written with its hour, its minute and its second, like \"09:30:00\"."
+  | hour, _, _ when hour > 23 -> sprintf "%d is not an hour, which goes from 0 to 23." hour
+  | _, minute, _ when minute > 59 -> sprintf "%d is not a minute, which goes from 0 to 59." minute
+  | _, _, second when second > 59 -> sprintf "%d is not a second, which goes from 0 to 59." second
+  | _ -> "After its dot, a time has one to six digits, like \"09:30:00.25\": more would be dropped."
+
+(* [example] is how such a text is written. *)
+let date_time_refusal ~example text =
+  let n = String.length text in
+  if n < 11 || text.[10] <> 'T' then sprintf "A date and a time have a \"T\" between them, like \"%s\"." example
+  else
+    let date = String.sub text 0 10 in
+    if read_date date = None then date_refusal date else time_refusal (String.sub text 11 (n - 11))
+
+let instant_refusal text =
+  let n = String.length text in
+  let example = "2026-12-28T09:30:00Z" in
+  let ending = sprintf "An instant ends with how far its clocks are from UTC, like \"%s\" or \"2026-12-28T10:30:00+01:00\"." example in
+  let before length = let text = String.sub text 0 length in if read_date_time text = None then date_time_refusal ~example text else "An Instant goes from 0001-01-02 to 9999-12-30 in UTC, so that it has a date in every timezone." in
+  if n > 0 && text.[n - 1] = 'Z' then before (n - 1)
+  else if n > 6 && (text.[n - 6] = '+' || text.[n - 6] = '-') && text.[n - 3] = ':' then
+    let hours = digits_at text (n - 5) 2 and minutes = digits_at text (n - 2) 2 in
+    if hours < 0 || hours > 23 || minutes < 0 || minutes > 59 then ending else before (n - 6)
+  else ending
+
+let integer_refusal text =
+  if number_text false text then "An Integer goes from -9223372036854775808 to 9223372036854775807."
+  else if number_text true text then "An Integer has no dot: to_decimal() or to_float() reads this number."
+  else "An Integer is written with digits only, like \"12\" or \"-12\"."
+
+let hex_refusal text =
+  match String.find_first_index (fun c -> hex_digit c < 0) text with
+  | Some i ->
+      sprintf "%sexadecimal digits go from 0 to 9 and from a to f, with nothing between them."
+        (match text.[i] with c when Char.code c > 32 && Char.code c < 127 && c <> '"' -> sprintf "It holds \"%c\": h" c | _ -> "H")
+  | None -> sprintf "Each byte is written with two hexadecimal digits, and this text has %d." (String.length text)
+
+let base64_refusal format text =
+  let other = if format = "Standard" then "Url" else "Standard" in
+  if base64_read other text <> None then sprintf "It is written in the other format: Base64Format.%s." other
+  else if format = "Standard" then "Base64Format.Standard has letters, digits, \"+\" and \"/\", in groups of 4 characters. The last group can end with \"=\"."
+  else "Base64Format.Url has letters, digits, \"-\" and \"_\", with no \"=\" at its end."
+
+(* The text that is written there, when no value is inside it. *)
+let written_text (parts : Typed.part list) =
+  List.fold_left (fun text part -> match (text, part) with Some text, Typed.Lit more -> Some (text ^ more) | _ -> None) (Some "") parts
+
+(* What a function of text_readers makes of a text written in the code, with its arguments. None
+   when it cannot be known now, since its format is in a variable. *)
+let read_now (pos : pos) text m (args : Typed.arg list) : (Typed.desc * ty) option =
+  let value t desc : Typed.expr = { desc; ty = t; pos; last_use = false } in
+  let record n t fields = (Typed.Record (n, List.map (fun (f, v) : Typed.arg -> { arg_name = f; value = v }) fields), t) in
+  let number n = value T_integer (Typed.Int (Int64.of_int n)) and same = value T_string (Typed.Text [ Typed.Lit text ]) in
+  let date (year, month, day) =
+    record "Date" t_date [ ("year", number year); ("month", value (T_enum "Month") (Typed.Variant ("Month", List.nth months (month - 1), None))); ("day", number day) ]
+  in
+  let time (hour, minute, second, microsecond) =
+    record "Time" t_time [ ("hour", number hour); ("minute", number minute); ("second", number second); ("microsecond", number microsecond) ]
+  in
+  let made what read why = match read with Some made -> Some made | None -> fail pos (sprintf "This text is not %s.\n%s" what (why text)) in
+  let bytes what read why = made what (Option.map (fun b -> (Typed.Bytes_lit b, T_bytes)) read) why in
+  match m with
+  | "to_url" -> ( match url_read text with Ok _ -> Some (record "Url" t_url [ ("value", same) ]) | Error why -> fail pos why)
+  | "to_date" -> made "a Date" (Option.map date (read_date text)) date_refusal
+  | "to_time" -> made "a Time" (Option.map time (read_time text)) time_refusal
+  | "to_date_time" ->
+      let both (d, t) =
+        let of_ty (desc, ty) = value ty desc in
+        record "DateTime" t_date_time [ ("date", of_ty (date d)); ("time", of_ty (time t)) ]
+      in
+      made "a DateTime" (Option.map both (read_date_time text)) (date_time_refusal ~example:"2026-12-28T09:30:00")
+  | "to_instant" -> made "an Instant" (Option.map (fun n -> (Typed.Instant_lit n, T_instant)) (read_instant text)) instant_refusal
+  | "to_timezone" ->
+      let all = Lazy.force timezones in
+      let found = List.find_opt (fun z -> z.z_name = text) all in
+      if found = None then
+        fail pos (did_you_mean text (List.map (fun z -> z.z_name) all) "This text is not the name of a Timezone. It is written as in the IANA database, like \"Europe/Paris\".");
+      Option.map (fun z -> (Typed.Variant ("Timezone", z.z_variant, None), T_enum "Timezone")) found
+  | "to_path" ->
+      if not (path_valid text) then fail pos (path_refusal text);
+      Some (Typed.Make ("Path", [ { arg_name = "value"; value = same } ]), T_path)
+  | "to_integer" -> made "an Integer" (Option.map (fun n -> (Typed.Int n, T_integer)) (integer_read text)) integer_refusal
+  | "to_float" ->
+      made "a Float"
+        (Option.map (fun f -> (Typed.Float f, T_float)) (float_read text))
+        (fun text -> if number_text true text then "This number is too large for a Float." else "A Float is written with digits, like \"2.5\" or \"-12\".")
+  | "to_decimal" -> (
+      match decimal_of_text text with
+      | Ok (d, scale) -> Some (Typed.Decimal_lit (d, scale), T_decimal)
+      | Error why -> fail pos ("This text is not a Decimal.\n" ^ if number_text true text then why else "A Decimal is written with digits, like \"2.50\" or \"-12\"."))
+  | "parse_hex" -> bytes "hexadecimal" (hex_read text) hex_refusal
+  | "parse_base64" -> (
+      match args with
+      | [ { value = { desc = Typed.Variant (_, format, None); _ }; _ } ] -> bytes ("in Base64Format." ^ format) (base64_read format text) (base64_refusal format)
+      | _ -> None)
+  | _ -> None
 
 (* ---------- The segments of a UrlPath written in the code ----------
 
@@ -7051,6 +7381,7 @@ let built_in_defaults =
              ("stop_timeout", seconds);
            ] );
          ("Time", [ ("microsecond", "0") ]);
+         ("Url", [ ("domain", "Maybe.None"); ("port", "Maybe.None"); ("path", "UrlPath.root()"); ("query", "Map<String, String>()") ]);
          ("Channel.receive", [ ("within", seconds) ]);
          ("Sender.send", [ ("within", seconds) ]);
          ("WebSocket.receive", [ ("within", "Duration(value = 1, unit = DurationUnit.Hours)") ]);
@@ -7315,9 +7646,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       match v.desc with
       | Text ([] | [ Lit _ ]) ->
           let text = match v.desc with Text [ Lit t ] -> t | _ -> "" in
-          if not (path_valid text) then
-            fail v.pos
-              (sprintf "\"%s\" is not a valid path: a path is not empty, and none of its parts is empty, so it has no \"//\" and does not end with \"/\"." text);
+          if not (path_valid text) then fail v.pos (path_refusal text);
           (Typed.Make ("Path", as_written args [ ("value", typed v.pos T_string (Typed.Text [ Typed.Lit text ])) ]), T_path)
       | _ ->
           let shown = match v.desc with Var x -> x | _ -> "value" in
@@ -7346,7 +7675,8 @@ and infer_desc ctx env e : Typed.desc * ty =
       let t = if n = "Duration" then T_duration else T_file_size in
       let made = Typed.Make (n, check_args ctx env e n [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args) in
       match (List.find (fun a -> a.arg_name = "value") args, List.find (fun a -> a.arg_name = "unit") args) with
-      | { value = { desc = Int value; _ }; _ }, { value = { desc = Variant (_, unit, None); _ }; _ } -> (
+      | { value; _ }, { value = { desc = Variant (_, unit, None); _ }; _ } when written_integer value <> None -> (
+          let value = Option.get (written_integer value) in
           let written = sprintf "%s(value = %Ld, unit = %sUnit.%s)" n value n unit in
           match quantity_error n value unit with
           | None -> (made, t)
@@ -7366,7 +7696,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       let t = T_user (n, []) in
       let fields = Hashtbl.find ctx.unions.fields_of n in
       let given = check_args ~default:(built_in_defaults_for ctx e n fields) ctx env e n fields args in
-      let written = List.filter_map (fun a -> match a.value.desc with Int v -> Some (a.arg_name, v) | Variant (_, v, None) -> Some (a.arg_name, Int64.of_int (variant_tag ctx.unions (match a.arg_name with "month" -> "Month" | _ -> "PeriodUnit") v)) | _ -> None) args in
+      let written = List.filter_map (fun a -> match a.value.desc with Variant (_, v, None) -> Some (a.arg_name, Int64.of_int (variant_tag ctx.unions (match a.arg_name with "month" -> "Month" | _ -> "PeriodUnit") v)) | _ -> Option.map (fun v -> (a.arg_name, v)) (written_integer a.value)) args in
       if List.length written < List.length args then
         (Typed.Make (n, given), T_result (t, T_error (match n with "Date" -> "InvalidDateError" | "Time" -> "InvalidTimeError" | "Port" -> "InvalidPortError" | _ -> "NegativePeriodError")))
       else
@@ -7397,18 +7727,17 @@ and infer_desc ctx env e : Typed.desc * ty =
             | "Time" -> "Time(hour = 9, minute = 30, second = 0)"
             | "Port" -> "Port(value = 8080)"
             | _ -> "Period(value = 1, unit = PeriodUnit.Months)"))
-  (* A URL: the same, and one written in the code has no value inside. *)
+  (* A whole URL is a text that is read. *)
+  | Call ("Url", [ { arg_name = "value"; value; _ } ]) | Construct ("Url", [ { arg_name = "value"; value; _ } ]) ->
+      fail e.pos (sprintf "A whole URL is a text that is read, so write: %s.to_url()" (written_value value))
+  | Construct ("Url", _) -> fail e.pos ("A Url checks its parts, so it is not built with { }. " ^ how_made ctx.unions "Url")
+  (* Its text, when every part is written in the code. *)
   | Call ("Url", args) -> (
-      let given = check_args ctx env e "Url" [ ("value", T_string) ] args in
-      match args with
-      | [ { value = { desc = Text parts; pos }; _ } ] -> (
-          match parts with
-          | [] | [ Lit _ ] ->
-              Result.iter_error (fail pos) (url_read (match parts with [ Lit text ] -> text | _ -> ""));
-              (Typed.Record ("Url", given), t_url)
-          | _ -> fail pos url_with_values)
-      | _ -> (Typed.Make ("Url", given), T_result (t_url, T_error "InvalidUrlError")))
-  | Construct ("Url", _) -> fail e.pos "Url checks its values, so build it with Url(...), like Url(value = \"https://example.com/books\")."
+      let given = check_args ~default:(built_in_defaults_for ctx e "Url" url_params) ctx env e "Url" url_params args in
+      check_parts args;
+      match written_parts args with
+      | Some url -> (Typed.Record ("Url", [ { arg_name = "value"; value = typed e.pos T_string (Typed.Text [ Typed.Lit url ]) } ]), t_url)
+      | None -> (Typed.Make ("Url", given), T_result (t_url, T_error "InvalidUrlError")))
   (* The path of a URL never fails: only what is written in the code is refused. *)
   | Call ("UrlPath", args) ->
       List.iter (fun a -> if a.value.desc = List_lit [] then fail a.value.pos no_segment) args;
@@ -7425,7 +7754,8 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Call ("TcpConnection", _) -> fail e.pos ("A TcpConnection is not made with values. " ^ how_made ctx.unions "TcpConnection")
   (* Where to connect. *)
   | (Call ("Tcp", args) | Construct ("Tcp", args)) when Hashtbl.mem ctx.unions.types "Tcp" ->
-      let fields = check_args ctx env e "Tcp" [ ("host", T_string); ("port", t_port) ] args in
+      let fields = check_args ctx env e "Tcp" [ ("url", t_url) ] args in
+      check_url_scheme "Tcp" args;
       (Typed.Record ("Tcp", fields), tcp_client)
   (* An HTTP server's settings. *)
   | Call ("HttpServer", args) ->
@@ -7685,12 +8015,6 @@ and infer_desc ctx env e : Typed.desc * ty =
       | _ -> fail e.pos (sprintf "%s has no function \"%s\" written this way." shown m))
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.types n ->
       fail e.pos (through_its_type n)
-  (* A URL whose host is known only while running: the host may be none, so it is a Result. *)
-  | Static ("Url", "from_parts", args) ->
-      built_in ctx env e "Url" "from_parts"
-        [ ("scheme", T_enum "UrlScheme"); ("host", T_string); ("port", T_maybe t_port); ("path", T_list T_string); ("query", T_map (T_string, T_string)) ]
-        args
-        (T_result (t_url, T_error "InvalidUrlError"))
   | Static ("UrlPath", "root", args) -> built_in ctx env e "UrlPath" "root" [] args t_url_path
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.enums n -> fail e.pos (Option.get (no_new ctx.unions n))
   | Static (n, m, _) when (Hashtbl.mem ctx.unions.types n || Hashtbl.mem ctx.unions.enums n) && not (is_upper m.[0]) ->
@@ -8066,8 +8390,8 @@ and infer_desc ctx env e : Typed.desc * ty =
           let (_ : string -> expr) = named_args e.pos (target ^ ".message") [] args in
           on_value ([], T_string)
       (* The functions built in for these types, like status.code() or date.weekday(). *)
-      | T_enum _ | T_user _ when List.exists (fun (r, name, _, _) -> r = t && name = m) methods ->
-          let _, _, params, ret = List.find (fun (r, name, _, _) -> r = t && name = m) methods in
+      | T_enum _ | T_user _ when List.exists (fun (r, name, _, _) -> r = t && name = m) (methods_at e.pos) ->
+          let _, _, params, ret = List.find (fun (r, name, _, _) -> r = t && name = m) (methods_at e.pos) in
           (match args with
            | [ { arg_name = "value"; value = { desc = Text _; _ } as text } ] when t = t_url_path && m = "starts_with" ->
                ignore (infer ctx env text);
@@ -8123,7 +8447,7 @@ and infer_desc ctx env e : Typed.desc * ty =
           let call, ret = call_function ctx env e f (target ^ "." ^ m) args in
           (Typed.Call { call with receiver = Some value }, ret)
       | None ->
-      let available = List.filter (fun (rt, _, _, _) -> rt = t) (if in_library e.pos then methods @ library_methods else methods) in
+      let available = List.filter (fun (rt, _, _, _) -> rt = t) (methods_at e.pos) in
       match List.find_opt (fun (_, name, _, _) -> name = m) available with
       | Some (_, _, params, result) ->
           let given = check_args ~default:(built_in_defaults_for ctx e (show_ty t ^ "." ^ m) params) ctx env e (target ^ "." ^ m) params args in
@@ -8139,7 +8463,15 @@ and infer_desc ctx env e : Typed.desc * ty =
           if t = T_web_socket && m = "close" then check_close_args args;
           if t = T_http_request && m = "with_redirects" then check_redirects args;
           if t = T_tcp_connection then check_received args;
-          on_value (given, result)
+          let read =
+            match value.desc with
+            | Typed.Text parts when t = T_string && List.mem m text_readers -> (
+                match written_text parts with
+                | Some text -> read_now receiver.pos text m given
+                | None -> if m = "to_url" then fail receiver.pos url_with_values else None)
+            | _ -> None
+          in
+          Option.value ~default:(on_value (given, result)) read
       | None when available = [] -> (
           match t with
           | T_oneof (n, _) ->
@@ -8354,7 +8686,8 @@ and infer_desc ctx env e : Typed.desc * ty =
       | T_async _ ->
           fail inner.pos "This call is async and is never awaited, so it never runs. Write: try await ..."
       | t ->
-          let checked = match checked_already tried with Some (_, why) -> "\n" ^ why ^ " Remove 'try'." | None -> "" in
+          let why = match checked_already tried with Some (_, why) -> Some why | None -> read_already inner in
+          let checked = match why with Some why -> "\n" ^ why ^ " Remove 'try'." | None -> "" in
           fail inner.pos (sprintf "Only a Result can be tried, but this is %s.%s" (show_ty t) checked))
   | Match (scrutinee, arms) ->
       let x = check_match ctx env e scrutinee arms None in
@@ -8392,6 +8725,7 @@ and postgresql_made ctx env (e : expr) args : Typed.desc * ty =
   let n = "PostgreSqlConnection" in
   let fields = List.filter (fun (f, _) -> f <> "pool") (Hashtbl.find ctx.unions.fields_of n) in
   let given = check_args ctx env e n fields args in
+  check_url_scheme n args;
   let places =
     List.find_map
       (fun a ->
@@ -8874,10 +9208,10 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
           fail e.pos
             (match e.desc with
              | Text ([] | [ Lit _ ]) ->
-                 sprintf "Expected Url, but this is a String. Texts are never converted: write Url(value = %s)"
+                 sprintf "Expected Url, but this is a String. Texts are never converted: write %s.to_url()"
                    (Option.value ~default:"..." (quoted (match e.desc with Text [ Lit text ] -> text | _ -> "")))
              | Text _ -> "Expected Url, but this is a String.\n" ^ url_with_values
-             | _ -> sprintf "Expected Url, but this is a String. Url(value = %s) checks it, and gives an error when it is not a URL." (written_value e))
+             | _ -> sprintf "Expected Url, but this is a String. %s.to_url() reads it, or gives an error." (written_value e))
       | T_string, _ when expected = t_url_path -> fail e.pos (path_of_text ~is_text:(shows_text ctx env) e)
       | T_integer, T_enum "Month" ->
           fail e.pos
@@ -8887,7 +9221,9 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
       | T_string, _ when is_iso expected || expected = T_enum "Timezone" ->
           let read = match expected with T_user ("DateTime", _) -> "to_date_time" | t -> "to_" ^ String.lowercase_ascii (show_ty t) in
           fail e.pos
-            (sprintf "Expected %s, but this is a String. Texts are never converted: text.%s() reads one, or gives an error." (show_ty expected) read)
+            (match e.desc with
+             | Text [ Lit text ] when quoted text <> None -> sprintf "Expected %s, but this is a String. Texts are never converted: write \"%s\".%s()" (show_ty expected) text read
+             | _ -> sprintf "Expected %s, but this is a String. Texts are never converted: text.%s() reads one, or gives an error." (show_ty expected) read)
       | T_integer, T_float when (match e.desc with Int _ -> true | _ -> false) ->
           fail e.pos
             (sprintf "Expected Float, but this is an Integer. Numbers are never converted: write %s.0"
@@ -8897,6 +9233,10 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
           fail e.pos
             (sprintf "Expected %s, but this is %s.\n%s Write the type %s, and use it without 'match' or 'try'.\nWhere a Result is needed, write: Result.Ok(value = %s(...))"
                (show_full u expected) (show_full u t) why (show_full u t) n)
+      | _, T_result (v, _) when subtype u t v && read_already e <> None ->
+          fail e.pos
+            (sprintf "Expected %s, but this is %s.\n%s Write the type %s, and use it without 'match' or 'try'.\nWhere a Result is needed, write: Result.Ok(value = ...)"
+               (show_full u expected) (show_full u t) (Option.get (read_already e)) (show_full u t))
       | _, T_result (v, _)
         when subtype u t v && (match e.desc with Call (n, _) -> is_upper n.[0] && not (List.mem n [ "Symbol"; "Bytes"; "Decimal" ]) | _ -> false) ->
           fail e.pos
@@ -9092,6 +9432,12 @@ and check_match ctx env e scrutinee arms expected : Typed.expr =
        fail scrutinee.pos
          (sprintf "This is %s, not a Result, so Result.Ok and Result.Error cannot match it.\n%s Use it without 'match', like: variable %s: %s = %s(...)"
             (show_ty st) why (snake_of n) (show_ty st) n)
+   | None when (match st with T_result _ -> false | _ -> true) && List.exists (fun a -> match a.pattern with P_variant ("Result", _) -> true | _ -> false) arms ->
+       Option.iter
+         (fun why ->
+           fail scrutinee.pos
+             (sprintf "This is %s, not a Result, so Result.Ok and Result.Error cannot match it.\n%s Use it without 'match'." (with_article (show_ty st)) why))
+         (read_already scrutinee)
    | _ -> ());
   if List.exists (fun a -> match a.pattern with P_type n -> is_cursor n | P_variant (n, v) -> is_cursor n || is_cursor v) arms then
     raise (Reached (ctx, env, !type_params, An_arm (st, arms)));
@@ -9477,6 +9823,8 @@ and no_variant u pos n v =
     (did_you_mean v (variants_of u n)
        (if n = "Timezone" then
           sprintf "'Timezone.%s' does not exist. A timezone is a place of the IANA database, without / _ and -, like Timezone.EuropeParis, or Timezone.Utc." v
+        else if n = "Domain" then
+          sprintf "'Domain.%s' does not exist. A domain is what a host ends with, from the list of IANA, with a capital and without \"-\", like Domain.Com." v
         else sprintf "'%s.%s' does not exist. The variants of %s are: %s." n v n (String.concat ", " (variants_of u n))))
 
 (* The arguments of a call must be exactly [names]; gives each name its value. *)
@@ -9863,7 +10211,7 @@ and check_args ?(give = check) ?(default = []) ctx env (e : expr) callee (params
           ((if braces then sprintf "%s { ... } is missing the field \"%s\"." callee n
             else sprintf "The call to \"%s\" is missing the argument \"%s\"." callee n)
           ^ (if callee = "HttpServer" && n = "origins" then
-               "\norigins lists the sites whose pages can send something to this server, its own too, like origins = [Url(value = \"http://localhost:8080\")].\n\
+               "\norigins lists the sites whose pages can send something to this server, its own too, like origins = [\"http://localhost:8080\".to_url()].\n\
                 For a server that only programs call, write origins = List<Url>()."
              else "")
           ^
@@ -13953,17 +14301,6 @@ let path_starts_with ~start path =
   let n = String.length start in
   start = "/" || (String.starts_with ~prefix:start path && (String.length path = n || path.[n] = '/'))
 
-(* Url(value = ...) with a text known only while running. *)
-let make_url text = if Result.is_ok (url_read text) then V_ok (v_url text) else V_error (V_builtin_error "InvalidUrlError")
-
-(* Url.from_parts(...). *)
-let url_from_parts scheme host port path query =
-  if is_host_name host || is_ipv6 host then
-    let host = if is_host_name host then host else "[" ^ host ^ "]" in
-    let port = match port with Some n -> sprintf ":%Ld" n | None -> "" in
-    V_ok (v_url (List.assoc scheme url_schemes ^ "://" ^ host ^ port ^ url_path_of path ^ url_query_of query))
-  else V_error (V_builtin_error "InvalidUrlError")
-
 (* Date(...), Time(...), Period(...) or Port(...) with numbers known only while running. *)
 let make_checked name fields =
   let within f least most = match List.assoc f fields with V_int n -> n >= Int64.of_int least && n <= Int64.of_int most | _ -> failwith f in
@@ -14206,15 +14543,6 @@ exception Returned of value
 exception Again_round of value option * (string * value) list
 exception Tried of value  (* a try met an error: the function gives that error back *)
 
-(* Whether a text reads as a number the way Vex writes one: -12, or 2.5 when decimals
-   are allowed. Same rule as the C runtime's vex_number_text. *)
-let number_text decimals s =
-  let n = String.length s in
-  let digits i = let j = ref i in while !j < n && s.[!j] >= '0' && s.[!j] <= '9' do incr j done; !j in
-  let i = if n > 0 && s.[0] = '-' then 1 else 0 in
-  let j = digits i in
-  j > i && (j = n || (decimals && s.[j] = '.' && (let k = digits (j + 1) in k > j + 1 && k = n)))
-
 (* The same text as the C runtime's vex_float_to_text: 15 significant digits, and always
    a dot, so 200.0 reads "200.0" and not "200". *)
 let float_text f =
@@ -14428,14 +14756,6 @@ let bytes_of_integers a n =
   let bytes = String.init n byte in
   if !wrong then V_error (V_builtin_error "ConversionError") else V_ok (v_bytes bytes)
 
-(* The bytes that a text writes with two hexadecimal digits each, in lowercase or in capitals,
-   or a ConversionError when it holds anything else. *)
-let bytes_of_hex text =
-  let digit i = match text.[i] with '0' .. '9' as c -> Char.code c - 48 | 'a' .. 'f' as c -> Char.code c - 87 | 'A' .. 'F' as c -> Char.code c - 55 | _ -> raise Exit in
-  match if String.length text land 1 = 1 then raise Exit else String.init (String.length text / 2) (fun i -> Char.chr ((digit (2 * i) lsl 4) lor digit ((2 * i) + 1))) with
-  | bytes -> V_ok (v_bytes bytes)
-  | exception Exit -> V_error (V_builtin_error "ConversionError")
-
 (* Base64, as in the C runtime (see src/runtime/base64.c). *)
 let base64_of format bytes =
   let digits = List.assoc format base64_formats and length = String.length bytes in
@@ -14452,33 +14772,6 @@ let base64_of format bytes =
     digit_of (i + 2) 0
   done;
   Buffer.contents text
-
-(* The bytes that a text writes this way, or none when it holds anything else. *)
-let base64_read format text =
-  let worth = Array.make 256 64 in
-  String.iteri (fun i c -> worth.(Char.code c) <- i) (List.assoc format base64_formats);
-  let digit i = match worth.(Char.code text.[i]) with 64 -> raise Exit | n -> n in
-  let rec without_end most length = if most > 0 && length > 0 && text.[length - 1] = '=' then without_end (most - 1) (length - 1) else length in
-  let read () =
-    let length = String.length text in
-    if format = "Standard" && length land 3 <> 0 then raise Exit;
-    let digits = if format = "Standard" then without_end 2 length else length in
-    let rest = digits land 3 in
-    if rest = 1 then raise Exit;
-    let count = (digits / 4 * 3) + max 0 (rest - 1) in
-    let bytes = Bytes.create count in
-    for group = 0 to ((digits + 3) / 4) - 1 do
-      let digit k = let i = (4 * group) + k in if i < digits then digit i else 0 in
-      let v = (digit 0 lsl 18) lor (digit 1 lsl 12) lor (digit 2 lsl 6) lor digit 3 in
-      for k = 0 to 2 do
-        let i = (3 * group) + k and byte = (v lsr (16 - (8 * k))) land 255 in
-        (* Bits that no byte takes are always 0, or two texts would give the same bytes. *)
-        if i < count then Bytes.set bytes i (Char.chr byte) else if byte <> 0 then raise Exit
-      done
-    done;
-    Bytes.unsafe_to_string bytes
-  in
-  match read () with bytes -> Some bytes | exception Exit -> None
 
 (* SHA-256, as in the C runtime (see src/runtime/sha256.c). An int has 63 bits on a computer and
    32 in a browser, so it counts with Int32, which is the same in both. *)
@@ -14746,17 +15039,13 @@ let builtin_method rv m av =
   | V_string a, "to_string" -> V_string a
   | V_string a, "to_symbols" -> list_of (fun r -> V_symbol r) (symbols_of a)
   | V_string a, "to_bytes" -> v_bytes a
-  | V_string a, "parse_hex" -> bytes_of_hex a
-  | V_string a, "parse_base64" -> (
-      match base64_read (enum_arg av "format") a with Some bytes -> V_ok (v_bytes bytes) | None -> V_error (V_builtin_error "ConversionError"))
-  | V_string a, "to_integer" -> (
-      match if number_text false a then Int64.of_string_opt a else None with
-      | Some n -> V_ok (V_int n)
+  | V_string a, ("parse_hex" | "parse_base64") -> (
+      match if m = "parse_hex" then hex_read a else base64_read (enum_arg av "format") a with
+      | Some bytes -> V_ok (v_bytes bytes)
       | None -> V_error (V_builtin_error "ConversionError"))
-  | V_string a, "to_float" -> (
-      match if number_text true a then float_of_string_opt a else None with
-      | Some f when Float.is_finite f -> V_ok (V_float (if f = 0.0 then 0.0 else f))
-      | _ -> V_error (V_builtin_error "ConversionError"))
+  | V_string a, "to_integer" -> ( match integer_read a with Some n -> V_ok (V_int n) | None -> V_error (V_builtin_error "ConversionError"))
+  | V_string a, "to_float" -> ( match float_read a with Some f -> V_ok (V_float f) | None -> V_error (V_builtin_error "ConversionError"))
+  | V_string a, "to_url" -> if Result.is_ok (url_read a) then V_ok (v_url a) else V_error (V_builtin_error "InvalidUrlError")
   | V_string a, "to_decimal" -> (
       match decimal_of_text a with
       | Ok (d, s) -> V_ok (V_decimal (d, s))
@@ -15578,7 +15867,7 @@ let has_await = holds (fun e -> match e.desc with Await _ -> true | _ -> false)
 (* Whether evaluating e may run code: a call of any kind, or a match. *)
 let rec runs_code e =
   match e.desc with
-  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Nothing_value | Text _ | Var _ | Empty | Lambda _ -> false
+  | Int _ | Float _ | Decimal_lit _ | Symbol_lit _ | Bytes_lit _ | Instant_lit _ | Nothing_value | Text _ | Var _ | Empty | Lambda _ -> false
   | Field _ | Boxed _ | Widened _ | Variant _ | List_lit _ -> List.exists runs_code (parts e)
   | _ -> true
 
@@ -16221,6 +16510,9 @@ let first_time out name =
 (* What out.written says of a timezone the program names: see timezones_c. *)
 let timezone_used variant = "timezone " ^ variant
 
+(* The same of a domain: see domains_c. *)
+let domain_used variant = "domain " ^ variant
+
 (* A C variable no other has the name of. *)
 let fresh_name out =
   out.temporaries <- out.temporaries + 1;
@@ -16388,6 +16680,7 @@ let common_types out =
       T_result (t_port, T_error "InvalidPortError");
       T_result (t_url, T_error "InvalidUrlError");
       T_enum "UrlScheme";
+      T_maybe (T_enum "Domain");
       T_maybe t_port;
       T_result (T_map (T_string, T_string), T_error "DuplicateKeyError");
       (* What the HTTP runtime uses, in every program: it is only there when it is used. *)
@@ -16551,6 +16844,7 @@ and show_fn out t =
         in
         sprintf "  switch (a.type) {\n%s  }\n  return VEX_TEXT(\"\");\n" (String.concat "" cases)
     | _ when t = t_url_path -> "  return vex_UrlPath_shown(a);\n"
+    | _ when t = t_url -> sprintf "  return %s;\n" (concat [ show out T_string "a.f_value"; "VEX_TEXT(\".to_url()\")" ])
     | _ when t = t_port -> sprintf "  return %s;\n" (concat [ c_string "Port(value = "; show out T_integer "a.f_value"; "VEX_TEXT(\")\")" ])
     | T_duration | T_file_size | T_user ("Period", []) ->
         let n = mangle t in
@@ -17272,6 +17566,7 @@ and gen_value fn (e : expr) =
       sprintf "((vex_Decimal){ %s, %d })" (if d = Int64.min_int then "INT64_MIN" else sprintf "INT64_C(%Ld)" d) s
   | Symbol_lit r -> c_string r
   | Bytes_lit b -> sprintf "vex_bytes_of(%d, %s)" (String.length b) (c_literal_of ~bytes:true b)
+  | Instant_lit n -> sprintf "INT64_C(%Ld)" n
   | Text parts -> gen_text fn parts
   | Var name ->
       let t = ty_of fn e in
@@ -17314,7 +17609,7 @@ and gen_value fn (e : expr) =
   | Static (n, m, args) -> gen_static fn e n m args
   | Method (receiver, m, args) -> gen_method fn e receiver m args
   | Variant (n, v, payload) ->
-      if n = "Timezone" then ignore (first_time fn.out (timezone_used v));
+      if n = "Timezone" then ignore (first_time fn.out (timezone_used v)) else if n = "Domain" then ignore (first_time fn.out (domain_used v));
       gen_variant fn e n v payload
   | Widened (inner, _) -> gen_widened fn inner (c_type (ty_of fn e))
   | Boxed (inner, n) -> gen_as_contract fn inner n
@@ -17516,7 +17811,8 @@ and gen_make fn e name args =
       if is_result (ty_of fn e) then gen_call fn (sprintf "vex_%s_of" n) [] [ ("value", T_integer); ("unit", T_enum (n ^ "Unit")) ] args
       else sprintf "((vex_%s){ %s, %s })" n (gen fn (arg "value")) (gen fn (arg "unit"))
   (* Those written in the code are records: see infer_desc. *)
-  | (("Date" | "Time" | "Period" | "Port" | "Url") as n), args -> gen_call fn (sprintf "vex_%s_of" n) [] (Hashtbl.find fn.out.u.fields_of n) args
+  | (("Date" | "Time" | "Period" | "Port") as n), args -> gen_call fn (sprintf "vex_%s_of" n) [] (Hashtbl.find fn.out.u.fields_of n) args
+  | "Url", args -> gen_call fn ~borrow:true "vex_Url_from_parts" [] url_params args
   | "UrlPath", args -> gen_call fn ~borrow:true "vex_UrlPath_of" [] [ ("segments", T_list T_string) ] args
   (* HTTP values: their arguments in written order, given to the runtime, which keeps them. *)
   | "HttpServer", args ->
@@ -17659,10 +17955,6 @@ and gen_static fn e n m args =
       let l = fresh fn and r = fresh fn in
       sprintf "({ vex_List_String %s = %s; __auto_type %s = vex_path_from_parts(%s.length, (const char **)%s.items); %s%s; })" l
         (gen fn a.value) r l l (release fn (T_list T_string) l) r
-  | "Url", "from_parts", args ->
-      gen_call fn ~borrow:true "vex_Url_from_parts" []
-        [ ("scheme", T_enum "UrlScheme"); ("host", T_string); ("port", T_maybe t_port); ("path", T_list T_string); ("query", T_map (T_string, T_string)) ]
-        args
   | "UrlPath", "root", [] -> sprintf "((%s){ VEX_TEXT(\"/\") })" (c_type t_url_path)
   | "Bytes", "from_integers", [ a ] ->
       let l = fresh fn and r = fresh fn in
@@ -18353,7 +18645,7 @@ and frame_call fn (call : expr) =
       | T_tcp_connection, _ -> true
       | T_sql_pool, "take" -> true
       | T_sqlite "SqliteFile", "run" | T_sqlite "SqliteTurn", ("begin" | "end") -> true
-      | t, "connect" -> t = tcp_client
+      | t, ("connect" | "connect_postgresql") -> t = tcp_client || t = t_url
       | _, m -> m = "open")
   | _ -> false
 
@@ -18744,6 +19036,11 @@ let timezones_c out ~all =
     most
     (String.concat "" (List.map (fun (i, z) -> sprintf "  { %d, %s, %s },\n" i (c_literal z.z_name) (c_literal z.z_clocks)) zones))
 
+(* What each domain that a URL can be given is written like, by the tag of its variant. *)
+let domains_c out ~all =
+  let named = List.mapi (fun i (variant, name) -> if all || Hashtbl.mem out.written (domain_used variant) then sprintf ", [%d] = %s" (i + 1) (c_literal name) else "") (Lazy.force domains) in
+  sprintf "\n/* The domains, by their tag. */\nstatic const char *const vex_domains[] = { 0%s };\n" (String.concat "" named)
+
 (* The C of the program: its own, and what it needs of the runtime. *)
 let with_runtime out =
   (* The names the program's own C holds, to leave out the large parts of the runtime at
@@ -18776,6 +19073,7 @@ let with_runtime out =
       (if whole || uses [ "vex_Instant_to_date_time"; "vex_DateTime_to_instant"; "vex_Timezone_name"; "vex_String_to_timezone" ] then
          timezones_c out ~all:(whole || uses [ "vex_String_to_timezone"; "vex_json_of_Timezone" ])
        else "");
+      (if whole || uses [ "vex_Url_from_parts" ] then domains_c out ~all:(whole || uses [ "vex_json_of_Domain" ]) else "");
       runtime_before_loop;
       (if several then several_tasks_runtime ~gives_turns:(uses [ "vex_give_turn" ]) else Runtime.one_task);
       runtime_after_loop;
@@ -21792,20 +22090,21 @@ let tcp_wait fd ~write until =
   Effect.perform (Wait (Socket (fd, write, until, None)));
   steady_time () >= until
 
-(* Tcp.connect(within =). *)
-let tcp_connect host port within =
-  if not !http_network then raise No_network;
-  let until = limit_end within in
-  if host = "" then Error (`Named "HostNotFoundError")
-  else begin
-    if Connections.cardinal !tcp_opened >= !tcp_most then tcp_look ();
-    match http_dial host (Int64.to_int port) until with
-    | Ok fd ->
-        (try Unix.setsockopt fd Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
-        Ok (tcp_new host fd None)
-    | Error "TimeoutError" -> tcp_late "The connection was not open" within "."
-    | Error name -> Error (`Named name)
-  end
+(* Tcp.connect(within =), and the same for a PostgreSqlConnection: request says which. *)
+let tcp_connect request url within =
+  let parts = Result.get_ok (url_parts url) in
+  match url_refused request url parts with
+  | Some why -> Error (`Message (fst url_scheme, why))
+  | None -> (
+      if not !http_network then raise No_network;
+      let until = limit_end within in
+      if Connections.cardinal !tcp_opened >= !tcp_most then tcp_look ();
+      match http_dial parts.p_host parts.p_port until with
+      | Ok fd ->
+          (try Unix.setsockopt fd Unix.TCP_NODELAY true with Unix.Unix_error _ -> ());
+          Ok (tcp_new parts.p_host fd None)
+      | Error "TimeoutError" -> tcp_late "The connection was not open" within "."
+      | Error name -> Error (`Named name))
 
 (* The first task waiting to send gets its turn. *)
 let tcp_next_sender c =
@@ -22304,7 +22603,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_bytes h, "to_integers" ->
         read (2 * h.h_length);
         build ~each:64 h.h_length
-    | V_string s, ("parse_hex" | "parse_base64") -> read (String.length s)
+    | V_string s, ("parse_hex" | "parse_base64" | "to_url") -> read (String.length s)
     | V_bytes h, ("to_sha256" | "to_base64") -> read h.h_length
     | V_bytes h, "to_hmac_sha256" -> read (h.h_length + (bytes_arg av "key").h_length)
     | V_map _, "entries" -> read (size rv); build ~each:144 (size rv)
@@ -22568,6 +22867,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | _ when is_iso t -> Option.get (iso_text v)
     | T_user ("Period", _), V_record (_, fs) -> sprintf "Period(value = %s, unit = %s)" (show T_integer (lookup fs "value")) (show (T_enum "PeriodUnit") (lookup fs "unit"))
     | _ when t = t_port -> sprintf "Port(value = %Ld)" (port_of v)
+    | _ when t = t_url -> show T_string (V_string (url_of v)) ^ ".to_url()"
     | _ when t = t_url_path -> (
         match segments_of (text_of_path v) with
         | [] -> "UrlPath.root()"
@@ -22621,6 +22921,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | Decimal_lit (d, s) -> V_decimal (d, s)
     | Symbol_lit s -> V_symbol s
     | Bytes_lit b -> v_bytes b
+    | Instant_lit n -> V_instant n
     | Text parts ->
         let text = function
           | Lit s -> s
@@ -22815,13 +23116,20 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "File" -> ( match arg "path" with V_path p -> V_file p | _ -> failwith "File")
     | "Directory" -> ( match arg "path" with V_path p -> V_directory p | _ -> failwith "Directory")
     | "Duration" | "FileSize" -> make_quantity name av ~checked:(not (is_result e.ty))
-    | "Url" -> read (size (arg "value")); make_url (text_arg av "value")
     | "UrlPath" ->
         let segments = arg "segments" in
         read (size segments);
         let path = v_url_path (texts_of segments) in
         build (String.length (text_of_path path));
         path
+    (* One written in the code is a record: see infer_desc. *)
+    | "Url" -> (
+        count_given av;
+        let port = match arg "port" with V_some port -> Some (port_of port) | _ -> None in
+        let domain = match arg "domain" with V_some (V_enum (_, variant)) -> List.assoc variant (Lazy.force domains) | _ -> "" in
+        match url_from_parts (enum_arg av "scheme") (text_arg av "base") domain port (text_of_path (arg "path")) (text_pairs_of (arg "query")) with
+        | Some url -> build (String.length url); V_ok (v_url url)
+        | None -> V_error (V_builtin_error "InvalidUrlError"))
     | "Date" | "Time" | "Period" | "Port" -> make_checked name (List.map (fun (f, _) -> (f, arg f)) (Hashtbl.find u.fields_of name))
     | "HttpServer" -> (
         match (arg "origins", arg "open_to_every_site", arg "max_connections") with
@@ -22947,10 +23255,9 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
             | Error (`Named name) -> error name
             | Error (`Message (kind, text)) -> V_error (V_message_error (kind, text)))
         | _ -> failwith "open")
-    | V_record ("Tcp", _) when m = "connect" -> (
-        match (field rv "host", field rv "port") with
-        | V_string host, port -> given (fun c -> V_tcp_connection c) (tcp_connect host (port_of port) (total_of (arg "within")))
-        | _ -> failwith "connect")
+    | V_record ("Tcp", _) when m = "connect" -> given (fun c -> V_tcp_connection c) (tcp_connect "Tcp" (url_of (field rv "url")) (total_of (arg "within")))
+    | V_record ("Url", _) when m = "connect_postgresql" ->
+        given (fun c -> V_tcp_connection c) (tcp_connect "PostgreSqlConnection" (url_of rv) (total_of (arg "within")))
     | V_enum ("HttpStatus", v) when m = "code" -> V_int (Int64.of_int (http_status_code v))
     | V_record ("Url", _) when checking ->
         read (size (V_string (url_of rv)));
@@ -23193,12 +23500,6 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         | Error name -> error name)
     | "Input", "lines", [] -> V_input_reader { state = Unread }
     (* The time of the computer, in whole microseconds. *)
-    | "Url", "from_parts", args -> (
-        let av = args_of env args in
-        count_given av;
-        let port = match lookup av "port" with V_some port -> Some (port_of port) | _ -> None in
-        let made = url_from_parts (enum_arg av "scheme") (text_arg av "host") port (texts_of (lookup av "path")) (text_pairs_of (lookup av "query")) in
-        match made with V_ok url -> build (String.length (url_of url)); made | _ -> made)
     | "UrlPath", "root", [] -> v_url_path []
     | "Clock", "now", [] -> V_instant (Int64.of_float (Unix.gettimeofday () *. 1e6))
     | "Clock", "stopwatch", [] -> V_stopwatch (steady_now ())

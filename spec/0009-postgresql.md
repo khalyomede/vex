@@ -3,6 +3,7 @@
 - **Version**: 0.4
 - **Status**: done
 - **Needs**: [0001](0001-dates-and-times.md), [0003](0003-tls.md), [0004](0004-tcp.md), [0005](0005-bytes-functions.md), [0007](0007-hmac.md), [0008](0008-base64.md), [0034](0034-secret.md), [0054](0054-sql-queries.md), [0068](0068-generic-unions.md)
+- **Changed by**: [0073](0073-url-from-its-parts.md), where a `PostgreSqlConnection` takes a `Url` instead of a host and a port
 
 ## Why
 

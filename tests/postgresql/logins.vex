@@ -15,7 +15,6 @@ from vex import Nothing
 from vex import Output
 from vex import OutputError
 from vex import Path
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlQueryError
 from vex import Result
@@ -29,6 +28,8 @@ from vex import String
 from vex import TimeoutError
 from vex import Tls
 from vex import TlsProtocolError
+from vex import Url
+from vex import UrlSchemeError
 
 type Word {
     word: String
@@ -51,6 +52,7 @@ function (login: Login) shown(error: PostgreSqlQueryError): String {
     variable said: String = error.message()
 
     variable name: String = match error {
+        UrlSchemeError -> "UrlSchemeError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"
@@ -67,8 +69,8 @@ function (login: Login) shown(error: PostgreSqlQueryError): String {
     return "${name}: ${said}"
 }
 
-function Login.to(host: String, port: Port, database: String, user: String, password: Maybe<Secret<String>>, tls: Maybe<Tls>): Login {
-    return Login(connection = PostgreSqlConnection(host = host, port = port, database = database, user = user, password = password, tls = tls, max_connections = 1))
+function Login.to(url: Url, database: String, user: String, password: Maybe<Secret<String>>, tls: Maybe<Tls>): Login {
+    return Login(connection = PostgreSqlConnection(url = url, database = database, user = user, password = password, tls = tls, max_connections = 1))
 }
 
 async function Login.all(authority: Tls): Result<Nothing, OutputError> {
@@ -77,21 +79,21 @@ async function Login.all(authority: Tls): Result<Nothing, OutputError> {
     variable known: Maybe<Tls> = Maybe.Some(value = authority)
     variable unknown: Maybe<Tls> = Maybe.Some(value = Tls.system())
 
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "postgres", password = secret, tls = Maybe.None).tried(name = "right password")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "postgres", password = wrong, tls = Maybe.None).tried(name = "wrong password")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "postgres", password = Maybe.None, tls = Maybe.None).tried(name = "no password")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "nobody", password = secret, tls = Maybe.None).tried(name = "unknown user")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "nowhere", user = "postgres", password = secret, tls = Maybe.None).tried(name = "unknown database")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "trusted", password = Maybe.None, tls = Maybe.None).tried(name = "trust, no password")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "trusted", password = secret, tls = Maybe.None).tried(name = "trust, a password")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "old", password = secret, tls = Maybe.None).tried(name = "md5")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "clear", password = secret, tls = Maybe.None).tried(name = "password in plain text")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "safe", password = secret, tls = Maybe.None).tried(name = "TLS needed, not used")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "safe", password = secret, tls = known).tried(name = "TLS")
-    try await Login.to(host = "db", port = Port(value = 5432), database = "postgres", user = "safe", password = secret, tls = unknown).tried(name = "TLS, unknown authority")
-    try await Login.to(host = "other-name", port = Port(value = 5432), database = "postgres", user = "safe", password = secret, tls = known).tried(name = "TLS, another name")
-    try await Login.to(host = "db", port = Port(value = 5433), database = "postgres", user = "postgres", password = secret, tls = Maybe.None).tried(name = "nobody there")
-    try await Login.to(host = "no-such-host", port = Port(value = 5432), database = "postgres", user = "postgres", password = secret, tls = Maybe.None).tried(name = "no such host")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "postgres", password = secret, tls = Maybe.None).tried(name = "right password")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "postgres", password = wrong, tls = Maybe.None).tried(name = "wrong password")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "postgres", password = Maybe.None, tls = Maybe.None).tried(name = "no password")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "nobody", password = secret, tls = Maybe.None).tried(name = "unknown user")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "nowhere", user = "postgres", password = secret, tls = Maybe.None).tried(name = "unknown database")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "trusted", password = Maybe.None, tls = Maybe.None).tried(name = "trust, no password")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "trusted", password = secret, tls = Maybe.None).tried(name = "trust, a password")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "old", password = secret, tls = Maybe.None).tried(name = "md5")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "clear", password = secret, tls = Maybe.None).tried(name = "password in plain text")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "safe", password = secret, tls = Maybe.None).tried(name = "TLS needed, not used")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "safe", password = secret, tls = known).tried(name = "TLS")
+    try await Login.to(url = "postgresql://db:5432".to_url(), database = "postgres", user = "safe", password = secret, tls = unknown).tried(name = "TLS, unknown authority")
+    try await Login.to(url = "postgresql://other-name:5432".to_url(), database = "postgres", user = "safe", password = secret, tls = known).tried(name = "TLS, another name")
+    try await Login.to(url = "postgresql://db:5433".to_url(), database = "postgres", user = "postgres", password = secret, tls = Maybe.None).tried(name = "nobody there")
+    try await Login.to(url = "postgresql://no-such-host:5432".to_url(), database = "postgres", user = "postgres", password = secret, tls = Maybe.None).tried(name = "no such host")
 
     return Result.Ok
 }

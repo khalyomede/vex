@@ -2,8 +2,7 @@ platform console
 
 from vex import HttpServer
 from vex import Port
-from vex import Url
 
-variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = [Url(value = "*")])
+variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = ["*".to_url()])
 
 return 0

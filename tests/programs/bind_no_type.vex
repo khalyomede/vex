@@ -2,8 +2,11 @@ platform console
 
 from vex import Integer
 from vex import Result
+from vex import String
 
-variable typed: Integer = match "12".to_integer() {
+variable text: String = "12"
+
+variable typed: Integer = match text.to_integer() {
     Result.Ok(number) -> number
     Result.Error -> 0
 }

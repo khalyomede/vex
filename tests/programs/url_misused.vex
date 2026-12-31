@@ -9,9 +9,6 @@ from vex import FileSizeUnit
 from vex import HttpMethod
 from vex import HttpRequest
 from vex import InvalidUrlError
-from vex import List
-from vex import Map
-from vex import Maybe
 from vex import Result
 from vex import SqlTable
 from vex import String
@@ -25,7 +22,7 @@ type Page {
 }
 
 function (text: String) checked(): Url {
-    return Url(value = text)
+    return text.to_url()
 }
 
 function (text: String) given(): Url {
@@ -33,7 +30,7 @@ function (text: String) given(): Url {
 }
 
 function (text: String) inside(): Url {
-    return Url(value = "https://example.com/${text}")
+    return "https://example.com/${text}".to_url()
 }
 
 function (text: String) text_inside(): Url {
@@ -46,59 +43,59 @@ variable size: FileSize = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)
 variable often: Duration = Duration(value = 30, unit = DurationUnit.Seconds)
 
 // What is not a URL, and why.
-variable empty: Url = Url(value = "")
-variable relative: Url = Url(value = "/books")
-variable no_scheme: Url = Url(value = "example.com/books")
-variable ftp: Url = Url(value = "ftp://example.com")
-variable no_host: Url = Url(value = "https://")
-variable no_host_either: Url = Url(value = "https:///books")
-variable star: Url = Url(value = "https://*.example.com")
-variable accent: Url = Url(value = "https://été.com")
-variable named: Url = Url(value = "https://ada:secret@example.com/")
-variable port_zero: Url = Url(value = "https://example.com:0")
-variable port_text: Url = Url(value = "https://example.com:http/")
-variable port_missing: Url = Url(value = "https://example.com:/")
-variable brackets: Url = Url(value = "https://[::1::]:80/")
-variable space: Url = Url(value = "https://example.com/my books")
-variable accent_after: Url = Url(value = "https://example.com/été")
+variable empty: Url = "".to_url()
+variable relative: Url = "/books".to_url()
+variable no_scheme: Url = "example.com/books".to_url()
+variable ftp: Url = "ftp://example.com".to_url()
+variable no_host: Url = "https://".to_url()
+variable no_host_either: Url = "https:///books".to_url()
+variable star: Url = "https://*.example.com".to_url()
+variable accent: Url = "https://été.com".to_url()
+variable named: Url = "https://ada:secret@example.com/".to_url()
+variable port_zero: Url = "https://example.com:0".to_url()
+variable port_text: Url = "https://example.com:http/".to_url()
+variable port_missing: Url = "https://example.com:/".to_url()
+variable brackets: Url = "https://[::1::]:80/".to_url()
+variable space: Url = "https://example.com/my books".to_url()
+variable accent_after: Url = "https://example.com/été".to_url()
 
-variable line: Url = Url(value = """
+variable line: Url = """
     https://example.com/
-    """)
+    """.to_url()
 
-variable percent: Url = Url(value = "https://example.com/100%")
-variable not_text: Url = Url(value = "https://example.com/%FF")
-variable of_id: Url = Url(value = "https://example.com/${id}")
+variable percent: Url = "https://example.com/100%".to_url()
+variable not_text: Url = "https://example.com/%FF".to_url()
+variable of_id: Url = "https://example.com/${id}".to_url()
 
 // A text is never converted.
 variable text: Url = "https://example.com/books"
 variable wrong_text: Url = "books"
-variable back: String = Url(value = "https://example.com")
+variable back: String = "https://example.com".to_url()
 variable request_text: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com", body = none)
 variable request_inside: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com/${id}", body = none)
-variable as_result: Result<Url, InvalidUrlError> = Url(value = "https://example.com")
+variable as_result: Result<Url, InvalidUrlError> = "https://example.com".to_url()
 variable fields: Url = Url { value = "https://example.com" }
 variable nothing: Url = Url()
-variable compared: Boolean = Url(value = "https://example.com").equals(value = "https://example.com")
+variable compared: Boolean = "https://example.com".to_url().equals(value = "https://example.com")
 
 // What a request takes.
-variable socket_for_http: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "wss://example.com/chat"), body = none)
-variable http_for_socket: WebSocketRequest = WebSocketRequest(url = Url(value = "HTTPS://example.com/chat"), max_message_size = size, ping_every = often)
-variable none_at_all: WebSocketRequest = WebSocketRequest(url = Url(value = "chat"), max_message_size = size, ping_every = often)
+variable socket_for_http: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "wss://example.com/chat".to_url(), body = none)
+variable http_for_socket: WebSocketRequest = WebSocketRequest(url = "HTTPS://example.com/chat".to_url(), max_message_size = size, ping_every = often)
+variable none_at_all: WebSocketRequest = WebSocketRequest(url = "chat".to_url(), max_message_size = size, ping_every = often)
 
 // Its functions.
-variable unknown: String = Url(value = "https://example.com").query_text()
-variable text_function: Boolean = Url(value = "https://example.com").starts_with(value = "https")
-variable segment: Url = Url(value = "https://example.com").with_path(path = "/books")
-variable segments: Url = Url(value = "https://example.com").with_path(segments = ["books"])
-variable path: String = Url(value = "https://example.com/books").path()
-variable port: Url = Url(value = "https://example.com").with_port(port = 80)
+variable unknown: String = "https://example.com".to_url().query_text()
+variable text_function: Boolean = "https://example.com".to_url().starts_with(value = "https")
+variable segment: Url = "https://example.com".to_url().with_path(path = "/books")
+variable segments: Url = "https://example.com".to_url().with_path(segments = ["books"])
+variable path: String = "https://example.com/books".to_url().path()
+variable port: Url = "https://example.com".to_url().with_port(port = 80)
 variable of_type: Url = Url.parse(value = "https://example.com")
 variable called: String = Url.host()
 variable variant: Url = Url.Https
 variable scheme: UrlScheme = UrlScheme.Ftp
-variable parts: Url = Url.from_parts(scheme = UrlScheme.Https, host = "example.com", port = Maybe.None, path = List<String>(), query = Map<String, String>())
-variable missing: Result<Url, InvalidUrlError> = Url.from_parts(scheme = UrlScheme.Https, host = "example.com")
+variable parts: Url = Url.from_parts(scheme = UrlScheme.Https, host = "example.com")
+variable missing: Url = Url(scheme = UrlScheme.Https)
 variable pages: SqlTable<Page> = SqlTable(name = "pages")
 
 return 0

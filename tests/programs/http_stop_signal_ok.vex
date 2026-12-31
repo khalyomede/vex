@@ -92,7 +92,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await sleeper.answer(request = request)
 })
 
-variable client: Client = Client(base = Url(value = "http://127.0.0.1:18084"))
+variable client: Client = Client(base = "http://127.0.0.1:18084".to_url())
 
 match await client.get(path = "quick") {
     Result.Ok -> Nothing

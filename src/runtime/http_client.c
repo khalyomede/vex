@@ -294,7 +294,7 @@ __attribute__((cold)) static int vex_fetch_redirect(vex_Fetch *F, size_t end, in
     snprintf(text, sizeof text, "The server redirects more than %lld time%s.", (long long)r->redirects, r->redirects == 1 ? "" : "s");
     why = vex_concat(1, text);
   } else if (!where) why = vex_concat(1, "The server redirects without saying where: its answer has no location header.");
-  else if (url = vex_http_located(F->url, where), !vex_address_of(url, &to) || to.scheme > 2) why = vex_concat(1, "The server redirects to something that is not the URL of a web page.");
+  else if (url = vex_http_located(F->url, where), !vex_address_of(url, &to) || to.scheme > VEX_URL_HTTPS) why = vex_concat(1, "The server redirects to something that is not the URL of a web page.");
   else if ((code == 301 || code == 302) && strcmp(method, "GET") != 0 && !F->is_head) {
     snprintf(text, sizeof text, "%d", code);
     why = vex_concat(5, "The server redirects a ", method, " request with the status ", text, ", which does not say whether to send it again or to make it a GET.");
@@ -338,7 +338,7 @@ __attribute__((cold)) static int vex_fetch_step(vex_Frame *f) {
   if (!F->request->url) return vex_fetch_failed(F, (VexError){ VEX_KIND_UrlSchemeError, 0, (void *)vex_concat(1, "An HttpRequest takes a URL that starts with http:// or https://, and this one was received by a server: it has none.") });
   F->url = vex_apart_share(F->request->url);
   vex_address_of(F->url, &F->to);
-  if (F->to.scheme > 2) return vex_fetch_failed(F, vex_url_scheme_error("An HttpRequest takes a URL that starts with http:// or https://", F->to.scheme));
+  if (F->to.scheme > VEX_URL_HTTPS) return vex_fetch_failed(F, vex_url_scheme_error("An HttpRequest takes a URL that starts with http:// or https://", F->to.scheme));
 asking:
   vex_fetch_ask(F);
   F->frame.state = 1;

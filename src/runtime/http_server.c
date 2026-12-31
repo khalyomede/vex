@@ -458,7 +458,7 @@ static char *vex_from_elsewhere(vex_Conn *c) {
   int changes = strcmp(method, "GET") != 0 && strcmp(method, "HEAD") != 0 && strcmp(method, "OPTIONS") != 0;
   if (!changes && !(upgrade && vex_http_has_token(upgrade, "websocket"))) return 0;
   vex_UrlParts page;
-  int is_site = vex_url_parts(origin, &page) && page.scheme <= 2 && !*page.path;
+  int is_site = vex_url_parts(origin, &page) && page.scheme <= VEX_URL_HTTPS && !*page.path;
   if (is_site && vex_origin_ok(c->server->settings->origins, &page)) return 0;
   size_t room = strlen(origin) + 200;
   char *why = vex_malloc(room);

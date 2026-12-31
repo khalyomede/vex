@@ -2,6 +2,6 @@ platform console
 
 from vex import Tcp
 
-variable tcp: Tcp = Tcp(host = "localhost", port = 0)
+variable tcp: Tcp = Tcp(url = "tcp://localhost:0".to_url())
 
 return 0

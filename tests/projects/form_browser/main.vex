@@ -19,7 +19,6 @@ from vex import Path
 from vex import Result
 from vex import String
 from vex import Time
-from vex import Url
 
 // data/sent.form is the body that WebKit sent on 2026-12-29 for a page with every kind of field,
 // some left empty. Chromium sent the same one, but for the boundary, that each form has its own.
@@ -66,7 +65,7 @@ function (page: Page) shown(file: FormFile): String {
 }
 
 function (page: Page) read(): String {
-    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = page.body)
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/".to_url(), body = page.body)
 
     variable request: HttpRequest = match bare.with_header(name = HttpHeader.ContentType, value = page.content_type) {
         Result.Ok(request: HttpRequest) -> request

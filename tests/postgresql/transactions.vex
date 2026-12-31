@@ -15,7 +15,6 @@ from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlQueryError
 from vex import PostgreSqlTransaction
@@ -35,6 +34,7 @@ from vex import String
 from vex import Task
 from vex import TimeoutError
 from vex import TlsProtocolError
+from vex import UrlSchemeError
 
 type Answer {
     asked: String
@@ -48,8 +48,7 @@ type Trial {
 // Only one connection, so what comes after a transaction waits for its end.
 function (trial: Trial) on(database: String): PostgreSqlConnection {
     return PostgreSqlConnection(
-        host = "127.0.0.1",
-        port = Port(value = 18340),
+        url = "postgresql://127.0.0.1:18340".to_url(),
         database = database,
         user = "ada",
         password = Maybe.None,
@@ -62,6 +61,7 @@ function (trial: Trial) why(error: PostgreSqlTransactionError): String {
     variable message: String = error.message()
 
     variable kind: String = match error {
+        UrlSchemeError -> "UrlSchemeError"
         HostNotFoundError -> "HostNotFoundError"
         ConnectionRefusedError -> "ConnectionRefusedError"
         CertificateError -> "CertificateError"

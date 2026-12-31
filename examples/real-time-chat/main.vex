@@ -18,7 +18,6 @@ from vex import Result
 from vex import ServeError
 from vex import Stop
 from vex import String
-from vex import Url
 from vex import UrlPath
 from vex import WebSocket
 from vex import WebSocketClose
@@ -27,7 +26,7 @@ from vex import WebSocketRoom
 
 variable server: HttpServer = HttpServer(
     port = Port(value = 80),
-    origins = [Url(value = "http://localhost")],
+    origins = ["http://localhost".to_url()],
     max_connections = 10000,
     max_body_size = FileSize(value = 2, unit = FileSizeUnit.MegaBytes),
     header_timeout = Duration(value = 10, unit = DurationUnit.Seconds),

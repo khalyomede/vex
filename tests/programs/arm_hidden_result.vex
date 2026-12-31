@@ -30,7 +30,7 @@ function (shop: Shop) first(): Result<Maybe<Integer>, OverflowError> {
 }
 
 function (shop: Shop) all(): Result<List<Result<Integer, ConversionError>>, OverflowError> {
-    return Result.Ok(value = ["x".to_integer()])
+    return Result.Ok(value = [shop.name.to_integer()])
 }
 
 function (shop: Shop) ends(): Result<List<Maybe<Integer>>, OverflowError> {
@@ -38,11 +38,11 @@ function (shop: Shop) ends(): Result<List<Maybe<Integer>>, OverflowError> {
 }
 
 function (shop: Shop) by_name(): Maybe<Map<String, Result<Integer, ConversionError>>> {
-    return Maybe.Some(value = ["x": "x".to_integer()])
+    return Maybe.Some(value = ["x": shop.name.to_integer()])
 }
 
 function (shop: Shop) code(): Result<Secret<Result<Integer, ConversionError>>, OverflowError> {
-    return Result.Ok(value = Secret(value = "x".to_integer()))
+    return Result.Ok(value = Secret(value = shop.name.to_integer()))
 }
 
 variable shop: Shop = Shop(name = "Books")

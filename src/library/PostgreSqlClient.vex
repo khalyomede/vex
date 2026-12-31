@@ -27,7 +27,6 @@ from vex import SqlDeadline
 from vex import SqlPlace
 from vex import String
 from vex import Task
-from vex import Tcp
 from vex import TcpConnection
 from vex import TcpError
 from vex import TimeoutError
@@ -153,7 +152,7 @@ async function (client: PostgreSqlClient) connected(place: SqlPlace): Result<Tcp
 }
 
 async function (client: PostgreSqlClient) open(): Result<TcpConnection, PostgreSqlExecuteError> {
-    variable plain: TcpConnection = try await Tcp(host = client.connection.host, port = client.connection.port).connect(within = client.limit.left())
+    variable plain: TcpConnection = try await client.connection.url.connect_postgresql(within = client.limit.left())
     variable opened: TcpConnection = match client.connection.tls {
         Maybe.Some(tls: Tls) -> try await client.secured(plain = plain, tls = tls)
         Maybe.None -> plain

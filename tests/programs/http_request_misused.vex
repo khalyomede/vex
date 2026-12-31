@@ -5,11 +5,10 @@ from vex import HttpMethod
 from vex import HttpRequest
 from vex import Integer
 from vex import Tls
-from vex import Url
 
 variable times: Integer = 5
 variable none: Bytes = Bytes(value = [])
-variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com"), body = none)
+variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com".to_url(), body = none)
 
 // How many redirects are followed is at least 1, and written in the code.
 variable zero: HttpRequest = request.with_redirects(maximum = 0)
@@ -17,11 +16,11 @@ variable computed: HttpRequest = request.with_redirects(maximum = times)
 variable every: HttpRequest = request.with_redirects()
 
 // Certificates are read first, which can fail.
-variable text: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com"), body = none, tls = "-----BEGIN CERTIFICATE-----")
-variable unread: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com"), body = none, tls = Tls.trusting(certificates = ""))
+variable text: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com".to_url(), body = none, tls = "-----BEGIN CERTIFICATE-----")
+variable unread: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com".to_url(), body = none, tls = Tls.trusting(certificates = ""))
 
 // Only tls may be left out.
-variable bodiless: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com"))
-variable unknown: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(value = "https://example.com"), body = none, certificates = "")
+variable bodiless: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com".to_url())
+variable unknown: HttpRequest = HttpRequest(method = HttpMethod.Get, url = "https://example.com".to_url(), body = none, certificates = "")
 
 return 0

@@ -48,7 +48,7 @@ async function (names: Names) show(name: String, end: String): Result<Nothing, O
     variable all: String = names.all(start = "", left = 17)
     variable text: String = "http://localhost/list?first=one${all}${end}"
 
-    return match Url(value = text) {
+    return match text.to_url() {
         Result.Ok(url: Url) -> {
             variable request: HttpRequest = HttpRequest(method = HttpMethod.Get, url = url, body = Bytes(value = []))
 

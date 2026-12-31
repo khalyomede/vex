@@ -1,2 +1,2 @@
-/books/1/%C3%A9%2F%C3%A8 left,q | The text is not a URL, which is written like https://example.com/books, http://localhost:8080/books or wss://example.com/chat. | Two entries have the same key. | http://[::1]:81/1 | none | /books/1/%C3%A9%2F%C3%A8
+/books/1/%C3%A9%2F%C3%A8 left,q | The text is not a URL, which is written like https://example.com/books, wss://example.com/chat or tcp://localhost:6379, always with a port after tcp://. Made from its parts, a URL has only a host in its base, with no scheme, no port and no path, and an IP address has no domain. | Two entries have the same key. | http://[::1]:81/1 | none | https://a1.com?q=1 | /books/1/%C3%A9%2F%C3%A8
 exit 0

@@ -153,7 +153,7 @@ type HttpServer {
 }
 ```
 
-`Url.from_parts` keeps its list until [0073](0073-url-from-its-parts.md) removes it.
+`Url.from_parts` kept its list until [0073](0073-url-from-its-parts.md) removed it.
 
 ## Rules
 

@@ -151,7 +151,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await book.answer(request = request)
 })
 
-match await Reader(base = Url(value = "http://localhost:18082")).run() {
+match await Reader(base = "http://localhost:18082".to_url()).run() {
     Result.Ok -> Nothing
     Result.Error -> Nothing
 }

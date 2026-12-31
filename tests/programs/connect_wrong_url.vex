@@ -1,0 +1,77 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import PostgreSqlConnection
+from vex import PostgreSqlExecuteError
+from vex import Result
+from vex import SqlChange
+from vex import String
+from vex import Tcp
+from vex import TcpConnectError
+from vex import Url
+
+type Trial {
+    within: Duration
+}
+
+// Known only while running, so the errors come from connect and from the queries.
+async function (trial: Trial) tcp(url: Url): String {
+    return match await Tcp(url = url).connect(within = trial.within) {
+        Result.Ok -> "open"
+        Result.Error(error: TcpConnectError) -> error.message()
+    }
+}
+
+async function (trial: Trial) database(url: Url): String {
+    variable connection: PostgreSqlConnection = PostgreSqlConnection(url = url, database = "library", user = "ada", password = Maybe.None, tls = Maybe.None, max_connections = 1)
+    variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "create table books (title text)", values = [])
+
+    return match await connection.execute(change = change, within = trial.within) {
+        Result.Ok -> "made"
+        Result.Error(error: PostgreSqlExecuteError) -> error.message()
+    }
+}
+
+async function (trial: Trial) both(text: String): Result<Nothing, OutputError> {
+    return match text.to_url() {
+        Result.Ok(url: Url) -> {
+            variable tcp: String = await trial.tcp(url = url)
+            variable database: String = await trial.database(url = url)
+
+            yield await Output.log(message = """
+                ${url}
+                  ${tcp}
+                  ${database}
+                """)
+        }
+        Result.Error -> await Output.log(message = """
+            ${text}
+              not a URL
+            """)
+    }
+}
+
+async function (trial: Trial) all(): Result<Nothing, OutputError> {
+    try await trial.both(text = "https://localhost:1")
+    try await trial.both(text = "tcp://localhost:1/books")
+    try await trial.both(text = "postgresql://localhost:1/library")
+    try await trial.both(text = "tcp://localhost:1?a=b")
+    try await trial.both(text = "postgresql://localhost:1#a")
+    try await trial.both(text = "postgresql://localhost/")
+    try await trial.both(text = "tcp://localhost")
+    try await trial.both(text = "postgresql://ada:secret@localhost/library")
+
+    return await trial.both(text = "postgres://localhost")
+}
+
+variable trial: Trial = Trial(within = Duration(value = 5, unit = DurationUnit.Seconds))
+
+return match await trial.all() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

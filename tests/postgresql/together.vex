@@ -17,7 +17,6 @@ from vex import Maybe
 from vex import Nothing
 from vex import Output
 from vex import OutputError
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import PostgreSqlQueryError
@@ -42,6 +41,7 @@ from vex import String
 from vex import Task
 from vex import TimeoutError
 from vex import TlsProtocolError
+from vex import UrlSchemeError
 
 type Book {
     title: String
@@ -74,6 +74,7 @@ function (trial: Trial) why(error: PostgreSqlTransactionError): String {
     variable message: String = error.message()
 
     return match error {
+        UrlSchemeError -> "UrlSchemeError: ${message}"
         HostNotFoundError -> "HostNotFoundError: ${message}"
         ConnectionRefusedError -> "ConnectionRefusedError: ${message}"
         CertificateError -> "CertificateError: ${message}"
@@ -419,8 +420,7 @@ async function (trial: Trial) run(): Result<Nothing, OutputError> {
 }
 
 variable trial: Trial = Trial(connection = PostgreSqlConnection(
-    host = "db",
-    port = Port(value = 5432),
+    url = "postgresql://db:5432".to_url(),
     database = "postgres",
     user = "postgres",
     password = Maybe.Some(value = Secret(value = "secret")),

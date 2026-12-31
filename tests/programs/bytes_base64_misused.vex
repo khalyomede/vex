@@ -15,7 +15,8 @@ variable unknown: String = data.to_base64(format = Base64Format.Mime)
 
 // A text says how it becomes bytes first, and reading one can fail.
 variable from_text: String = "abc".to_base64(format = Base64Format.Standard)
-variable not_handled: Bytes = "YWJj".parse_base64(format = Base64Format.Standard)
+variable text: String = "YWJj"
+variable not_handled: Bytes = text.parse_base64(format = Base64Format.Standard)
 
 // The names people may try first.
 variable on_type: Result<Bytes, ConversionError> = Bytes.from_base64(text = "YWJj")

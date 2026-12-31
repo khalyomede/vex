@@ -1,0 +1,58 @@
+platform console
+
+from vex import Bytes
+from vex import Domain
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpServer
+from vex import InvalidUrlError
+from vex import Maybe
+from vex import Port
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlPath
+from vex import UrlScheme
+
+variable name: String = "ada"
+variable a: Url = Url(scheme = UrlScheme.Https, base = "example.com")
+variable b: Url = Url(scheme = UrlScheme.Https, base = "example.co.UK", domain = Maybe.None)
+variable c: Url = Url(scheme = UrlScheme.Https, base = "example:8443", domain = Maybe.Some(value = Domain.Com))
+variable d: Url = Url(scheme = UrlScheme.Https, base = "example/books", domain = Maybe.Some(value = Domain.Com))
+variable e: Url = Url(scheme = UrlScheme.Https, base = "https://example", domain = Maybe.Some(value = Domain.Com))
+variable f: Url = Url(scheme = UrlScheme.Https, base = "https://", domain = Maybe.Some(value = Domain.Com))
+variable g: Url = Url(scheme = UrlScheme.Https, base = "exa mple", domain = Maybe.Some(value = Domain.Com))
+variable h: Url = Url(scheme = UrlScheme.Https, base = "[::1]")
+variable i: Url = Url(scheme = UrlScheme.Https, base = "café", domain = Maybe.Some(value = Domain.Fr))
+variable j: Url = Url(scheme = UrlScheme.Https, base = "127.0.0.1", domain = Maybe.Some(value = Domain.Com))
+variable k: Url = Url(scheme = UrlScheme.Https, base = "::1", domain = Maybe.Some(value = Domain.Com))
+variable l: Url = Url(scheme = UrlScheme.Https, base = "")
+variable m: Url = Url(scheme = UrlScheme.Https, base = "ada:secret@example", domain = Maybe.Some(value = Domain.Com))
+variable n: Url = Url(scheme = UrlScheme.Https, base = "example?page=2")
+variable o: Url = Url(scheme = UrlScheme.Https, base = "example:nope")
+variable p: Url = Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Con))
+variable q: Url = Url(scheme = UrlScheme.Https, base = "example", domain = Domain.Com)
+variable r: Url = Url(scheme = UrlScheme.Https, base = "example", port = Port(value = 80))
+variable s: Url = Url(scheme = UrlScheme.Https, base = "example", path = "/books")
+variable t: Url = Url(scheme = UrlScheme.Https, base = name)
+variable u: Url = Url(scheme = UrlScheme.Https)
+variable v: Url = Url(base = "example")
+variable w: Url = Url(value = "https://example.com")
+variable x: Url = Url { scheme = UrlScheme.Https, base = "example" }
+variable y: Result<Url, InvalidUrlError> = Url(scheme = UrlScheme.Https, base = "example")
+variable z: Result<Url, InvalidUrlError> = Url(scheme = UrlScheme.Https, base = "example.com", path = UrlPath(segments = [name]))
+variable aa: Url = Url(scheme = UrlScheme.Https, base = "example", port = Maybe.Some(value = Port(value = 70000)))
+variable ab: Url = Url(scheme = UrlScheme.Https, base = "example", path = UrlPath(segments = ["a/b"]))
+variable ac: String = a.value
+variable ad: String = a.host
+variable ae: Url = Url.from_parts(scheme = UrlScheme.Https, host = "example")
+variable af: HttpRequest = HttpRequest(method = HttpMethod.Get, url = Url(scheme = UrlScheme.Ws, base = "example"), body = Bytes(value = []))
+variable ag: HttpServer = HttpServer(port = Port(value = 80), origins = [Url(scheme = UrlScheme.Https, base = "example", path = UrlPath(segments = ["a"]))])
+variable ah: Domain = Domain.Exampel
+
+variable ai: Url = match Url(scheme = UrlScheme.Https, base = "example") {
+    Result.Ok(url: Url) -> url
+    Result.Error -> a
+}
+
+return 0

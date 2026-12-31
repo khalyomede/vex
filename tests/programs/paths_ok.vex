@@ -19,6 +19,11 @@ function (label: String) describe(result: Result<Path, InvalidPathError>): Strin
     }
 }
 
+// The text is known only while running, so reading it can fail.
+function (label: String) read(text: String): String {
+    return label.describe(result = text.to_path())
+}
+
 variable written: Path = Path(value = "src/.gitignore")
 variable root: Path = Path(value = "/")
 variable absolute: Path = Path(value = "/etc/hosts")
@@ -35,13 +40,13 @@ variable lines: List<String> = [
     "written: ${written}, root: ${root}, absolute: ${absolute}",
     "file: ${from_file}, folder: ${from_folder}",
     "same: ${same}, different: ${different}, text: ${text}",
-    "tests/a.txt".describe(result = "tests/a.txt".to_path()),
-    "/".describe(result = "/".to_path()),
-    "./a/../b".describe(result = "./a/../b".to_path()),
-    "empty".describe(result = "".to_path()),
-    "a//b".describe(result = "a//b".to_path()),
-    "a/".describe(result = "a/".to_path()),
-    "//".describe(result = "//".to_path()),
+    "tests/a.txt".read(text = "tests/a.txt"),
+    "/".read(text = "/"),
+    "./a/../b".read(text = "./a/../b"),
+    "empty".read(text = ""),
+    "a//b".read(text = "a//b"),
+    "a/".read(text = "a/"),
+    "//".read(text = "//"),
     "list".describe(result = ["tests", "examples", "booleans.expected"].to_path()),
     "one part".describe(result = ["notes.txt"].to_path()),
     "no part".describe(result = no_parts.to_path()),

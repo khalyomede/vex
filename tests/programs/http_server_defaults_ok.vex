@@ -53,7 +53,7 @@ function (client: Client) text(times: Integer, text: String = "a"): String {
 // The server refuses more than 1 MB
 async function (client: Client) post(times: Integer): String {
     variable body: String = client.text(times = times)
-    variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://127.0.0.1:18360/"), body = body.to_bytes())
+    variable request: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://127.0.0.1:18360/".to_url(), body = body.to_bytes())
 
     return match await request.send(within = client.limit, max_body_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes)) {
         Result.Ok(response: HttpResponse) -> {
@@ -67,7 +67,7 @@ async function (client: Client) post(times: Integer): String {
 
 // Both sides wait for each other with the limit of receive left out
 async function (client: Client) talk(): String {
-    variable request: WebSocketRequest = WebSocketRequest(url = Url(value = "ws://127.0.0.1:18360/"), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+    variable request: WebSocketRequest = WebSocketRequest(url = "ws://127.0.0.1:18360/".to_url(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 
     return match await request.open(within = client.limit, handler = async function (socket: WebSocket): String {
         match await socket.send(text = "hello", within = client.limit) {

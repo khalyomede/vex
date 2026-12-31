@@ -68,7 +68,7 @@ function (trying: Trying) told(read: Result<List<Map<String, Float>>, JsonBodyEr
 }
 
 function (text: String) request(): Result<HttpRequest, InvalidHeaderError> {
-    return HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost:18102/"), body = text.body()).with_header(name = HttpHeader.ContentType, value = "application/json")
+    return HttpRequest(method = HttpMethod.Post, url = "http://localhost:18102/".to_url(), body = text.body()).with_header(name = HttpHeader.ContentType, value = "application/json")
 }
 
 // What the request gives, then the server's answer to it, which has the same body: both must

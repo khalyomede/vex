@@ -10,7 +10,6 @@ from vex import Integer
 from vex import Output
 from vex import Result
 from vex import String
-from vex import Url
 from vex import WebSocketClose
 from vex import WebSocketRequest
 
@@ -43,7 +42,7 @@ variable size: Integer = Dice(size = 3).size
 variable seven: Integer = Dice.integer(minimum = 1, maximum = 2)
 variable day: String = Moment.Day.name()
 variable close: WebSocketClose = WebSocketClose.normal()
-variable local: Boolean = WebSocketRequest(url = Url(value = "ws://localhost:80"), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 1, unit = DurationUnit.Seconds)).is_local()
+variable local: Boolean = WebSocketRequest(url = "ws://localhost:80".to_url(), max_message_size = FileSize(value = 1, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 1, unit = DurationUnit.Seconds)).is_local()
 variable fine: Boolean = HttpStatus.NotFound.is_fine()
 variable twelve: Integer = HttpStatus.code()
 

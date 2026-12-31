@@ -20,7 +20,6 @@ from vex import Maybe
 from vex import Output
 from vex import Result
 from vex import String
-from vex import Url
 
 // Bodies that are not forms, and forms cut at every byte.
 type Upload {
@@ -83,7 +82,7 @@ type Sent {
 }
 
 function (sent: Sent) request(): HttpRequest {
-    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = sent.body)
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/".to_url(), body = sent.body)
 
     return match bare.with_header(name = HttpHeader.ContentType, value = sent.content_type) {
         Result.Ok(request: HttpRequest) -> request
@@ -244,7 +243,7 @@ variable form: Bytes = Written(
     bytes = Bytes(value = [137, 80, 0, 13, 10, 45, 45, 13, 10])
 ).body()
 
-variable no_type: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = title)
+variable no_type: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/".to_url(), body = title)
 
 variable quote: String = """
     "

@@ -1,0 +1,25 @@
+https://localhost:1
+  A Tcp takes a URL that starts with tcp://, and this one starts with https://.
+  A PostgreSqlConnection takes a URL that starts with postgresql://, and this one starts with https://.
+tcp://localhost:1/books
+  A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them.
+  A PostgreSqlConnection takes a URL that starts with postgresql://, and this one starts with tcp://.
+postgresql://localhost:1/library
+  A Tcp takes a URL that starts with tcp://, and this one starts with postgresql://.
+  A PostgreSqlConnection takes a URL with only a host and a port, like postgresql://localhost:5432, and this one has more after them. The name of the database is given apart, in database.
+tcp://localhost:1?a=b
+  A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them.
+  A PostgreSqlConnection takes a URL that starts with postgresql://, and this one starts with tcp://.
+postgresql://localhost:1#a
+  A Tcp takes a URL that starts with tcp://, and this one starts with postgresql://.
+  A PostgreSqlConnection takes a URL with only a host and a port, like postgresql://localhost:5432, and this one has more after them. The name of the database is given apart, in database.
+postgresql://localhost/
+  A Tcp takes a URL that starts with tcp://, and this one starts with postgresql://.
+  A PostgreSqlConnection takes a URL with only a host and a port, like postgresql://localhost:5432, and this one has more after them. The name of the database is given apart, in database.
+tcp://localhost
+  not a URL
+postgresql://ada:secret@localhost/library
+  not a URL
+postgres://localhost
+  not a URL
+exit 0

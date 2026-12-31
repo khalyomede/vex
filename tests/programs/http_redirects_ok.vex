@@ -156,7 +156,7 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
     try await site.follow(location = "http://", written = "http://")
 
     // Not followed when nobody asked for it.
-    variable get: HttpRequest = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=302&to=/to"), text = "")
+    variable get: HttpRequest = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302&to=/to".to_url(), text = "")
 
     try await site.show(name = "not asked for", request = get)
 
@@ -169,32 +169,32 @@ async function (site: Site) run(): Result<Nothing, OutputError> {
     try await site.each(statuses = statuses, at = 0, method = HttpMethod.Put, text = "hello")
 
     // Other statuses are answers.
-    try await site.show(name = "300", request = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=300&to=/to"), text = "").with_redirects(maximum = 5))
-    try await site.show(name = "200", request = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=200&to=/to"), text = "").with_redirects(maximum = 5))
+    try await site.show(name = "300", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=300&to=/to".to_url(), text = "").with_redirects(maximum = 5))
+    try await site.show(name = "200", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=200&to=/to".to_url(), text = "").with_redirects(maximum = 5))
 
     // A GET made from a POST stays one.
-    try await site.show(name = "303, then 307", request = site.request(method = HttpMethod.Post, url = Url(value = "http://127.0.0.1:18097/from?status=303&to=/then?status=307%26to=/to"), text = "hello").with_redirects(maximum = 5))
+    try await site.show(name = "303, then 307", request = site.request(method = HttpMethod.Post, url = "http://127.0.0.1:18097/from?status=303&to=/then?status=307%26to=/to".to_url(), text = "hello").with_redirects(maximum = 5))
 
     // How many.
-    try await site.show(name = "2 of 2", request = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=302&to=/then?status=302%26to=/to"), text = "").with_redirects(maximum = 2))
-    try await site.show(name = "2 of 1", request = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=302&to=/then?status=302%26to=/to"), text = "").with_redirects(maximum = 1))
-    try await site.show(name = "in circles", request = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=302&to="), text = "").with_redirects(maximum = 5))
+    try await site.show(name = "2 of 2", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302&to=/then?status=302%26to=/to".to_url(), text = "").with_redirects(maximum = 2))
+    try await site.show(name = "2 of 1", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302&to=/then?status=302%26to=/to".to_url(), text = "").with_redirects(maximum = 1))
+    try await site.show(name = "in circles", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302&to=".to_url(), text = "").with_redirects(maximum = 5))
     try await site.show(name = "the last one said wins", request = get.with_redirects(maximum = 5).with_redirects(maximum = 1))
-    try await site.show(name = "nowhere", request = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=302"), text = "").with_redirects(maximum = 5))
+    try await site.show(name = "nowhere", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302".to_url(), text = "").with_redirects(maximum = 5))
 
     // The headers that say who asks are only for the server they are written for.
     variable known: HttpRequest = site.with(request = get.with_redirects(maximum = 5), name = HttpHeader.Cookie, value = "a=1")
 
     try await site.show(name = "a cookie, the same server", request = known)
 
-    variable away: HttpRequest = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=302&to=http://localhost:18097/to"), text = "").with_redirects(maximum = 5)
+    variable away: HttpRequest = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302&to=http://localhost:18097/to".to_url(), text = "").with_redirects(maximum = 5)
 
     try await site.show(name = "no cookie, another host", request = away)
     try await site.show(name = "a cookie, another host", request = site.with(request = away, name = HttpHeader.Cookie, value = "a=1"))
     try await site.show(name = "a password, another host", request = site.with(request = away, name = HttpHeader.Authorization, value = "Bearer abc"))
-    try await site.show(name = "a cookie, another port", request = site.with(request = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=302&to=http://127.0.0.1:18098/to"), text = ""), name = HttpHeader.Cookie, value = "a=1").with_redirects(maximum = 5))
+    try await site.show(name = "a cookie, another port", request = site.with(request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302&to=http://127.0.0.1:18098/to".to_url(), text = ""), name = HttpHeader.Cookie, value = "a=1").with_redirects(maximum = 5))
 
-    return await site.show(name = "nobody there", request = site.request(method = HttpMethod.Get, url = Url(value = "http://127.0.0.1:18097/from?status=302&to=http://127.0.0.1:18098/to"), text = "").with_redirects(maximum = 5))
+    return await site.show(name = "nobody there", request = site.request(method = HttpMethod.Get, url = "http://127.0.0.1:18097/from?status=302&to=http://127.0.0.1:18098/to".to_url(), text = "").with_redirects(maximum = 5))
 }
 
 async function (site: Site) each(statuses: List<String>, at: Integer, method: HttpMethod, text: String): Result<Nothing, OutputError> {
@@ -215,7 +215,7 @@ async function (site: Site) each(statuses: List<String>, at: Integer, method: Ht
     }
 }
 
-variable site: Site = Site(base = Url(value = "http://127.0.0.1:18097"), statuses = [
+variable site: Site = Site(base = "http://127.0.0.1:18097".to_url(), statuses = [
     "200": HttpStatus.Ok,
     "300": HttpStatus.MultipleChoices,
     "301": HttpStatus.MovedPermanently,

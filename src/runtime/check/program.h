@@ -85,6 +85,9 @@ TAG(Weekday);
 TAG(PeriodUnit);
 TAG(Timezone);
 TAG(UrlScheme);
+TAG(Domain);
+MAYBE(Domain);
+static const char *const vex_domains[] = { 0, "com" };
 typedef struct { int64_t f_year; vex_E_Month f_month; int64_t f_day; } vex_T_Date;
 typedef struct { int64_t f_hour, f_minute, f_second, f_microsecond; } vex_T_Time;
 typedef struct { vex_T_Date f_date; vex_T_Time f_time; } vex_T_DateTime;
@@ -129,7 +132,7 @@ static const int vex_http_codes[] = { 0, 200 };
 static const char *const vex_http_reasons[] = { 0, "OK" };
 
 /* Tcp. */
-typedef struct { const char *f_host; vex_T_Port f_port; } vex_T_Tcp;
+typedef struct { vex_T_Url f_url; } vex_T_Tcp;
 RESULT(TcpConnection, vex_TcpConnection);
 MAYBE(Bytes);
 RESULT(Maybe_Bytes, vex_Maybe_Bytes);

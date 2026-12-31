@@ -40,12 +40,14 @@ variable first: String = match [1, 2].first() {
 variable wrong: Integer = "three"
 
 // Used: in a text, in a match inside the arm, and in a function inside the arm.
-variable shown: String = match "3".to_integer() {
+variable typed: String = "3"
+
+variable shown: String = match typed.to_integer() {
     Result.Ok(count: Integer) -> "${count} items"
     Result.Error(problem: ConversionError) -> problem.message()
 }
 
-variable numbers: List<Integer> = match "3".to_integer() {
+variable numbers: List<Integer> = match typed.to_integer() {
     Result.Ok(step: Integer) -> [1, 2].map(with = function (n: Integer): Integer {
         return match n.equals(value = step) {
             Boolean.True -> step

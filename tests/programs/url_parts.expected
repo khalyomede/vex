@@ -8,6 +8,12 @@ wss://example.com:443/chat?room=1
   wss | example.com | 443 | /chat [chat] | [room]=[1]
 HTTPS://Example.COM/Books
   https | Example.COM | 443 | /Books [Books] | 
+tcp://localhost:6379
+  tcp | localhost | 6379 | /  | 
+postgresql://db.example.com
+  postgresql | db.example.com | 5432 | /  | 
+PostgreSQL://db:5433
+  postgresql | db | 5433 | /  | 
 http://127.0.0.1:18080/books
   http | 127.0.0.1 | 18080 | /books [books] | 
 http://[::1]:8080/books

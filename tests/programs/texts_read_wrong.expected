@@ -1,0 +1,175 @@
+texts_read_wrong.vex:18:21
+This text is not a Date.
+February 1990 has no day 30: its days go from 1 to 28.
+
+texts_read_wrong.vex:19:21
+This text is not a Date.
+13 is not a month, which goes from 1 to 12.
+
+texts_read_wrong.vex:20:21
+This text is not a Date.
+The years of a Date go from 1 to 9999.
+
+texts_read_wrong.vex:21:21
+This text is not a Date.
+A date is written with its year, its month and its day, like "1990-02-28".
+
+texts_read_wrong.vex:22:21
+This text is not a Date.
+A date is written with its year, its month and its day, like "1990-02-28".
+
+texts_read_wrong.vex:23:21
+This text is not a Time.
+A time is written with its hour, its minute and its second, like "09:30:00".
+
+texts_read_wrong.vex:24:21
+This text is not a Time.
+24 is not an hour, which goes from 0 to 23.
+
+texts_read_wrong.vex:25:21
+This text is not a Time.
+60 is not a minute, which goes from 0 to 59.
+
+texts_read_wrong.vex:26:21
+This text is not a Time.
+60 is not a second, which goes from 0 to 59.
+
+texts_read_wrong.vex:27:22
+This text is not a Time.
+After its dot, a time has one to six digits, like "09:30:00.25": more would be dropped.
+
+texts_read_wrong.vex:28:22
+This text is not a Time.
+After its dot, a time has one to six digits, like "09:30:00.25": more would be dropped.
+
+texts_read_wrong.vex:29:26
+This text is not a DateTime.
+A date and a time have a "T" between them, like "2026-12-28T09:30:00".
+
+texts_read_wrong.vex:30:26
+This text is not a DateTime.
+February 2026 has no day 30: its days go from 1 to 28.
+
+texts_read_wrong.vex:31:26
+This text is not a DateTime.
+A time is written with its hour, its minute and its second, like "09:30:00".
+
+texts_read_wrong.vex:32:25
+This text is not an Instant.
+An instant ends with how far its clocks are from UTC, like "2026-12-28T09:30:00Z" or "2026-12-28T10:30:00+01:00".
+
+texts_read_wrong.vex:33:25
+This text is not an Instant.
+25 is not an hour, which goes from 0 to 23.
+
+texts_read_wrong.vex:34:25
+This text is not an Instant.
+An Instant goes from 0001-01-02 to 9999-12-30 in UTC, so that it has a date in every timezone.
+
+texts_read_wrong.vex:35:25
+This text is not an Instant.
+An instant ends with how far its clocks are from UTC, like "2026-12-28T09:30:00Z" or "2026-12-28T10:30:00+01:00".
+
+texts_read_wrong.vex:36:25
+This text is not an Instant.
+A date and a time have a "T" between them, like "2026-12-28T09:30:00Z".
+
+texts_read_wrong.vex:37:26
+This text is not the name of a Timezone. Did you mean 'Europe/Paris'? It is written as in the IANA database, like "Europe/Paris".
+
+texts_read_wrong.vex:38:26
+This text is not the name of a Timezone. It is written as in the IANA database, like "Europe/Paris".
+
+texts_read_wrong.vex:39:22
+"a//b" is not a valid path: a path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+
+texts_read_wrong.vex:40:22
+"" is not a valid path: a path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+
+texts_read_wrong.vex:41:25
+This text is not an Integer.
+An Integer has no dot: to_decimal() or to_float() reads this number.
+
+texts_read_wrong.vex:42:25
+This text is not an Integer.
+An Integer is written with digits only, like "12" or "-12".
+
+texts_read_wrong.vex:43:25
+This text is not an Integer.
+An Integer goes from -9223372036854775808 to 9223372036854775807.
+
+texts_read_wrong.vex:44:25
+This text is not an Integer.
+An Integer is written with digits only, like "12" or "-12".
+
+texts_read_wrong.vex:45:23
+This text is not a Float.
+A Float is written with digits, like "2.5" or "-12".
+
+texts_read_wrong.vex:46:25
+This text is not a Decimal.
+A Decimal is written with digits, like "2.50" or "-12".
+
+texts_read_wrong.vex:47:25
+This text is not a Decimal.
+A Decimal keeps at most 18 digits after the dot, but this one has 19.
+
+texts_read_wrong.vex:48:23
+This text is not hexadecimal.
+Each byte is written with two hexadecimal digits, and this text has 3.
+
+texts_read_wrong.vex:49:23
+This text is not hexadecimal.
+It holds "g": hexadecimal digits go from 0 to 9 and from a to f, with nothing between them.
+
+texts_read_wrong.vex:50:23
+This text is not hexadecimal.
+Hexadecimal digits go from 0 to 9 and from a to f, with nothing between them.
+
+texts_read_wrong.vex:51:23
+This text is not in Base64Format.Standard.
+Base64Format.Standard has letters, digits, "+" and "/", in groups of 4 characters. The last group can end with "=".
+
+texts_read_wrong.vex:52:23
+This text is not in Base64Format.Url.
+Base64Format.Url has letters, digits, "-" and "_", with no "=" at its end.
+
+texts_read_wrong.vex:53:23
+This text is not in Base64Format.Standard.
+It is written in the other format: Base64Format.Url.
+
+texts_read_wrong.vex:54:21
+"exa mple.com" is not a host: a host has letters from a to z, digits, "-", "." and "_".
+
+texts_read_wrong.vex:55:21
+The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
+Give the value apart, so that it stays one: "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
+When a value is the host, write Url(scheme = UrlScheme.Https, base = host).
+
+texts_read_wrong.vex:56:21
+A whole URL is a text that is read, so write: "https://example.com".to_url()
+
+texts_read_wrong.vex:57:21
+Expected Url, but this is a String. Texts are never converted: write "https://example.com".to_url()
+
+texts_read_wrong.vex:58:22
+Expected Date, but this is a String. Texts are never converted: write "1990-02-28".to_date()
+
+texts_read_wrong.vex:59:25
+"Url" has no argument named "host". Its arguments are: scheme, base, domain, port, path, query.
+
+texts_read_wrong.vex:60:50
+Expected Result<Integer, ConversionError>, but this is Integer.
+This text is written in the code, so the compiler already read it: it cannot fail. Write the type Integer, and use it without 'match' or 'try'.
+Where a Result is needed, write: Result.Ok(value = ...)
+
+texts_read_wrong.vex:63:58
+Only a Result can be tried, but this is Integer.
+This text is written in the code, so the compiler already read it: it cannot fail. Remove 'try'.
+
+texts_read_wrong.vex:70:29
+This is an Integer, not a Result, so Result.Ok and Result.Error cannot match it.
+This text is written in the code, so the compiler already read it: it cannot fail. Use it without 'match'.
+
+45 errors.
+(does not compile)

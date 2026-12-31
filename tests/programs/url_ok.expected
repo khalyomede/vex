@@ -2,7 +2,7 @@ https://example.com/books?page=2 true false false true
 https://example.com/reset?token=abc https://example.com/a?from=page https://example.com/books?page=2
 https://example.com/books?page=2
 https://example.com/books?from=page https://example.com/books?from=page localhost is not our site.
-Expected Url { value = "https://example.com/" }, but got Url { value = "https://example.com/books?page=2" }.
+Expected "https://example.com/".to_url(), but got "https://example.com/books?page=2".to_url().
 {"home":"https://example.com/caf%C3%A9","mirrors":["http://localhost:8080","ws://a"],"logo":null,"by_name":{"a":"http://[::1]/?q=%22"}}
 {"home":"https://example.com/caf","mirrors":[],"logo":null,"by_name":{}}
 The text "localhost" at $.mirrors[1] is not a URL like https://example.com/books.

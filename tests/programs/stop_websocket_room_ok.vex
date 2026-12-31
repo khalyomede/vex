@@ -53,7 +53,7 @@ type Guest {
 }
 
 async function (guest: Guest) visit(text: String): Result<Boolean, WebSocketConnectError> {
-    return await WebSocketRequest(url = Url(value = "ws://127.0.0.1:18123/"), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = guest.limit, handler = async function (socket: WebSocket): Boolean {
+    return await WebSocketRequest(url = "ws://127.0.0.1:18123/".to_url(), max_message_size = FileSize(value = 1000, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds)).open(within = guest.limit, handler = async function (socket: WebSocket): Boolean {
         variable said: Boolean = match text.is_empty() {
             Boolean.True -> Boolean.False
             Boolean.False -> match await socket.send(text = text, within = guest.limit) {

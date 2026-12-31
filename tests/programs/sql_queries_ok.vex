@@ -4,7 +4,6 @@ from vex import Assert
 from vex import AssertionError
 from vex import Boolean
 from vex import Bytes
-from vex import Clock
 from vex import Date
 from vex import DateTime
 from vex import Decimal
@@ -98,12 +97,7 @@ function (genre: Genre) to_sql(): String {
 variable books: SqlTable<Book> = SqlTable(name = "books")
 variable loans: SqlTable<Loan> = SqlTable(name = "loans")
 variable orders: SqlTable<Order> = SqlTable(name = "order")
-
-variable lent_at: Instant = match "2026-12-28T09:30:00.25Z".to_instant() {
-    Result.Ok(instant: Instant) -> instant
-    Result.Error -> Clock.now()
-}
-
+variable lent_at: Instant = "2026-12-28T09:30:00.25Z".to_instant()
 variable copy: Bytes = Bytes(value = [0, 92, 255])
 variable due: Date = Date(year = 2027, month = Month.January, day = 31)
 variable opens: Time = Time(hour = 9, minute = 30, second = 0, microsecond = 0)

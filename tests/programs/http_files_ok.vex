@@ -116,7 +116,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await album.answer(request = request)
 })
 
-variable ran: Result<Nothing, ClientError> = await Client(url = Url(value = "http://127.0.0.1:18103/photo"), sent = sent, downloaded = File(path = Path(value = "downloaded.bin"))).run()
+variable ran: Result<Nothing, ClientError> = await Client(url = "http://127.0.0.1:18103/photo".to_url(), sent = sent, downloaded = File(path = Path(value = "downloaded.bin"))).run()
 
 await stop.now()
 

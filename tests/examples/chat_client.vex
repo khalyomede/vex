@@ -9,7 +9,6 @@ from vex import Output
 from vex import OutputError
 from vex import Result
 from vex import String
-from vex import Url
 from vex import WebSocket
 from vex import WebSocketBytes
 from vex import WebSocketConnectError
@@ -45,7 +44,7 @@ async function (guest: Guest) say(socket: WebSocket, text: String): Result<Nothi
 }
 
 function (guest: Guest) request(): WebSocketRequest {
-    return WebSocketRequest(url = Url(value = "ws://localhost:8080/chat").with_query(values = ["name": guest.name]), max_message_size = FileSize(value = 4096, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
+    return WebSocketRequest(url = "ws://localhost:8080/chat".to_url().with_query(values = ["name": guest.name]), max_message_size = FileSize(value = 4096, unit = FileSizeUnit.Bytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds))
 }
 
 async function (guest: Guest) twin(): Result<Nothing, OutputError> {

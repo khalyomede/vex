@@ -14,9 +14,9 @@ import re, sys
 POSTGRESQL = {
     "tables": "tables.sql",
     "drop": ['drop table if exists books, loans, "order"'],
-    "imports": ["PostgreSqlConnection", "PostgreSqlExecuteError", "PostgreSqlQueryError", "Port", "Secret"],
+    "imports": ["PostgreSqlConnection", "PostgreSqlExecuteError", "PostgreSqlQueryError", "Secret"],
     "type": "PostgreSqlConnection", "execute": "PostgreSqlExecuteError", "query": "PostgreSqlQueryError",
-    "made": 'PostgreSqlConnection(host = "db", port = Port(value = 5432), database = "postgres", user = "postgres", password = '
+    "made": 'PostgreSqlConnection(url = "postgresql://db:5432".to_url(), database = "postgres", user = "postgres", password = '
             'Maybe.Some(value = Secret(value = "secret")), tls = Maybe.None, max_connections = 1)',
 }
 SQLITE = {

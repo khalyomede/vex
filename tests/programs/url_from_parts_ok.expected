@@ -1,0 +1,2 @@
+https://example.com https://api.example.co.uk:8080/books/AC%20DC?page=2&a%26b=%C3%A9 http://localhost ws://[::1] https://example.xn--fiqs8s:1/AC%2FDC?title=AC%2FDC | https://db.example.com https://db.example.map https://127.0.0.1 https://[::1] wrong wrong wrong wrong wrong wrong wrong wrong wrong | api.example.co.uk 8080 /books/AC%20DC 443
+exit 0

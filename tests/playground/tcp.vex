@@ -3,13 +3,12 @@ platform console
 from vex import Duration
 from vex import DurationUnit
 from vex import Output
-from vex import Port
 from vex import Result
 from vex import Tcp
 from vex import TcpConnectError
 from vex import TcpConnection
 
-variable opened: Result<TcpConnection, TcpConnectError> = await Tcp(host = "localhost", port = Port(value = 6379)).connect(within = Duration(value = 5, unit = DurationUnit.Seconds))
+variable opened: Result<TcpConnection, TcpConnectError> = await Tcp(url = "tcp://localhost:6379".to_url()).connect(within = Duration(value = 5, unit = DurationUnit.Seconds))
 
 return match opened {
     Result.Ok -> 0

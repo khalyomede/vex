@@ -58,17 +58,17 @@ async function (client: Client) run(): Result<Nothing, OutputError> {
     variable second: Duration = Duration(value = 5, unit = DurationUnit.Seconds)
 
     // Not a URL that a request takes: nothing is sent.
-    try await client.get(url = Url(value = "ws://127.0.0.1:18083/books"), within = second)
-    try await client.get(url = Url(value = "WSS://127.0.0.1:18083"), within = second)
+    try await client.get(url = "ws://127.0.0.1:18083/books".to_url(), within = second)
+    try await client.get(url = "WSS://127.0.0.1:18083".to_url(), within = second)
 
     // Nothing listens on this port.
-    try await client.get(url = Url(value = "http://127.0.0.1:18099/"), within = second)
+    try await client.get(url = "http://127.0.0.1:18099/".to_url(), within = second)
 
     // The .invalid domain never exists.
-    try await client.get(url = Url(value = "http://nothing.invalid/"), within = second)
+    try await client.get(url = "http://nothing.invalid/".to_url(), within = second)
 
     // The handler sleeps longer than the client waits.
-    try await client.get(url = Url(value = "http://127.0.0.1:18083/slow"), within = Duration(value = 100, unit = DurationUnit.Milliseconds))
+    try await client.get(url = "http://127.0.0.1:18083/slow".to_url(), within = Duration(value = 100, unit = DurationUnit.Milliseconds))
 
     // A second server on the same port.
     variable other: HttpServer = HttpServer(port = Port(value = 18083), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 16, unit = FileSizeUnit.Bytes), header_timeout = second, stop_timeout = second)

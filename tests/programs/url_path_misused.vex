@@ -103,7 +103,7 @@ variable of_value: UrlPath = UrlPath(value = "/books")
 variable no_argument: UrlPath = UrlPath()
 variable not_a_list: UrlPath = UrlPath(segments = "books")
 variable unknown_name: UrlPath = UrlPath(segments = ["books/${nobody}"])
-variable url: Url = Url(value = "https://example.com").with_path(path = ["books"])
+variable url: Url = "https://example.com".to_url().with_path(path = ["books"])
 
 // Where it does not go.
 variable json: String = books.to_json()

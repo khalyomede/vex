@@ -1,26 +1,26 @@
-http_request_misused.vex:15:63
+http_request_misused.vex:14:63
 A request that follows redirects follows at least 1, so maximum cannot be 0.
 Without with_redirects, it follows none.
 
-http_request_misused.vex:16:67
+http_request_misused.vex:15:67
 maximum is a number written in the code, like with_redirects(maximum = 5):
 it says how many redirects are followed, one after the other, before giving up.
 
-http_request_misused.vex:17:31
+http_request_misused.vex:16:31
 The call to "request.with_redirects" is missing the argument "maximum".
 
-http_request_misused.vex:20:128
+http_request_misused.vex:19:124
 Expected Tls, but this is String.
 
-http_request_misused.vex:21:130
+http_request_misused.vex:20:126
 Expected Tls, but this is Result<Tls, InvalidCertificateError>: it can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
 
-http_request_misused.vex:24:34
+http_request_misused.vex:23:34
 The call to "HttpRequest" is missing the argument "body".
 Only what has a default can be left out: tls = Tls.system().
 
-http_request_misused.vex:25:125
+http_request_misused.vex:24:121
 "HttpRequest" has no argument named "certificates". Its arguments are: method, url, body, tls.
 
 7 errors.

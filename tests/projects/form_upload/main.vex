@@ -53,7 +53,7 @@ function (sent: Sent) request(): HttpRequest {
     })
 
     variable body: Bytes = lines.append(value = sent.photo).append(value = Bytes(value = [13, 10])).append(value = "--x--".to_bytes())
-    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://127.0.0.1:18104/photos"), body = body)
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://127.0.0.1:18104/photos".to_url(), body = body)
 
     return match bare.with_header(name = HttpHeader.ContentType, value = sent.content_type) {
         Result.Ok(request: HttpRequest) -> request

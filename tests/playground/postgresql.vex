@@ -5,15 +5,13 @@ from vex import DurationUnit
 from vex import Maybe
 from vex import Nothing
 from vex import Output
-from vex import Port
 from vex import PostgreSqlConnection
 from vex import PostgreSqlExecuteError
 from vex import Result
 from vex import SqlChange
 
 variable connection: PostgreSqlConnection = PostgreSqlConnection(
-    host = "localhost",
-    port = Port(value = 5432),
+    url = "postgresql://localhost:5432".to_url(),
     database = "library",
     user = "librarian",
     password = Maybe.None,

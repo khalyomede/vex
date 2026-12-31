@@ -13,7 +13,6 @@ from vex import Maybe
 from vex import Output
 from vex import Result
 from vex import String
-from vex import Url
 
 // Forms with files, as browsers and curl send them. Each line of a body ends with \r\n here.
 type Upload {
@@ -71,7 +70,7 @@ function Sent.text(content_type: String, text: String): Sent {
 }
 
 function (sent: Sent) request(): HttpRequest {
-    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = Url(value = "http://localhost/"), body = sent.body)
+    variable bare: HttpRequest = HttpRequest(method = HttpMethod.Post, url = "http://localhost/".to_url(), body = sent.body)
 
     return match bare.with_header(name = HttpHeader.ContentType, value = sent.content_type) {
         Result.Ok(request: HttpRequest) -> request
