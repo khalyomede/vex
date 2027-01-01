@@ -1,46 +1,74 @@
 field_result.vex:18:12
-A type cannot keep a Result, because nothing would make sure that its error is handled.
-Handle it before making a Library, and keep what comes out of it, like count: Integer.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it before making a Library, and keep what comes out of it, like
+    count: Integer
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:19:12
-A type cannot keep a Result, because nothing would make sure that its error is handled.
-Handle it before making a Library, and keep what comes out of it, like saved: Boolean.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it before making a Library, and keep what comes out of it, like
+    saved: Boolean
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:20:15
-A type cannot keep a Result, because nothing would make sure that its error is handled.
-Handle it before making a Library, and keep what comes out of it, like nickname: Maybe<String>.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it before making a Library, and keep what comes out of it, like
+    nickname: Maybe<String>
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:21:14
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it before making a Library, and keep what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:22:13
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it before making a Library, and keep what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:23:11
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it before making a Library, and keep what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:24:11
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it before making a Library, and keep what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:25:12
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it before making a Library, and keep what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:32:12
-A type cannot keep a Result, because nothing would make sure that its error is handled.
-Handle it before making a Page, and keep what comes out of it, like total: Integer.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it before making a Page, and keep what comes out of it, like
+    total: Integer
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:36:14
-A type cannot keep a Result, because nothing would make sure that its error is handled.
-Handle it before making a LateError, and keep what comes out of it, like minutes: Integer.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it before making a LateError, and keep what comes out of it, like
+    minutes: Integer
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result.vex:45:11
-A type cannot keep a Result, because nothing would make sure that its error is handled.
-Handle it before making a Node, and keep what comes out of it, like next: Maybe<Node>.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it before making a Node, and keep what comes out of it, like
+    next: Maybe<Node>
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 11 errors.
 (does not compile)

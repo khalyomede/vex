@@ -1,17 +1,27 @@
 built_in_names_refused.vex:7:6
-'Random' is a built-in, so a type cannot use that name.
+error: name_taken
+message: 'Random' is a built-in, so a type cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 built_in_names_refused.vex:11:12
-'Clock' is a built-in, so an enumerable cannot use that name.
+error: name_taken
+message: 'Clock' is a built-in, so an enumerable cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 built_in_names_refused.vex:16:7
-'Output' is a built-in, so a union cannot use that name.
+error: name_taken
+message: 'Output' is a built-in, so a union cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 built_in_names_refused.vex:21:10
-'Input' is a built-in, so a contract cannot use that name.
+error: name_taken
+message: 'Input' is a built-in, so a contract cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 built_in_names_refused.vex:25:6
-'Url' is a built-in type, so a type cannot use that name.
+error: name_taken
+message: 'Url' is a built-in type, so a type cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 5 errors.
 (does not compile)

@@ -1,3 +1,5 @@
 exit_range.vex:3:8
-300 is not a valid exit code. It must be between 0 and 255.
+error: invalid_value
+message: 300 is not a valid exit code. It must be between 0 and 255.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#platforms
 (does not compile)

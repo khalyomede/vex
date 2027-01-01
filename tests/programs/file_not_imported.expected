@@ -1,4 +1,6 @@
 file_not_imported.vex:5:16
-File is a built-in, and a file imports every built-in it names.
-Import it: from vex import File
+error: missing_import
+message: File is a built-in, and a file imports every built-in it names.
+Import it with "from vex import File".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

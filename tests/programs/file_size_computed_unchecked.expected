@@ -1,4 +1,6 @@
 file_size_computed_unchecked.vex:8:27
-Expected FileSize, but this is Result<FileSize, FileSizeError>: it can fail.
+error: type_mismatch
+message: Expected FileSize, but this is Result<FileSize, FileSizeError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#filesize
 (does not compile)

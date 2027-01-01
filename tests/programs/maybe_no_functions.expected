@@ -1,14 +1,20 @@
 maybe_no_functions.vex:12:27
-A Maybe has no function "value_or".
-To see what it holds, match it: Maybe.Some(value: Integer) -> ... Maybe.None -> ...
+error: unknown_function
+message: A Maybe has no function "value_or".
+To see what it holds, match it, with Maybe.Some(value: Integer) -> ... and Maybe.None -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#maybe
 
 maybe_no_functions.vex:13:52
-A Maybe has no function "or_error".
-To see what it holds, match it: Maybe.Some(value: Integer) -> ... Maybe.None -> ...
+error: unknown_function
+message: A Maybe has no function "or_error".
+To see what it holds, match it, with Maybe.Some(value: Integer) -> ... and Maybe.None -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#maybe
 
 maybe_no_functions.vex:14:26
-A Maybe has no function "equals".
-To see what it holds, match it: Maybe.Some(value: Integer) -> ... Maybe.None -> ...
+error: unknown_function
+message: A Maybe has no function "equals".
+To see what it holds, match it, with Maybe.Some(value: Integer) -> ... and Maybe.None -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#maybe
 
 3 errors.
 (does not compile)

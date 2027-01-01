@@ -1,3 +1,5 @@
 set_empty_untyped.vex:5:27
-An empty set is written with what it will hold, like Set<String>().
+error: unclear_type
+message: An empty set is written with what it will hold, like Set<String>().
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 (does not compile)

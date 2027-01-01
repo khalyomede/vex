@@ -1,3 +1,5 @@
 websocket_room_static.vex:7:7
-broadcast is a function of WebSocketRoom values, so it is called on a value: room.broadcast(...).
+error: called_on_type
+message: broadcast is a function of WebSocketRoom values, so it is called on a value, like room.broadcast(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#broadcast-websocketroom
 (does not compile)

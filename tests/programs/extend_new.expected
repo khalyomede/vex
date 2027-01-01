@@ -1,3 +1,5 @@
 extend_new.vex:5:10
-Integer values are written directly, so Integer has no new.
+error: wrong_construction
+message: Integer values are written directly, so Integer has no new.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 (does not compile)

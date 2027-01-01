@@ -1,56 +1,90 @@
 syntax_every_error.vex:5:6
-Module names are lowercase, because capitalized names are types. Write "vex".
+error: wrong_case
+message: Module names are lowercase, because capitalized names are types. Write "vex".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_every_error.vex:14:11
-The field "title" needs a type. Write: title: Type
+error: missing_type
+message: The field "title" needs a type. Write
+    title: Type
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_every_error.vex:16:13
-Expected a name but found '='.
+error: syntax_error
+message: Expected a name but found '='.
 
 syntax_every_error.vex:21:9
-Union members are written one per line, without ',':
-union Reading {
-    FirstType
-    SecondType
-}
+error: not_one_per_line
+message: Union members are written one per line, without ',', like
+    union Reading {
+        FirstType
+        SecondType
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
 
 syntax_every_error.vex:26:13
-The function "price" needs a return type. Write: price(...): Type
+error: missing_return_type
+message: The function "price" needs a return type. Write
+    price(...): Type
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#functions
 
 syntax_every_error.vex:31:20
-A variable needs a type. Write: variable pages: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable pages: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_every_error.vex:34:34
-Arguments must be named, like: message = "hello".
+error: unnamed_argument
+message: Arguments must be named, like message = "hello".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 syntax_every_error.vex:38:30
-The function "half" needs a return type. Write: function (book: Book) half(...): Type {
+error: missing_return_type
+message: The function "half" needs a return type. Write
+    function (book: Book) half(...): Type {
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#functions
 
 syntax_every_error.vex:39:42
-Expected a value but found ')'.
+error: syntax_error
+message: Expected a value but found ')'.
 
 syntax_every_error.vex:45:23
-Unexpected character '-'.
+error: unexpected_character
+message: Unexpected character '-'.
 
 syntax_every_error.vex:52:22
-The variable "is_long" has no value. Variables are immutable, so it can never receive one later.
-Give it a value at declaration: variable is_long: Boolean = ...
+error: syntax_error
+message: The variable "is_long" has no value. Variables are immutable, so it can never receive one later.
+Give it a value at declaration, like
+    variable is_long: Boolean = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_every_error.vex:56:26
-Right after its arrow, an arm gives the match a value. 'return' gives it none: it leaves the whole function, right away.
-To leave the function, an arm needs a block: steps between braces, the last one being 'return'.
+error: misplaced_return
+message: Right after its arrow, an arm gives the match a value. 'return' gives it none. It leaves the whole function, right away.
+To leave the function, an arm needs a block, which is steps between braces, the last one being 'return'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#yield-and-return
 
 syntax_every_error.vex:65:10
-Named arguments use '=', because ':' means "has type". Write: title = ...
+error: unnamed_argument
+message: Named arguments use '=', because ':' means "has type". Write title = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 syntax_every_error.vex:67:5
-Expected ',' but found the name 'Book'.
+error: syntax_error
+message: Expected ',' but found the name 'Book'.
 
 syntax_every_error.vex:71:42
-An anonymous function needs a return type. Write: function (...): Type { ... }
+error: missing_return_type
+message: An anonymous function needs a return type. Write
+    function (...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#functions
 
 syntax_every_error.vex:75:41
-Arguments must be named, like: message = "hello".
+error: unnamed_argument
+message: Arguments must be named, like message = "hello".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 16 errors.
 (does not compile)

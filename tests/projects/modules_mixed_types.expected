@@ -1,15 +1,23 @@
 main.vex:10:43
-Expected http.Server, but this is McpServer.
+error: type_mismatch
+message: Expected http.Server, but this is McpServer.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 main.vex:11:29
-Expected McpServer, but this is http.Server.
+error: type_mismatch
+message: Expected McpServer, but this is http.Server.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 main.vex:12:26
-McpServer has no field "port". Its fields are: name.
+error: unknown_field
+message: McpServer has no field "port". Its fields are name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 main.vex:13:31
-McpServer has no function "start". To add one, write:
-function Server.start(...): Type { ... }
+error: unknown_function
+message: McpServer has no function "start". To add one, write
+    function Server.start(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 4 errors.
 (does not compile)

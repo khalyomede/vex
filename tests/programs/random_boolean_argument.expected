@@ -1,3 +1,5 @@
 random_boolean_argument.vex:6:42
-"Random.boolean" takes no arguments.
+error: unknown_argument
+message: "Random.boolean" takes no arguments.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#boolean-random
 (does not compile)

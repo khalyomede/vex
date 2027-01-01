@@ -1,3 +1,5 @@
 bytes_static_unknown.vex:6:24
-to_hex is a function of Bytes values, so it is called on a value: bytes.to_hex(...).
+error: called_on_type
+message: to_hex is a function of Bytes values, so it is called on a value, like bytes.to_hex(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#to_hex-bytes
 (does not compile)

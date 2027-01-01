@@ -1,4 +1,6 @@
 app/Place.vex:6:17
-There is no file app/main.vex, so main cannot be imported from app.
+error: unknown_import
+message: There is no file app/main.vex, so main cannot be imported from app.
 main.vex is a program, and a program cannot be imported. Move what you need to the folder app, in a file of its own.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

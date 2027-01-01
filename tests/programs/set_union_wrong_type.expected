@@ -1,3 +1,5 @@
 set_union_wrong_type.vex:9:49
-Expected Set<String>, but this is Set<Integer>.
+error: type_mismatch
+message: Expected Set<String>, but this is Set<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#set
 (does not compile)

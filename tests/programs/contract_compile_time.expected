@@ -1,4 +1,6 @@
 contract_compile_time.vex:39:25
-Frame(...) always fails with these values, with EmptyFrameError:
-A frame cannot hold a shape without area.
+error: invalid_value
+message: Frame(...) always fails with these values, with EmptyFrameError, which says
+    A frame cannot hold a shape without area.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

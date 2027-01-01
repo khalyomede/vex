@@ -1,26 +1,38 @@
 json_keys_unused.vex:13:24
-Button has no JSON form: the field "press" of Button is a function (count: Integer): Integer.
+error: useless_annotation
+message: Button has no JSON form, because the field "press" of Button is a function.
 Its fields are never written in JSON, so remove json "button_label".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 json_keys_unused.vex:24:29
-Shelf has no JSON form: the field "image" of Cover is a Bytes.
+error: useless_annotation
+message: Shelf has no JSON form, because the field "image" of Cover is a Bytes.
 Its fields are never written in JSON, so remove json "firstName", json "lastName".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 json_keys_unused.vex:43:28
-Drawing has no JSON form: the field "main_shape" of Drawing is a Shape, and Shape is a union: unions have no JSON form yet.
+error: useless_annotation
+message: Drawing has no JSON form, because the field "main_shape" of Drawing is a Shape, and Shape is a union, which has no JSON form yet.
 Its fields are never written in JSON, so remove json "mainShape".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 json_keys_unused.vex:48:24
-Listener<T> has no JSON form: the field "call" of Listener<T> is a function (value: T): Boolean.
+error: useless_annotation
+message: Listener<T> has no JSON form, because the field "call" of Listener<T> is a function.
 Its fields are never written in JSON, so remove json "lastValue".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 json_keys_unused.vex:53:42
-Sizes has no JSON form: the field "by_number" of Sizes is a Map<Integer, String>, and the keys of a JSON object are texts, so only a Map<String, ...> has a JSON form.
+error: useless_annotation
+message: Sizes has no JSON form, because the field "by_number" of Sizes is a Map<Integer, String>, and the keys of a JSON object are texts, so only a Map<String, ...> has a JSON form.
 Its fields are never written in JSON, so remove json "byNumber".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 json_keys_unused.vex:57:34
-Deep<T> has no JSON form: the field "in_two" of Deep<T> is a Maybe<Maybe<T>>, and in JSON, null would be both Maybe.None and Maybe.Some(value = Maybe.None), so a Maybe cannot hold a Maybe.
+error: useless_annotation
+message: Deep<T> has no JSON form, because the field "in_two" of Deep<T> is a Maybe<Maybe<T>>, and in JSON, null would be both Maybe.None and Maybe.Some(value = Maybe.None), so a Maybe cannot hold a Maybe.
 Its fields are never written in JSON, so remove json "inTwo".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 6 errors.
 (does not compile)

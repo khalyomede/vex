@@ -1,17 +1,27 @@
 named_like_a_type.vex:16:36
-Random is a name for functions, not a type. Call one of its functions, like Random.integer(...).
+error: not_a_type
+message: Random is a name for functions, not a type. Call one of its functions, like Random.integer(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#random
 
 named_like_a_type.vex:20:32
-Output is a name for functions, not a type. Call one of its functions, like Output.log(...).
+error: not_a_type
+message: Output is a name for functions, not a type. Call one of its functions, like Output.log(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#output
 
 named_like_a_type.vex:24:17
-Clock is a name for functions, not a type. Call one of its functions, like Clock.now(...).
+error: not_a_type
+message: Clock is a name for functions, not a type. Call one of its functions, like Clock.now(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#clock
 
 named_like_a_type.vex:25:22
-Input is a name for functions, not a type. Call one of its functions, like Input.line(...).
+error: not_a_type
+message: Input is a name for functions, not a type. Call one of its functions, like Input.line(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#input
 
 named_like_a_type.vex:26:26
-There is no Clock(...). Call one of its functions, like Clock.now(...).
+error: wrong_construction
+message: There is no Clock(...). Call one of its functions, like Clock.now(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#clock
 
 5 errors.
 (does not compile)

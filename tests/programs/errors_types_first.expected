@@ -1,8 +1,12 @@
 errors_types_first.vex:7:5
-The field "total" is declared twice.
+error: duplicate_declaration
+message: The field "total" is declared twice.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 errors_types_first.vex:11:11
-Unknown type 'Name'.
+error: unknown_type
+message: Unknown type 'Name'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 2 errors.
 (does not compile)

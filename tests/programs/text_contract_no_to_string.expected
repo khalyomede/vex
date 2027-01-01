@@ -1,4 +1,7 @@
 text_contract_no_to_string.vex:20:33
-"pet.animal" is a Named, which does not promise to_string(), so it cannot go inside "${...}".
-To promise it, add to the contract: to_string(): String
+error: not_in_text
+message: "pet.animal" is a Named, which does not promise to_string(), so it cannot go inside "${...}".
+To promise it, add this to the contract
+    to_string(): String
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 (does not compile)

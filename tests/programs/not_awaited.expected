@@ -1,3 +1,5 @@
 not_awaited.vex:13:9
-This call is async and is never awaited, so it never runs. Write: try await ...
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Write try await ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 (does not compile)

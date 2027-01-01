@@ -1,3 +1,5 @@
 m_ctor_math.vex:18:23
-Ratio(...) always fails with these values, with DivisionByZeroError.
+error: invalid_value
+message: Ratio(...) always fails with these values, with DivisionByZeroError.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

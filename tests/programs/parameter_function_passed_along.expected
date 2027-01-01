@@ -1,3 +1,5 @@
 parameter_function_passed_along.vex:11:33
-Expected function (value: Integer): Integer, but this function returns String.
+error: type_mismatch
+message: Expected "function (value: Integer): Integer", but this function returns String.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#anonymous-functions
 (does not compile)

@@ -1,4 +1,6 @@
 static_unknown.vex:9:21
-Box has no function "large". To add one, write:
-function Box.large(...): Type { ... }
+error: unknown_function
+message: Box has no function "large". To add one, write
+    function Box.large(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

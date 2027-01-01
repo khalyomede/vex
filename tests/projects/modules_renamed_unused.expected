@@ -1,8 +1,12 @@
 main.vex:3:17
-Whole is imported but never used. Remove this import.
+error: unused_import
+message: Whole is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 main.vex:5:18
-WebServer is imported but never used. Remove this import.
+error: unused_import
+message: WebServer is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 2 errors.
 (does not compile)

@@ -1,4 +1,6 @@
 spawn_not_async.vex:8:38
-spawn starts an async call as a task, which goes on while this function does, but this is Integer.
+error: wrong_spawn
+message: spawn starts an async call as a task, which goes on while this function does, but this is Integer.
 Call it directly, without spawn.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 (does not compile)

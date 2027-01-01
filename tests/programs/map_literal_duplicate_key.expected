@@ -1,3 +1,5 @@
 map_literal_duplicate_key.vex:10:5
-The key "apple" is already in this map, at line 8.
+error: duplicate_key
+message: The key "apple" is already in this map, at line 8.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 (does not compile)

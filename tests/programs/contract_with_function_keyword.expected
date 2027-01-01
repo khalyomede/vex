@@ -1,4 +1,6 @@
 contract_with_function_keyword.vex:6:3
-A contract lists its functions without the word "function", like:
-contract Logger { async log(message: String): Result<Nothing, OutputError> }
+error: wrong_contract
+message: A contract lists its functions without the word "function", like
+    contract Logger { async log(message: String): Result<Nothing, OutputError> }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

@@ -1,4 +1,6 @@
 union_contract_error.vex:9:24
-A union cannot implement Error: a union of errors is already one, through its members.
+error: wrong_contract
+message: A union cannot implement Error. A union of errors is already one, through its members.
 Write implements Error on each member type instead.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

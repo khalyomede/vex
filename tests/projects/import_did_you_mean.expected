@@ -1,3 +1,5 @@
 main.vex:4:17
-There is no file app/Persno.vex, so Persno cannot be imported from app. Did you mean 'Person'?
+error: unknown_import
+message: There is no file app/Persno.vex, so Persno cannot be imported from app. Did you mean 'Person'?
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

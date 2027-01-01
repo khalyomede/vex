@@ -1,5 +1,7 @@
 bytes_interpolation.vex:7:32
-"data" is Bytes, which may not be a text, so it cannot go inside "${...}".
+error: not_in_text
+message: "data" is Bytes, which may not be a text, so it cannot go inside "${...}".
 Write its bytes as hexadecimal digits with data.to_hex(), or read them as UTF-8 with
 data.to_string(), which gives a Result.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 (does not compile)

@@ -1,4 +1,6 @@
 o_add_to_union.vex:19:5
-This 'try' can pass on OutputError, but the function "f" can only fail with AppError (DiskFullError, OverflowError).
+error: wrong_try
+message: This 'try' can pass on OutputError, but the function "f" can only fail with AppError (DiskFullError, OverflowError).
 Add OutputError to the union AppError, or handle this error with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 (does not compile)

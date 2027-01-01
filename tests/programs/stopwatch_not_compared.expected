@@ -1,8 +1,12 @@
 stopwatch_not_compared.vex:15:34
-Race cannot be compared, because it can hold a Stopwatch, which cannot be compared.
+error: not_comparable
+message: Race cannot be compared, because it can hold a Stopwatch, which cannot be compared.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#equality
 
 stopwatch_not_compared.vex:19:72
-Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, Secret, declared types or enumerable values, not Stopwatch.
+error: not_comparable
+message: Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, Secret, declared types or enumerable values, not Stopwatch.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#equal-assert
 
 2 errors.
 (does not compile)

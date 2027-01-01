@@ -1,14 +1,22 @@
 gen_union_nothing_wrong.vex:20:38
-"value" is Nothing in this Leaf<Nothing>, so there is no value to give. Leave it out.
+error: nothing_as_value
+message: "value" is Nothing in this Leaf<Nothing>, so there is no value to give. Leave it out.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#nothing
 
 gen_union_nothing_wrong.vex:21:38
-"value" is Nothing in this Leaf<Nothing>, so there is no value to give. Leave it out.
+error: nothing_as_value
+message: "value" is Nothing in this Leaf<Nothing>, so there is no value to give. Leave it out.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#nothing
 
 gen_union_nothing_wrong.vex:22:35
-The call to "Leaf" is missing the argument "value".
+error: missing_argument
+message: The call to "Leaf" is missing the argument "value".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 gen_union_nothing_wrong.vex:24:26
-The field "value" of a Leaf<Nothing> is Nothing, so there is nothing to read.
+error: nothing_as_value
+message: The field "value" of a Leaf<Nothing> is Nothing, so there is nothing to read.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#nothing
 
 4 errors.
 (does not compile)

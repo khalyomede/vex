@@ -1,3 +1,5 @@
 b_lowercase_value.vex:5:25
-Booleans are written Boolean.True.
+error: unqualified_variant
+message: Booleans are written Boolean.True.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#enumerables
 (does not compile)

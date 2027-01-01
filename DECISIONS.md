@@ -527,6 +527,11 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - A bracket that is never closed is shown where it opens.
   - 20 errors are shown for each file at most, then how many are left out: a file that is not Vex could give hundreds.
   - Refused: checking the types when a file has a syntax error. What was left out would give wrong errors everywhere it is used.
+- **Every error has a name, and a link to the documentation** (2027-01-01), in [its spec](spec/0035-named-errors.md): `error: missing_arm`, then `message:`, then `documentation:`.
+  - A name is for a kind of mistake, so the errors that are corrected the same way share one. Refused: a name for each of the 570 texts, since a message split in two would need a new one, and about 30 families, which say little.
+  - The link leads to the section that exists already, in the README or in the standard library. An error that no section explains has none. Refused: a page for each error, over 100 to keep right when the message already says what to write.
+  - The sentences of a message have no colon, and the code that has one is between brackets or quotes, or takes its own line, indented: only `error:`, `message:` and `documentation:` start a line with one. Replaced: messages like "Write: ...".
+  - The link comes last, so it shows where a long message ends. Refused: before the message, where it separates the name from what people read first, and a message with no `message:` in front of it.
 - **A type that exists nowhere is listed with the missing imports** (2026-12-31), in every file of the project. It is wrong whatever the imports are. Before, a missing import in one file hid it in the others, and an editor showed no error where it was. The other errors about types still wait for the imports, since what a name means is not known without them.
 - **Autocomplete asks the checker** (2026-12-30): the name at the cursor is replaced by one that the file does not have, and the checker stops when it meets it, knowing what is expected there. Even the arguments of a built-in come from checking a call of it, so a new one is suggested with nothing to add. Refused: a list of the built-ins and their functions, written a second time for the editor.
 - **What a suggestion writes** (2026-12-30):

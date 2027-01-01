@@ -88,6 +88,9 @@
 #                                  vexc --lsp says that the name at the | is declared
 #   tests/hovers/texts.ml          every built-in, and every function of one: those that the README
 #                                  and STANDARD_LIBRARY.md have no text for, which a hover needs
+#   tests/errors/names.ml          the names of errors: each is in the list of its spec, its link leads
+#                                  to a section that exists, and a test gives it. It also looks for
+#                                  colons in the sentences of messages ("errors names")
 #   tests/playground/name.vex      a program given to the playground's Check and Run, without
 #                                  a browser: page.ml calls them as the page does, and shows
 #                                  their errors, what the program prints, and what each
@@ -884,7 +887,7 @@ samples() {
     vexc --format "$file" > /dev/null 2>&1
     said=$(vexc "$file" 2>&1)
     code=$?
-    # Each error is its place, then its message, and an empty line before the next one. A
+    # Each error is its place, its name, then its message, and an empty line before the next one. A
     # parameter that is never read has the same message as a variable, but is a mistake here.
     if [ $code -eq 1 ]; then
       said=$(printf '%s\n' "$said" | awk -v file="$file" '
@@ -896,7 +899,7 @@ samples() {
           split(place, at, ":")
           return substr(lines[at[2]], 1, at[3] - 1) ~ /^ *variable $/
         }
-        $2 ~ /^"[^"]*" is never read, so / && names_a_variable($1) || /^[0-9]+ errors\.$/ { next }
+        $3 ~ /^message: "[^"]*" is never read, so / && names_a_variable($1) || /^[0-9]+ errors\.$/ { next }
         { print }')
       if [ -z "$said" ]; then code=0; fi
     fi
@@ -966,6 +969,12 @@ chat() {
 
 mkdir "$work/chat" && cp "$root/examples/chat.vex" "$root/tests/examples/chat_client.vex" "$work/chat/"
 check "example chat" "$root/tests/examples/chat.expected" "$work/chat" chat.vex chat
+
+# names <folder> <file>: what is wrong with the names of errors. Last, as it reads the results above.
+names() {
+  (cd "$1" && ocaml "$2" 2>&1)
+}
+check "errors names" "$root/tests/errors/names.expected" "$root" tests/errors/names.ml names
 
 if [ $update -eq 1 ]; then
   echo "$updated expected results written."

@@ -1,3 +1,5 @@
 websocket_room_capacity_zero.vex:5:32
-A room lets at least 1 text wait for the WebSockets that read slowly, so its capacity cannot be 0.
+error: invalid_value
+message: A room lets at least 1 text wait for the WebSockets that read slowly, so its capacity cannot be 0.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketroom
 (does not compile)

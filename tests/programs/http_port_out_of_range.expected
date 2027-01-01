@@ -1,3 +1,5 @@
 http_port_out_of_range.vex:11:49
-70000 is not a port: a port is from 1 to 65535.
+error: invalid_value
+message: 70000 is not a port. A port is from 1 to 65535.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 (does not compile)

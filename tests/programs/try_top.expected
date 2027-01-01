@@ -1,3 +1,5 @@
 try_top.vex:6:14
-'try' cannot be used at the top level. Handle the Result with 'match' and return an exit code.
+error: wrong_try
+message: 'try' cannot be used at the top level. Handle the Result with 'match' and return an exit code.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 (does not compile)

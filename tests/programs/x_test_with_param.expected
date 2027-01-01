@@ -1,3 +1,5 @@
 x_test_with_param.vex:10:28
-A test's function takes no parameters: Test.run calls it with nothing.
+error: wrong_function_given
+message: A test's function takes no parameters, because Test.run calls it with nothing.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#test
 (does not compile)

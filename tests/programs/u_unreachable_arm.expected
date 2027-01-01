@@ -1,3 +1,5 @@
 u_unreachable_arm.vex:28:9
-This arm never runs: OutputError is already matched above.
+error: unreachable_arm
+message: This arm never runs, because OutputError is already matched above.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

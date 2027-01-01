@@ -1,3 +1,5 @@
 sleep_wrong_argument.vex:9:19
-"Clock.sleep" has no argument named "seconds". Its arguments are: duration.
+error: unknown_argument
+message: "Clock.sleep" has no argument named "seconds". Its arguments are duration.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sleep-clock
 (does not compile)

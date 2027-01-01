@@ -1,3 +1,5 @@
 contract_static_call.vex:9:25
-Shape is a contract, so its functions are called on a value: give a Shape as a parameter, then call value.name(...).
+error: called_on_type
+message: Shape is a contract, so its functions are called on a value. Give a Shape as a parameter, then call value.name(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

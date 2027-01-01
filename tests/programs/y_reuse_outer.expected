@@ -1,8 +1,12 @@
 y_reuse_outer.vex:10:18
-"b" already exists. Values are immutable and names cannot be reused, so pick another one.
+error: name_taken
+message: "b" already exists. Values are immutable and names cannot be reused, so pick another one.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 y_reuse_outer.vex:12:15
-Expected Integer, but this is Boolean.
+error: type_mismatch
+message: Expected Integer, but this is Boolean.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 2 errors.
 (does not compile)

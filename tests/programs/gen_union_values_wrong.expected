@@ -1,44 +1,68 @@
 gen_union_values_wrong.vex:36:16
-'Tree' takes 1 type argument, like Tree<String>.
+error: wrong_type_arguments
+message: 'Tree' takes 1 type argument, like Tree<String>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 gen_union_values_wrong.vex:37:15
-'Tree' takes 1 type argument, like Tree<String>.
+error: wrong_type_arguments
+message: 'Tree' takes 1 type argument, like Tree<String>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 gen_union_values_wrong.vex:40:47
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 gen_union_values_wrong.vex:41:37
-Expected Tree<Integer> (Leaf, Branch), but this is Leaf<String>.
+error: type_mismatch
+message: Expected Tree<Integer> (Leaf, Branch), but this is Leaf<String>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 gen_union_values_wrong.vex:42:37
-Expected Tree<Integer> (Leaf, Branch), but this is Tree<String> (Leaf, Branch).
+error: type_mismatch
+message: Expected Tree<Integer> (Leaf, Branch), but this is Tree<String> (Leaf, Branch).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 gen_union_values_wrong.vex:43:43
-Expected List<Tree<Integer>>, but this is List<Leaf<Integer>>. Only a single value is given as its union.
+error: type_mismatch
+message: Expected List<Tree<Integer>>, but this is List<Leaf<Integer>>. Only a single value is given as its union.
 Give this one the type List<Tree<Integer>> where it is made.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 
 gen_union_values_wrong.vex:44:81
-Expected String, but this is Integer.
+error: type_mismatch
+message: Expected String, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 gen_union_values_wrong.vex:47:28
-This match is not exhaustive: Branch is missing.
+error: missing_arm
+message: This match is not exhaustive, because Branch is missing.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 gen_union_values_wrong.vex:53:5
-Page can never be here, because this value is Tree<String> (Leaf, Branch).
+error: unreachable_arm
+message: Page can never be here, because this value is Tree<String> (Leaf, Branch).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 gen_union_values_wrong.vex:57:26
-Tree<String> (Leaf, Branch) can be any of its types, so its fields are read by matching it first:
-match value {
-    Leaf -> value.value
-    ...
-}
+error: unknown_field
+message: Tree<String> (Leaf, Branch) can be any of its types, so its fields are read by matching it first, like
+    match value {
+        Leaf -> value.value
+        ...
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 
 gen_union_values_wrong.vex:58:27
-Tree is a union, so it has no functions of its own: match it on its types first.
+error: unknown_function
+message: Tree is a union, so it has no functions of its own. Match it on its types first.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 
 gen_union_values_wrong.vex:59:25
-Tree<String> has no JSON form: unions have none yet.
+error: not_in_json
+message: Tree<String> has no JSON form, because unions have none yet.
 JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 12 errors.
 (does not compile)

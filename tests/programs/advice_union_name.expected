@@ -1,8 +1,10 @@
 advice_union_name.vex:27:30
-This 'try' can pass on OverflowError, but the function "load" can only fail with LoadError.
-Handle this error with 'match', or declare a union that holds both and return Result<..., SiteLoadError>:
-union SiteLoadError {
-    LoadError
-    OverflowError
-}
+error: wrong_try
+message: This 'try' can pass on OverflowError, but the function "load" can only fail with LoadError.
+Handle this error with 'match', or declare a union that holds both and return Result<..., SiteLoadError>, like
+    union SiteLoadError {
+        LoadError
+        OverflowError
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 (does not compile)

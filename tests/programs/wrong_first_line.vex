@@ -1,0 +1,7 @@
+module programs
+
+from vex import Integer
+
+type Point {
+    x: Integer
+}

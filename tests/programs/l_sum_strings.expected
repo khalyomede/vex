@@ -1,3 +1,5 @@
 l_sum_strings.vex:9:14
-Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<String>.
+error: type_mismatch
+message: Only a List<Integer>, a List<Float> or a List<Decimal> can be summed, but this is a List<String>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sum-list
 (does not compile)

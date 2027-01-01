@@ -1,3 +1,5 @@
 after_return.vex:14:5
-This code comes after a return, so it never runs. Remove it.
+error: unreachable_code
+message: This code comes after a return, so it never runs. Remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#yield-and-return
 (does not compile)

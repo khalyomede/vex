@@ -1,3 +1,5 @@
 b_string_method_type.vex:7:40
-Expected String, but this is Integer.
+error: type_mismatch
+message: Expected String, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 (does not compile)

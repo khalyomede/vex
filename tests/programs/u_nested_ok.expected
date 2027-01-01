@@ -1,3 +1,5 @@
 u_nested_ok.vex:7:5
-Unknown type 'OutputError2'. Did you mean 'OutputError'?
+error: unknown_type
+message: Unknown type 'OutputError2'. Did you mean 'OutputError'?
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 (does not compile)

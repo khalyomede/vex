@@ -1,5 +1,7 @@
 field_function_variable.vex:13:17
-A function type can only be the type of a field, or of a parameter of a type's function, like:
-type Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }
-function (attempts: Integer) retry(action: function (attempt: Integer): Result<Nothing, OutputError>): ...
+error: type_not_allowed
+message: A function type can only be the type of a field, or of a parameter of a type's function, like
+    type Button { on_click: function (clicks: Integer): Result<Nothing, OutputError> }
+    function (attempts: Integer) retry(action: function (attempt: Integer): Result<Nothing, OutputError>): ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#functions-in-fields
 (does not compile)

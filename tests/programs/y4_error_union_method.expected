@@ -1,3 +1,5 @@
 y4_error_union_method.vex:12:18
-AppError is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.
+error: type_not_allowed
+message: AppError is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

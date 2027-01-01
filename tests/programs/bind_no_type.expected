@@ -1,3 +1,5 @@
 bind_no_type.vex:10:15
-Write the type of "number", like a variable's: Result.Ok(number: Integer) ->
+error: missing_type
+message: Write the type of "number", like a variable's, as Result.Ok(number: Integer) ->
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

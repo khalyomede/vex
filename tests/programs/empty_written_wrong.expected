@@ -1,23 +1,37 @@
 empty_written_wrong.vex:9:32
-An empty list is written with what it will hold: List<String>()
+error: unclear_type
+message: An empty list is written with what it will hold, as List<String>()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 empty_written_wrong.vex:10:40
-An empty map is written with what it will hold: Map<String, Integer>()
+error: unclear_type
+message: An empty map is written with what it will hold, as Map<String, Integer>()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 empty_written_wrong.vex:11:29
-An empty list is written with what it will hold, like List<String>().
+error: unclear_type
+message: An empty list is written with what it will hold, like List<String>().
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 empty_written_wrong.vex:12:35
-An empty list is written with what it will hold: List<String>()
+error: wrong_construction
+message: An empty list is written with what it will hold, as List<String>()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 empty_written_wrong.vex:13:33
-An empty set is written with what it will hold: Set<String>()
+error: wrong_construction
+message: An empty set is written with what it will hold, as Set<String>()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#set
 
 empty_written_wrong.vex:14:42
-An empty map is written with what it will hold: Map<String, Integer>()
+error: wrong_construction
+message: An empty map is written with what it will hold, as Map<String, Integer>()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 
 empty_written_wrong.vex:15:30
-An empty set is written with what it will hold, like Set<String>().
+error: unclear_type
+message: An empty set is written with what it will hold, like Set<String>().
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 7 errors.
 (does not compile)

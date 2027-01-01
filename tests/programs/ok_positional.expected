@@ -1,3 +1,5 @@
 ok_positional.vex:5:60
-The value of Result.Ok is named, like every argument. Write: Result.Ok(value = ...)
+error: unnamed_argument
+message: The value of Result.Ok is named, like every argument. Write Result.Ok(value = ...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

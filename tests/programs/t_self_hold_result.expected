@@ -1,4 +1,7 @@
 t_self_hold_result.vex:7:11
-A type cannot keep a Result, because nothing would make sure that its error is handled.
-Handle it before making a Node, and keep what comes out of it, like next: Maybe<Node>.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
+Handle it before making a Node, and keep what comes out of it, like
+    next: Maybe<Node>
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 (does not compile)

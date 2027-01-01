@@ -1,29 +1,47 @@
 doc_wrong_text.vex:7:19
-This doc says nothing. Write what it describes, or remove it.
+error: invalid_doc
+message: This doc says nothing. Write what it describes, or remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_wrong_text.vex:10:12
-This doc says nothing. Write what it describes, or remove it.
+error: invalid_doc
+message: This doc says nothing. Write what it describes, or remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_wrong_text.vex:16:24
-A doc is written as it is, without ${...}.
+error: invalid_doc
+message: A doc is written as it is, without ${...}.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_wrong_text.vex:20:23
-A doc is written on one line, between two ".
+error: invalid_doc
+message: A doc is written on one line, between two ".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_wrong_text.vex:27:36
-doc is written twice for the same thing. Keep one.
+error: invalid_doc
+message: doc is written twice for the same thing. Keep one.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_wrong_text.vex:31:19
-doc says what something is, written as a text: doc "..."
+error: invalid_doc
+message: doc says what something is, written as a text, like doc "..."
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_wrong_text.vex:35:19
-doc says what something is, written as a text: doc "..."
+error: invalid_doc
+message: doc says what something is, written as a text, like doc "..."
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_wrong_text.vex:39:19
-doc says what something is, written as a text: doc "..."
+error: invalid_doc
+message: doc says what something is, written as a text, like doc "..."
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_wrong_text.vex:42:20
-doc says what something is, written as a text: doc "..."
+error: invalid_doc
+message: doc says what something is, written as a text, like doc "..."
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 9 errors.
 (does not compile)

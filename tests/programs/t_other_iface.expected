@@ -1,3 +1,5 @@
 t_other_iface.vex:5:23
-There is no contract named Printable. Declare it: contract Printable { ... }
+error: unknown_contract
+message: There is no contract named Printable. Declare it with contract Printable { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

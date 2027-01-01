@@ -1,3 +1,5 @@
 z1_snake_field.vex:6:5
-Field names are written in snake_case: lowercase words joined by '_'. Write "book_title".
+error: wrong_case
+message: Field names are written in snake_case, as lowercase words joined by '_'. Write "book_title".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

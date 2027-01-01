@@ -1,3 +1,5 @@
 random_pick_not_list.vex:7:53
-Random.pick takes a List, but this is a String.
+error: type_mismatch
+message: Random.pick takes a List, but this is a String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#pick-random
 (does not compile)

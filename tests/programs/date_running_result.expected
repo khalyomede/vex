@@ -1,14 +1,20 @@
 date_running_result.vex:12:12
-Expected Date, but this is Result<Date, InvalidDateError>: it can fail.
+error: type_mismatch
+message: Expected Date, but this is Result<Date, InvalidDateError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#date
 
 date_running_result.vex:16:12
-Expected Time, but this is Result<Time, InvalidTimeError>: it can fail.
+error: type_mismatch
+message: Expected Time, but this is Result<Time, InvalidTimeError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#time
 
 date_running_result.vex:20:12
-Expected Period, but this is Result<Period, NegativePeriodError>: it can fail.
+error: type_mismatch
+message: Expected Period, but this is Result<Period, NegativePeriodError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#period
 
 3 errors.
 (does not compile)

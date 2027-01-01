@@ -1,4 +1,6 @@
 clock_not_imported.vex:8:7
-Clock is a built-in, and a file imports every built-in it names.
-Import it: from vex import Clock
+error: missing_import
+message: Clock is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Clock".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

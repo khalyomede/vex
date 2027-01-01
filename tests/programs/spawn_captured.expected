@@ -1,4 +1,6 @@
 spawn_captured.vex:13:59
-This function uses the task "nap", which only the function that spawned it can await. Await it first,
+error: wrong_spawn
+message: This function uses the task "nap", which only the function that spawned it can await. Await it first,
 and use its result here.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 (does not compile)

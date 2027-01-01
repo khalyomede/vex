@@ -1,14 +1,20 @@
 type_params_in_text.vex:13:35
-A text calls to_string for "${money}", so to_string cannot have type parameters of its own: a text does not say what T is. Write:
-function (money: Money) to_string(): String { ... }
+error: generic_not_allowed
+message: A text calls to_string for "${money}", so to_string cannot have type parameters of its own, because a text does not say what T is. Write
+    function (money: Money) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 type_params_in_text.vex:25:34
-A text calls to_string for "${box}", so to_string cannot have type parameters of its own: a text does not say what U is. Write:
-function (box: Box<T>) to_string(): String { ... }
+error: generic_not_allowed
+message: A text calls to_string for "${box}", so to_string cannot have type parameters of its own, because a text does not say what U is. Write
+    function (box: Box<T>) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 type_params_in_text.vex:34:35
-A text calls to_string for "${level}", so to_string cannot have type parameters of its own: a text does not say what T is. Write:
-function (level: Level) to_string(): String { ... }
+error: generic_not_allowed
+message: A text calls to_string for "${level}", so to_string cannot have type parameters of its own, because a text does not say what T is. Write
+    function (level: Level) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 3 errors.
 (does not compile)

@@ -1,7 +1,9 @@
 enumerable_empty.vex:3:19
-The enumerable "Light" has no variants. Write them one per line:
-enumerable Light {
-    First
-    Second
-}
+error: too_few_members
+message: The enumerable "Light" has no variants. Write them one per line, like
+    enumerable Light {
+        First
+        Second
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#enumerables
 (does not compile)

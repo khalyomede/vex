@@ -1,17 +1,23 @@
 syntax_other_languages.vex:7:1
-Unexpected character '/'.
+error: unexpected_character
+message: Unexpected character '/'.
 
 syntax_other_languages.vex:11:37
-Unexpected character '+'.
+error: unexpected_character
+message: Unexpected character '+'.
 
 syntax_other_languages.vex:13:17
-Unexpected character ';'.
+error: unexpected_character
+message: Unexpected character ';'.
 
 syntax_other_languages.vex:17:18
-Unexpected character '%'.
+error: unexpected_character
+message: Unexpected character '%'.
 
 syntax_other_languages.vex:20:42
-Inside "${...}" write a variable, or its fields, like ${name} or ${error.value}, then close it with }.
+error: invalid_text
+message: Inside "${...}" write a variable, or its fields, like ${name} or ${error.value}, then close it with }.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 5 errors.
 (does not compile)

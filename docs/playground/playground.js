@@ -93,6 +93,20 @@ function showError(result) {
   errors.replaceChildren(...found.map(showOneError));
 }
 
+// The name of an error, which opens the documentation about it when there is some.
+function nameOf(error) {
+  const name = document.createElement(error.documentation ? "a" : "span");
+  name.className = "name";
+  name.textContent = error.name;
+  if (error.documentation) {
+    name.href = error.documentation;
+    name.target = "_blank";
+    name.rel = "noopener";
+    name.addEventListener("click", (event) => event.stopPropagation());
+  }
+  return name;
+}
+
 // One error of the list, with its line marked in the editor.
 function showOneError(error) {
   const item = document.createElement("li");
@@ -102,7 +116,7 @@ function showOneError(error) {
   const message = document.createElement("p");
   message.className = "message";
   message.textContent = error.message;
-  item.append(where, message);
+  item.append(where, nameOf(error), message);
 
   if (error.line > 0) {
     const line = error.line - 1;

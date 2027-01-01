@@ -1,4 +1,6 @@
 map_to_map_not_entries.vex:6:41
-Only a List<Entry<K, V>> becomes a Map, but this is a List<Integer>. Make entries first, with map:
-items.map(with = function (item: Integer): Entry<K, V> { return Entry(key = ..., value = ...) })
+error: type_mismatch
+message: Only a List<Entry<K, V>> becomes a Map, but this is a List<Integer>. Make entries first, with map, like
+    items.map(with = function (item: Integer): Entry<K, V> { return Entry(key = ..., value = ...) })
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#to_map-list
 (does not compile)

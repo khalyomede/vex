@@ -1,20 +1,32 @@
 doc_not_last.vex:9:18
-doc comes last. Write it after json "...".
+error: invalid_doc
+message: doc comes last. Write it after json "...".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_not_last.vex:13:19
-doc comes last. Write it after the default value.
+error: invalid_doc
+message: doc comes last. Write it after the default value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_not_last.vex:16:20
-doc comes last. Write it after the contracts.
+error: invalid_doc
+message: doc comes last. Write it after the contracts.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_not_last.vex:24:45
-doc comes last. Write it after the type that the function gives.
+error: invalid_doc
+message: doc comes last. Write it after the type that the function gives.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_not_last.vex:28:40
-doc comes last. Write it after the default value.
+error: invalid_doc
+message: doc comes last. Write it after the default value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_not_last.vex:33:25
-doc comes last. Write it after the type that the function gives.
+error: invalid_doc
+message: doc comes last. Write it after the type that the function gives.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 6 errors.
 (does not compile)

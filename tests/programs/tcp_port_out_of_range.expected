@@ -1,3 +1,5 @@
 tcp_port_out_of_range.vex:5:31
-After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+error: invalid_url
+message: After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 (does not compile)

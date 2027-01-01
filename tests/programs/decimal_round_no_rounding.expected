@@ -1,3 +1,5 @@
 decimal_round_no_rounding.vex:8:52
-The call to "price.round" is missing the argument "rounding".
+error: missing_argument
+message: The call to "price.round" is missing the argument "rounding".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#round-decimal
 (does not compile)

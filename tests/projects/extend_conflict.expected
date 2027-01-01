@@ -1,12 +1,19 @@
 app/Integer.vex:8:19
-Write the type of "rest", like a variable's: Result.Ok(rest: Integer) ->
+error: missing_type
+message: Write the type of "rest", like a variable's, as Result.Ok(rest: Integer) ->
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 geography/Integer.vex:5:29
-Integer already has a function named "is_even", declared in app/Integer.vex. A function is declared once in a project.
+error: duplicate_declaration
+message: Integer already has a function named "is_even", declared in app/Integer.vex. A function is declared once in a project.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 main.vex:13:60
-An Integer has no function "is_valid_longitude". It has: plus(value = <Integer>), minus(value = <Integer>), multiplied_by(value = <Integer>), divided_by(value = <Integer>), remainder(value = <Integer>), equals(value = <Integer>), is_less_than(value = <Integer>), is_greater_than(value = <Integer>), is_between(minimum = <Integer>, maximum = <Integer>), to_string(), to_float(), to_decimal(), to_bytes(format = <IntegerFormat>, order = <ByteOrder>), to_month().
-To add one, write in Integer.vex: function (integer: Integer) is_valid_longitude(...): Type { ... }
+error: unknown_function
+message: An Integer has no function "is_valid_longitude". It has plus(value = <Integer>), minus(value = <Integer>), multiplied_by(value = <Integer>), divided_by(value = <Integer>), remainder(value = <Integer>), equals(value = <Integer>), is_less_than(value = <Integer>), is_greater_than(value = <Integer>), is_between(minimum = <Integer>, maximum = <Integer>), to_string(), to_float(), to_decimal(), to_bytes(format = <IntegerFormat>, order = <ByteOrder>), to_month().
+To add one, write in Integer.vex
+    function (integer: Integer) is_valid_longitude(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 3 errors.
 (does not compile)

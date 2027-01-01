@@ -1,3 +1,5 @@
 contract_listed_twice.vex:10:31
-Shape is listed twice after implements.
+error: wrong_contract
+message: Shape is listed twice after implements.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

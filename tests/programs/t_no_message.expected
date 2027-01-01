@@ -1,4 +1,6 @@
 t_no_message.vex:6:6
-BadError implements Error, so it needs a function that describes it:
-function (error: BadError) message(): String { ... }
+error: missing_contract_function
+message: BadError implements Error, so it needs a function that describes it, like
+    function (error: BadError) message(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

@@ -1,163 +1,257 @@
 url_misused.vex:25:12
-Expected Url, but this is Result<Url, InvalidUrlError>: it can fail.
+error: type_mismatch
+message: Expected Url, but this is Result<Url, InvalidUrlError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:29:12
-Expected Url, but this is a String. text.to_url() reads it, or gives an error.
+error: type_mismatch
+message: Expected Url, but this is a String. text.to_url() reads it, or gives an error.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:33:12
-The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
-Give the value apart, so that it stays one: "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
+error: invalid_url
+message: The text of a URL has no ${...}, because a value put there could change where the request goes, or what it asks.
+Give the value apart, so that it stays one, like "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
 When a value is the host, write Url(scheme = UrlScheme.Https, base = host).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:37:12
-Expected Url, but this is a String.
-The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
-Give the value apart, so that it stays one: "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
+error: type_mismatch
+message: Expected Url, but this is a String.
+The text of a URL has no ${...}, because a value put there could change where the request goes, or what it asks.
+Give the value apart, so that it stays one, like "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
 When a value is the host, write Url(scheme = UrlScheme.Https, base = host).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:46:23
-A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+error: invalid_url
+message: A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:47:26
-A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+error: invalid_url
+message: A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:48:27
-A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+error: invalid_url
+message: A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:49:21
-A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+error: invalid_url
+message: A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:50:25
-This URL has no host, like example.com in "https://example.com/books".
+error: invalid_url
+message: This URL has no host, like example.com in "https://example.com/books".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:51:32
-This URL has no host, like example.com in "https://example.com/books".
+error: invalid_url
+message: This URL has no host, like example.com in "https://example.com/books".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:52:22
-"*.example.com" is not a host: a host has letters from a to z, digits, "-", "." and "_".
+error: invalid_url
+message: "*.example.com" is not a host, as a host has letters from a to z, digits, "-", "." and "_".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:53:24
-"été.com" is not a host: a host has letters from a to z, digits, "-", "." and "_".
-A name with other letters also has a form without them, which starts with "xn--": write this one.
+error: invalid_url
+message: "été.com" is not a host, as a host has letters from a to z, digits, "-", "." and "_".
+A name with other letters also has a form without them, which starts with "xn--". Write this one.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:54:23
-A URL has no user name and no password in Vex: URLs are often written in logs.
-Send them in a header: request.with_header(name = HttpHeader.Authorization, value = ...)
+error: invalid_url
+message: A URL has no user name and no password in Vex, because URLs are often written in logs.
+Send them in a header, like request.with_header(name = HttpHeader.Authorization, value = ...)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:55:27
-After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+error: invalid_url
+message: After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:56:27
-After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+error: invalid_url
+message: After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:57:30
-After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+error: invalid_url
+message: After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:58:26
-Between [ and ], a URL has an IPv6 address, like "http://[::1]:8080".
+error: invalid_url
+message: Between [ and ], a URL has an IPv6 address, like "http://[::1]:8080".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:59:23
-A URL has no space: such characters are written with "%", like %20 for a space.
-with_path and with_query write them for you: "https://example.com".to_url().with_path(path = UrlPath(segments = ["my books"]))
+error: invalid_url
+message: A URL has no space. Such characters are written with "%", like %20 for a space.
+with_path and with_query write them for you, like "https://example.com".to_url().with_path(path = UrlPath(segments = ["my books"]))
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:60:30
-A URL has no "é": such characters are written with "%", like %20 for a space.
-with_path and with_query write them for you: "https://example.com".to_url().with_path(path = UrlPath(segments = ["my books"]))
+error: invalid_url
+message: A URL has no "é". Such characters are written with "%", like %20 for a space.
+with_path and with_query write them for you, like "https://example.com".to_url().with_path(path = UrlPath(segments = ["my books"]))
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:66:25
-In a URL, "%" comes before two hexadecimal digits, like %20 for a space. A "%" itself is written %25.
+error: invalid_url
+message: In a URL, "%" comes before two hexadecimal digits, like %20 for a space. A "%" itself is written %25.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:67:26
-What is written with "%" in this URL is not a text in UTF-8.
+error: invalid_url
+message: What is written with "%" in this URL is not a text in UTF-8.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:68:23
-The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
-Give the value apart, so that it stays one: "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
+error: invalid_url
+message: The text of a URL has no ${...}, because a value put there could change where the request goes, or what it asks.
+Give the value apart, so that it stays one, like "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
 When a value is the host, write Url(scheme = UrlScheme.Https, base = host).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:71:22
-Expected Url, but this is a String. Texts are never converted: write "https://example.com/books".to_url()
+error: type_mismatch
+message: Expected Url, but this is a String. Texts are never converted, so write "https://example.com/books".to_url()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:72:28
-Expected Url, but this is a String. Texts are never converted: write "books".to_url()
+error: type_mismatch
+message: Expected Url, but this is a String. Texts are never converted, so write "books".to_url()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:73:25
-Expected String, but this is Url.
+error: type_mismatch
+message: Expected String, but this is Url.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 url_misused.vex:74:81
-Expected Url, but this is a String. Texts are never converted: write "https://example.com".to_url()
+error: type_mismatch
+message: Expected Url, but this is a String. Texts are never converted, so write "https://example.com".to_url()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:75:83
-Expected Url, but this is a String.
-The text of a URL has no ${...}: a value put there could change where the request goes, or what it asks.
-Give the value apart, so that it stays one: "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
+error: type_mismatch
+message: Expected Url, but this is a String.
+The text of a URL has no ${...}, because a value put there could change where the request goes, or what it asks.
+Give the value apart, so that it stays one, like "https://example.com".to_url().with_path(path = UrlPath(segments = ["books", id])), or with_query(values = ...).
 When a value is the host, write Url(scheme = UrlScheme.Https, base = host).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:76:52
-Expected Result<Url, InvalidUrlError>, but this is Url.
-This text is written in the code, so the compiler already read it: it cannot fail. Write the type Url, and use it without 'match' or 'try'.
-Where a Result is needed, write: Result.Ok(value = ...)
+error: type_mismatch
+message: Expected Result<Url, InvalidUrlError>, but this is Url.
+This text is written in the code, so the compiler already read it, and it cannot fail. Write the type Url, and use it without 'match' or 'try'.
+Where a Result is needed, write Result.Ok(value = ...)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 url_misused.vex:77:24
-A whole URL is a text that is read, so write: "https://example.com".to_url()
+error: wrong_construction
+message: A whole URL is a text that is read, so write "https://example.com".to_url()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:78:25
-The call to "Url" is missing the argument "scheme".
-Only what has a default can be left out: domain = Maybe.None, port = Maybe.None, path = UrlPath.root(), query = Map<String, String>().
+error: missing_argument
+message: The call to "Url" is missing the argument "scheme".
+Only what has a default can be left out, which is domain = Maybe.None, port = Maybe.None, path = UrlPath.root(), query = Map<String, String>().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:79:76
-Expected Url, but this is a String. Texts are never converted: write "https://example.com".to_url()
+error: type_mismatch
+message: Expected Url, but this is a String. Texts are never converted, so write "https://example.com".to_url()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:82:84
-An HttpRequest takes a URL that starts with http:// or https://, and this one starts with wss://.
+error: wrong_url
+message: An HttpRequest takes a URL that starts with http:// or https://, and this one starts with wss://.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httprequest
 
 url_misused.vex:83:69
-A WebSocketRequest takes a URL that starts with ws:// or wss://, and this one starts with https://.
+error: wrong_url
+message: A WebSocketRequest takes a URL that starts with ws:// or wss://, and this one starts with https://.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketrequest
 
 url_misused.vex:84:65
-A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+error: invalid_url
+message: A URL starts with http://, https://, ws://, wss://, tcp:// or postgresql://, like "https://example.com/books".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:87:28
-A Url has no function "query_text". It has: scheme(), host(), port(), path(), query(), with_port(port = <Port>), with_path(path = <UrlPath>), with_query(values = <Map<String, String>>), to_string(), equals(value = <Url>).
+error: unknown_function
+message: A Url has no function "query_text". It has scheme(), host(), port(), path(), query(), with_port(port = <Port>), with_path(path = <UrlPath>), with_query(values = <Map<String, String>>), to_string(), equals(value = <Url>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:88:35
-A Url has no function "starts_with". It has: scheme(), host(), port(), path(), query(), with_port(port = <Port>), with_path(path = <UrlPath>), with_query(values = <Map<String, String>>), to_string(), equals(value = <Url>).
+error: unknown_function
+message: A Url has no function "starts_with". It has scheme(), host(), port(), path(), query(), with_port(port = <Port>), with_path(path = <UrlPath>), with_query(values = <Map<String, String>>), to_string(), equals(value = <Url>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:89:73
-Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books"])
+error: type_mismatch
+message: Expected UrlPath, but this is a String. Texts are never converted, so write UrlPath(segments = ["books"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 url_misused.vex:90:67
-"Url.with_path" has no argument named "segments". Its arguments are: path.
+error: unknown_argument
+message: "Url.with_path" has no argument named "segments". Its arguments are path.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#with_path-url
 
 url_misused.vex:91:25
-Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+error: type_mismatch
+message: Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 url_misused.vex:92:70
-Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 80)
+error: type_mismatch
+message: Expected Port, but this is an Integer. Numbers are never converted, so write Port(value = 80)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 url_misused.vex:93:25
-Url has no function "parse". Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+error: unknown_function
+message: Url has no function "parse". Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:94:27
-host is a function of Url values, so it is called on a value: value.host(...).
+error: called_on_type
+message: host is a function of Url values, so it is called on a value, like value.host(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#host-url
 
 url_misused.vex:95:25
-'Url.Https' does not exist: Url is not an enumerable, so it has no variants. Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+error: unknown_variant
+message: 'Url.Https' does not exist, because Url is not an enumerable, so it has no variants. Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:96:30
-'UrlScheme.Ftp' does not exist. The variants of UrlScheme are: Http, Https, Ws, Wss, Tcp, PostgreSql.
+error: unknown_variant
+message: 'UrlScheme.Ftp' does not exist. The variants of UrlScheme are Http, Https, Ws, Wss, Tcp, PostgreSql.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlscheme
 
 url_misused.vex:97:23
-Url has no function "from_parts". Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+error: unknown_function
+message: Url has no function "from_parts". Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:98:25
-The call to "Url" is missing the argument "base".
-Only what has a default can be left out: domain = Maybe.None, port = Maybe.None, path = UrlPath.root(), query = Map<String, String>().
+error: missing_argument
+message: The call to "Url" is missing the argument "base".
+Only what has a default can be left out, which is domain = Maybe.None, port = Maybe.None, path = UrlPath.root(), query = Map<String, String>().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_misused.vex:99:34
-Page cannot be a table: its field "url" is a Url.
+error: not_in_sql
+message: Page cannot be a table, because its field "url" is a Url.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 47 errors.
 (does not compile)

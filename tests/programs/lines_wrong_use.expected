@@ -1,8 +1,12 @@
 lines_wrong_use.vex:10:23
-Expected Line, but this is Result<Maybe<Line>, FileContentError>.
+error: type_mismatch
+message: Expected Line, but this is Result<Maybe<Line>, FileContentError>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#line
 
 lines_wrong_use.vex:11:25
-text is a function of Line values, so it is called on a value: line.text(...).
+error: called_on_type
+message: text is a function of Line values, so it is called on a value, like line.text(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#text-line
 
 2 errors.
 (does not compile)

@@ -1,3 +1,5 @@
 result_ok_colon.vex:12:22
-Named arguments use '=', because ':' means "has type". Write: Result.Ok(value = ...)
+error: unnamed_argument
+message: Named arguments use '=', because ':' means "has type". Write Result.Ok(value = ...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

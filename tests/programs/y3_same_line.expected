@@ -1,7 +1,9 @@
 y3_same_line.vex:3:7
-Variants are written one per line:
-enumerable Light {
-    First
-    Second
-}
+error: not_one_per_line
+message: Variants are written one per line, like
+    enumerable Light {
+        First
+        Second
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
 (does not compile)

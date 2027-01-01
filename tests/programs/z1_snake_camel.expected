@@ -1,3 +1,5 @@
 z1_snake_camel.vex:5:10
-Variable names are written in snake_case: lowercase words joined by '_'. Write "first_name".
+error: wrong_case
+message: Variable names are written in snake_case, as lowercase words joined by '_'. Write "first_name".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

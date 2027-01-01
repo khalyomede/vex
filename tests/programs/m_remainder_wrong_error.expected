@@ -1,3 +1,5 @@
 m_remainder_wrong_error.vex:11:9
-OverflowError can never be here, because this value is DivisionByZeroError.
+error: unreachable_arm
+message: OverflowError can never be here, because this value is DivisionByZeroError.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

@@ -1,11 +1,17 @@
 time_missing.vex:5:26
-The call to "Time" is missing the argument "minute".
+error: missing_argument
+message: The call to "Time" is missing the argument "minute".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#time
 
 time_missing.vex:6:35
-24 is not an hour, which goes from 0 to 23.
+error: invalid_value
+message: 24 is not an hour, which goes from 0 to 23.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#time
 
 time_missing.vex:7:77
-1000000 is not a microsecond of a Time, which goes from 0 to 999999.
+error: invalid_value
+message: 1000000 is not a microsecond of a Time, which goes from 0 to 999999.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#time
 
 3 errors.
 (does not compile)

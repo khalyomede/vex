@@ -1,3 +1,6 @@
 contract_unknown_function.vex:27:12
-The contract Shape has no function "area". It promises: name(): String.
+error: unknown_function
+message: The contract Shape has no function "area". It promises
+    name(): String
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

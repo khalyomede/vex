@@ -1,4 +1,6 @@
 gen_union_twice.vex:23:5
-The union "Pages" holds Leaf twice, with other types: an arm names Leaf alone, so it could not tell one from the other.
+error: wrong_member
+message: The union "Pages" holds Leaf twice, with other types. An arm names Leaf alone, so it could not tell one from the other.
 Put each one in a type with its own name, like type SomeName { value: Leaf<...> }.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 (does not compile)

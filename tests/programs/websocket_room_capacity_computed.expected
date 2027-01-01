@@ -1,4 +1,6 @@
 websocket_room_capacity_computed.vex:7:57
-A room's capacity is a number written in the code, like WebSocketRoom(capacity = 64):
-it says how many texts can wait in the room for the WebSockets that read slowly.
+error: not_written_in_code
+message: A room's capacity is a number written in the code, like WebSocketRoom(capacity = 64).
+It says how many texts can wait in the room for the WebSockets that read slowly.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketroom
 (does not compile)

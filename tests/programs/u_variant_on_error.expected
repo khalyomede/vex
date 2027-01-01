@@ -1,3 +1,5 @@
 u_variant_on_error.vex:10:9
-This value is the error OutputError, so 'Result.Ok' cannot match it. Match its error types instead, like: BrokenPipeError ->
+error: wrong_arm
+message: This value is the error OutputError, so 'Result.Ok' cannot match it. Match its error types instead, like BrokenPipeError ->
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

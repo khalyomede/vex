@@ -1,4 +1,6 @@
 t_ctor_slow.vex:44:19
-Big(...) could not be checked at compile time: Big.new takes too long with these values.
+error: unfinished_check
+message: Big(...) could not be checked at compile time, because Big.new takes too long with these values.
 Put a value in a variable first to check it when the program runs.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

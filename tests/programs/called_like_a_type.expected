@@ -1,79 +1,130 @@
 called_like_a_type.vex:46:29
-There is no Integer(...). An Integer is written directly, like 12, or read from a text: text.to_integer().
+error: wrong_construction
+message: There is no Integer(...). An Integer is written directly, like 12, or read from a text, with text.to_integer().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 called_like_a_type.vex:47:25
-There is no Float(...). A Float is written directly, like 2.5, or read from a text: text.to_float().
+error: wrong_construction
+message: There is no Float(...). A Float is written directly, like 2.5, or read from a text, with text.to_float().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#float
 
 called_like_a_type.vex:48:25
-There is no String(...). A String is written directly, like "Ada".
+error: wrong_construction
+message: There is no String(...). A String is written directly, like "Ada".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 called_like_a_type.vex:49:25
-There is no Boolean(...). Write Boolean.True or Boolean.False.
+error: wrong_construction
+message: There is no Boolean(...). Write Boolean.True or Boolean.False.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#boolean
 
 called_like_a_type.vex:50:29
-There is no Nothing(...). It is no value: a function with nothing to give returns Result<Nothing, ...>, and succeeds with Result.Ok.
+error: wrong_construction
+message: There is no Nothing(...). It is no value. A function with nothing to give returns Result<Nothing, ...>, and succeeds with Result.Ok.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#nothing
 
 called_like_a_type.vex:51:34
-There is no Maybe(...). Write Maybe.Some(value = ...) or Maybe.None.
+error: wrong_construction
+message: There is no Maybe(...). Write Maybe.Some(value = ...) or Maybe.None.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#maybe
 
 called_like_a_type.vex:52:51
-There is no Result(...). Write Result.Ok(value = ...) or Result.Error(value = ...).
+error: wrong_construction
+message: There is no Result(...). Write Result.Ok(value = ...) or Result.Error(value = ...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 called_like_a_type.vex:53:32
-There is no List(...). A list is written with its items, like [1, 2], or List<Integer>() when it is empty.
+error: wrong_construction
+message: There is no List(...). A list is written with its items, like [1, 2], or List<Integer>() when it is empty.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 called_like_a_type.vex:54:30
-There is no Set(...). A set is made from a list, like [1, 2].to_set(), or written Set<Integer>() when it is empty.
+error: wrong_construction
+message: There is no Set(...). A set is made from a list, like [1, 2].to_set(), or written Set<Integer>() when it is empty.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#set
 
 called_like_a_type.vex:55:32
-There is no Task(...). A task is started by spawn: variable page: Task<...> = spawn ...
+error: wrong_construction
+message: There is no Task(...). A task is started by spawn, like
+    variable page: Task<...> = spawn ...
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 
 called_like_a_type.vex:56:38
-There is no Channel(...). A channel is made with the type of its values, like Channel<String>(capacity = 64).
+error: wrong_construction
+message: There is no Channel(...). A channel is made with the type of its values, like Channel<String>(capacity = 64).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#channel
 
 called_like_a_type.vex:57:36
-There is no Sender(...). A sender comes from its channel: channel.sender().
+error: wrong_construction
+message: There is no Sender(...). A sender comes from its channel, with channel.sender().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sender
 
 called_like_a_type.vex:58:30
-There is no LineReader(...). A file gives one: file.lines().
+error: wrong_construction
+message: There is no LineReader(...). A file gives one, with file.lines().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#linereader
 
 called_like_a_type.vex:59:23
-There is no Line(...). A LineReader gives them: reader.next().
+error: wrong_construction
+message: There is no Line(...). A LineReader gives them, with reader.next().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#line
 
 called_like_a_type.vex:60:31
-There is no FileWriter(...). A file gives one: file.writer().
+error: wrong_construction
+message: There is no FileWriter(...). A file gives one, with file.writer().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#filewriter
 
 called_like_a_type.vex:61:31
-There is no InputReader(...). The console gives one: Input.lines().
+error: wrong_construction
+message: There is no InputReader(...). The console gives one, with Input.lines().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#inputreader
 
 called_like_a_type.vex:62:34
-There is no InputLine(...). An InputReader gives them: reader.next().
+error: wrong_construction
+message: There is no InputLine(...). An InputReader gives them, with reader.next().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#inputline
 
 called_like_a_type.vex:63:31
-There is no HttpStatus(...). Write one of its variants, like HttpStatus.Ok.
+error: wrong_construction
+message: There is no HttpStatus(...). Write one of its variants, like HttpStatus.Ok.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpstatus
 
 called_like_a_type.vex:64:31
-There is no DurationUnit(...). Write one of its variants, like DurationUnit.Microseconds.
+error: wrong_construction
+message: There is no DurationUnit(...). Write one of its variants, like DurationUnit.Microseconds.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#durationunit
 
 called_like_a_type.vex:65:35
-There is no HttpResponse(...). Call one of its functions, like HttpResponse.text(...).
+error: wrong_construction
+message: There is no HttpResponse(...). Call one of its functions, like HttpResponse.text(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpresponse
 
 called_like_a_type.vex:66:38
-There is no WebSocketMessage(...). Its values are those of its types, like WebSocketText(...).
+error: wrong_construction
+message: There is no WebSocketMessage(...). Its values are those of its types, like WebSocketText(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketmessage
 
 called_like_a_type.vex:67:36
-There is no OverflowError(...). Only built-in functions give an OverflowError.
-To fail with an error of yours, declare one: type NotFoundError implements Error { ... }
+error: wrong_construction
+message: There is no OverflowError(...). Only built-in functions give an OverflowError.
+To fail with an error of yours, declare one, like type NotFoundError implements Error { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#built-in-errors
 
 called_like_a_type.vex:68:32
-There is no OutputError(...). Only built-in functions give its errors.
-To fail with an error of yours, declare one: type NotFoundError implements Error { ... }
+error: wrong_construction
+message: There is no OutputError(...). Only built-in functions give its errors.
+To fail with an error of yours, declare one, like type NotFoundError implements Error { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#built-in-errors
 
 called_like_a_type.vex:69:23
-There is no Kind(...). Write one of its variants, like Kind.Small.
+error: wrong_construction
+message: There is no Kind(...). Write one of its variants, like Kind.Small.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 
 called_like_a_type.vex:70:25
-There is no Shape(...). Its values are those of its types, like Circle(...).
+error: wrong_construction
+message: There is no Shape(...). Its values are those of its types, like Circle(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 
 25 errors.
 (does not compile)

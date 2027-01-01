@@ -1,3 +1,5 @@
 y5_not_comparable.vex:11:26
-List<Result<Integer, OverflowError>> cannot be compared, because it can hold a Result<Integer, OverflowError>, which cannot be compared.
+error: not_comparable
+message: List<Result<Integer, OverflowError>> cannot be compared, because it can hold a Result<Integer, OverflowError>, which cannot be compared.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#equality
 (does not compile)

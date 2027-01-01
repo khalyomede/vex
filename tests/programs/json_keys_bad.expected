@@ -1,14 +1,22 @@
 json_keys_bad.vex:8:5
-The fields "first_name" and "name" of Person have the same JSON key, "name". Give each its own.
+error: duplicate_annotation
+message: The fields "first_name" and "name" of Person have the same JSON key, "name". Give each its own.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 json_keys_bad.vex:12:23
-The field "name" already has the JSON key "name", its own name: remove json "name".
+error: useless_annotation
+message: The field "name" already has the JSON key "name", its own name. Remove json "name".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 json_keys_bad.vex:17:24
-The fields "left" and "right" of Twins have the same JSON key, "same". Give each its own.
+error: duplicate_annotation
+message: The fields "left" and "right" of Twins have the same JSON key, "same". Give each its own.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 json_keys_bad.vex:21:23
-NotFoundError is an error, so it has no JSON form: its fields have no JSON key.
+error: useless_annotation
+message: NotFoundError is an error, so it has no JSON form, and its fields have no JSON key.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 4 errors.
 (does not compile)

@@ -1,3 +1,5 @@
 t_ctor_bad_ret.vex:9:35
-Age.new must return Age, or Result<Age, SomeError> when it can reject a value.
+error: wrong_construction
+message: Age.new must return Age, or Result<Age, SomeError> when it can reject a value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

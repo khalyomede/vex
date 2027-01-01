@@ -1,3 +1,6 @@
 spawn_async_map.vex:11:85
-A function giving a Task is not async: it spawns the task and goes on, like function (url: String): Task<...> { return spawn ... }
+error: wrong_async
+message: A function giving a Task is not async. It spawns the task and goes on, like
+    function (url: String): Task<...> { return spawn ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 (does not compile)

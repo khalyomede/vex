@@ -1,3 +1,5 @@
 y3_one_variant.vex:3:12
-An enumerable needs at least two variants. With one, declare a type: type Light { ... }
+error: too_few_members
+message: An enumerable needs at least two variants. With one, declare type Light { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#enumerables
 (does not compile)

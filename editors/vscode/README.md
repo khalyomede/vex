@@ -3,7 +3,7 @@
 [Vex](../../README.md) in VS Code, the programming language for humans who like to sleep at night:
 
 - **Highlighting**: keywords, types, union variants like `Result.Ok`, functions, named arguments, numbers, comments, the `@todo` of a comment that `vexc --todos` lists, and the `${...}` inside texts. It also comments lines with the usual shortcut, and closes brackets and quotes.
-- **Every error as you type**: the compiler checks each file as it is, saved or not, and lists every error in the Problems panel, underlined in the code. A file that belongs to a project is checked through the programs that import it, so a change in one file shows the errors it causes in the others.
+- **Every error as you type**: the compiler checks each file as it is, saved or not, and lists every error in the Problems panel, underlined in the code. The name of an error, like `missing_arm`, opens the documentation about it. A file that belongs to a project is checked through the programs that import it, so a change in one file shows the errors it causes in the others.
 - **Autocomplete**: the fields and the functions of a value after its dot, the arguments left in a call, with their default value, every arm missing in a `match`, and the types you can name. Choosing a name that is not imported adds its import.
 - **Hover**: with the mouse over a name, how it is declared, with the types of this call, then its documentation: your `doc "..."`, or the one of the [standard library](../../STANDARD_LIBRARY.md) for what is built in.
 - **Go to Definition**: `Cmd+click` on a name on macOS, `Ctrl+click` elsewhere, or `F12`, opens the line that declares it, in any file of the project.

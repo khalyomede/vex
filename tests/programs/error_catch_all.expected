@@ -1,4 +1,6 @@
 error_catch_all.vex:21:9
-A match on errors names each one, so a new error is never missed: Error cannot stand for the rest.
-Still to match here: DivisionByZeroError.
+error: unnamed_error
+message: A match on errors names each one, so a new error is never missed. Error cannot stand for the rest.
+What is left to match here is DivisionByZeroError.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 (does not compile)

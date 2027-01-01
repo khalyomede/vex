@@ -1,3 +1,5 @@
 empty_written_items.vex:5:45
-List<...>() is an empty list. A list with items is written [first, second].
+error: wrong_construction
+message: List<...>() is an empty list. A list with items is written [first, second].
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

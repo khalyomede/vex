@@ -1,3 +1,5 @@
 again_top_level.vex:15:8
-'again' runs a function again, as a loop, so it can only be used inside a function.
+error: wrong_again
+message: 'again' runs a function again, as a loop, so it can only be used inside a function.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#repeating
 (does not compile)

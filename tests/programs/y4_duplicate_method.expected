@@ -1,3 +1,5 @@
 y4_duplicate_method.vex:21:31
-HttpScheme already has a function named "prefix".
+error: duplicate_declaration
+message: HttpScheme already has a function named "prefix".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

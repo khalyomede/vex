@@ -1,3 +1,5 @@
 file_error_not_covered.vex:15:46
-This match is not exhaustive: NotUtf8TextError, AccessDeniedError and UnknownFileSystemError are missing.
+error: missing_arm
+message: This match is not exhaustive, because NotUtf8TextError, AccessDeniedError and UnknownFileSystemError are missing.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

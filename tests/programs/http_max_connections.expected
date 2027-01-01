@@ -1,9 +1,13 @@
 http_max_connections.vex:14:108
-A server holds at least 1 connection, so max_connections cannot be 0.
+error: invalid_value
+message: A server holds at least 1 connection, so max_connections cannot be 0.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpserver
 
 http_max_connections.vex:15:112
-max_connections is a number written in the code, like max_connections = 1000:
-it says how many connections the server holds at once, before new ones wait for a place.
+error: not_written_in_code
+message: max_connections is a number written in the code, like max_connections = 1000.
+It says how many connections the server holds at once, before new ones wait for a place.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpserver
 
 2 errors.
 (does not compile)

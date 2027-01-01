@@ -1,3 +1,5 @@
 file_size_too_large.vex:6:27
-FileSize(value = 9223373, unit = FileSizeUnit.TeraBytes) is too large for a FileSize, which holds up to 9223372036854775807 bytes (about 9 million terabytes).
+error: invalid_value
+message: FileSize(value = 9223373, unit = FileSizeUnit.TeraBytes) is too large for a FileSize, which holds up to 9223372036854775807 bytes (about 9 million terabytes).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#filesize
 (does not compile)

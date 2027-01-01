@@ -1,59 +1,97 @@
 advice_values.vex:46:32
-"animal" is an Animal, which does not promise to_string(), so it cannot go inside "${...}".
-To promise it, add to the contract: to_string(): String
+error: not_in_text
+message: "animal" is an Animal, which does not promise to_string(), so it cannot go inside "${...}".
+To promise it, add this to the contract
+    to_string(): String
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 advice_values.vex:48:12
-WebSocketMessage is a union, so it has no functions of its own: match it on its types first.
+error: unknown_function
+message: WebSocketMessage is a union, so it has no functions of its own. Match it on its types first.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 
 advice_values.vex:56:25
-"text" is a field, not a function. Write it without (): label.same().text
+error: not_a_function
+message: "text" is a field, not a function. Write it without (), as label.same().text
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 advice_values.vex:57:48
-Expected Named, but this is WebSocketClose, which does not implement it.
-WebSocketClose is built in, so it cannot promise it: hold it in a type of yours that implements Named.
+error: type_mismatch
+message: Expected Named, but this is WebSocketClose, which does not implement it.
+WebSocketClose is built in, so it cannot promise it. Hold it in a type of yours that implements Named.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 advice_values.vex:58:56
-Expected Named, but this is HttpStatus, which does not implement it.
-HttpStatus is built in, so it cannot promise it: hold it in a type of yours that implements Named.
+error: type_mismatch
+message: Expected Named, but this is HttpStatus, which does not implement it.
+HttpStatus is built in, so it cannot promise it. Hold it in a type of yours that implements Named.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 advice_values.vex:59:47
-Expected Named, but this is Page, which does not implement it.
-A generic type cannot implement a contract yet: hold it in a type of yours that implements Named.
+error: type_mismatch
+message: Expected Named, but this is Page, which does not implement it.
+A generic type cannot implement a contract yet. Hold it in a type of yours that implements Named.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 advice_values.vex:60:43
-Expected Named, but this is Dog, which does not implement it.
-To promise it, write: type Dog implements Animal, Named { ... }
+error: type_mismatch
+message: Expected Named, but this is Dog, which does not implement it.
+To promise it, write type Dog implements Animal, Named { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 advice_values.vex:61:25
-Animal is a contract, so its functions are called on a value: give an Animal as a parameter, then call value.age(...).
+error: called_on_type
+message: Animal is a contract, so its functions are called on a value. Give an Animal as a parameter, then call value.age(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 advice_values.vex:62:29
-Label has no function "toText". Add one: function (label: Label) to_text(...): Type { ... }
+error: unknown_function
+message: Label has no function "toText". Add one, like
+    function (label: Label) to_text(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 advice_values.vex:63:30
-Match has no function "length". Add one: function (value: Match) length(...): Type { ... }
+error: unknown_function
+message: Match has no function "length". Add one, like
+    function (value: Match) length(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 advice_values.vex:64:34
-Label has no function "spawn". Add one: function (label: Label) name(...): Type { ... }
+error: unknown_function
+message: Label has no function "spawn". Add one, like
+    function (label: Label) name(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 advice_values.vex:65:24
-Expected Symbol, but this is a String of 2 characters. To cut a text into symbols, write: "ab".to_symbols()
+error: type_mismatch
+message: Expected Symbol, but this is a String of 2 characters. To cut a text into symbols, write "ab".to_symbols()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#symbol
 
 advice_values.vex:66:24
-Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = "a")
+error: type_mismatch
+message: Expected Symbol, but this is a String. Texts are never converted, so write Symbol(value = "a")
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#symbol
 
 advice_values.vex:67:39
-Symbol(value = ...) takes one character, but "ab" holds 2: a, b.
-To cut a text into symbols, write: "ab".to_symbols()
+error: invalid_value
+message: Symbol(value = ...) takes one character, but "ab" holds 2, which are a, b.
+To cut a text into symbols, write "ab".to_symbols()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#symbol
 
 advice_values.vex:68:31
-Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = ..., unit = DurationUnit.Seconds)
+error: type_mismatch
+message: Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too, as Duration(value = ..., unit = DurationUnit.Seconds)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 
 advice_values.vex:69:31
-Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = 3, unit = DurationUnit.Seconds)
+error: type_mismatch
+message: Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too, as Duration(value = 3, unit = DurationUnit.Seconds)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 
 advice_values.vex:70:32
-Expected FileSize, but this is an Integer. A number alone does not say its unit, so write it too: FileSize(value = 9223372036854775807, unit = FileSizeUnit.Bytes)
+error: type_mismatch
+message: Expected FileSize, but this is an Integer. A number alone does not say its unit, so write it too, as FileSize(value = 9223372036854775807, unit = FileSizeUnit.Bytes)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#filesize
 
 17 errors.
 (does not compile)

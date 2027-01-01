@@ -1,3 +1,5 @@
 websocket_request_wrong_function.vex:13:64
-A WebSocketRequest has no function "send". It has: open(within = <Duration>, handler = async function (socket: WebSocket): ... { ... }).
+error: unknown_function
+message: A WebSocketRequest has no function "send". It has open(within = <Duration>, handler = async function (socket: WebSocket): ... { ... }).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketrequest
 (does not compile)

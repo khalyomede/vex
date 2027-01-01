@@ -1,3 +1,5 @@
 y2_used_as_value.vex:7:23
-Expected Integer, but this is Maybe<Integer>.
+error: type_mismatch
+message: Expected Integer, but this is Maybe<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 (does not compile)

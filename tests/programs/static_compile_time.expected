@@ -1,4 +1,6 @@
 static_compile_time.vex:33:24
-Box(...) always fails with these values, with TooSmallError:
-A box is at least 2 wide.
+error: invalid_value
+message: Box(...) always fails with these values, with TooSmallError, which says
+    A box is at least 2 wide.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

@@ -1,20 +1,32 @@
 import_renamed_misused.vex:9:25
-Expected Whole, but this is Text.
+error: type_mismatch
+message: Expected Whole, but this is Text.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 import_renamed_misused.vex:10:32
-Expected Text, but this is Whole.
+error: type_mismatch
+message: Expected Text, but this is Whole.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 import_renamed_misused.vex:11:24
-Expected Whole, but this is Result<Whole, DivisionError>: it can fail.
+error: type_mismatch
+message: Expected Whole, but this is Result<Whole, DivisionError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 import_renamed_misused.vex:12:25
-A Whole has no function "to_strin". Did you mean 'to_string'? It has: plus(value = <Whole>), minus(value = <Whole>), multiplied_by(value = <Whole>), divided_by(value = <Whole>), remainder(value = <Whole>), equals(value = <Whole>), is_less_than(value = <Whole>), is_greater_than(value = <Whole>), is_between(minimum = <Whole>, maximum = <Whole>), to_string(), to_float(), to_decimal(), to_bytes(format = <IntegerFormat>, order = <ByteOrder>), to_month().
-To add one, write in Integer.vex: function (integer: Integer) to_strin(...): Type { ... }
+error: unknown_function
+message: A Whole has no function "to_strin". Did you mean 'to_string'? It has plus(value = <Whole>), minus(value = <Whole>), multiplied_by(value = <Whole>), divided_by(value = <Whole>), remainder(value = <Whole>), equals(value = <Whole>), is_less_than(value = <Whole>), is_greater_than(value = <Whole>), is_between(minimum = <Whole>, maximum = <Whole>), to_string(), to_float(), to_decimal(), to_bytes(format = <IntegerFormat>, order = <ByteOrder>), to_month().
+To add one, write in Integer.vex
+    function (integer: Integer) to_strin(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 import_renamed_misused.vex:14:14
-A Whole has no function "is_even". It has: plus(value = <Whole>), minus(value = <Whole>), multiplied_by(value = <Whole>), divided_by(value = <Whole>), remainder(value = <Whole>), equals(value = <Whole>), is_less_than(value = <Whole>), is_greater_than(value = <Whole>), is_between(minimum = <Whole>, maximum = <Whole>), to_string(), to_float(), to_decimal(), to_bytes(format = <IntegerFormat>, order = <ByteOrder>), to_month().
-To add one, write in Integer.vex: function (integer: Integer) is_even(...): Type { ... }
+error: unknown_function
+message: A Whole has no function "is_even". It has plus(value = <Whole>), minus(value = <Whole>), multiplied_by(value = <Whole>), divided_by(value = <Whole>), remainder(value = <Whole>), equals(value = <Whole>), is_less_than(value = <Whole>), is_greater_than(value = <Whole>), is_between(minimum = <Whole>, maximum = <Whole>), to_string(), to_float(), to_decimal(), to_bytes(format = <IntegerFormat>, order = <ByteOrder>), to_month().
+To add one, write in Integer.vex
+    function (integer: Integer) is_even(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 5 errors.
 (does not compile)

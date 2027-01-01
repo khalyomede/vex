@@ -1,7 +1,9 @@
 contract_async_mismatch.vex:14:33
-Square implements Shape, which promises:
-name(): String
-but this function is:
-async function (square: Square) name(): String
+error: wrong_contract_function
+message: Square implements Shape, which promises
+    name(): String
+but this function is
+    async function (square: Square) name(): String
 The contract's function is not async, so this one cannot be.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

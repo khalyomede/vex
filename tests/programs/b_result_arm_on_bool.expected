@@ -1,3 +1,5 @@
 b_result_arm_on_bool.vex:9:5
-This is a Boolean, so it is matched with Boolean.True and Boolean.False, not Result.Ok.
+error: wrong_arm
+message: This is a Boolean, so it is matched with Boolean.True and Boolean.False, not Result.Ok.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

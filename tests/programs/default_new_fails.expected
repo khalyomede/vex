@@ -1,4 +1,6 @@
 default_new_fails.vex:27:24
-Percentage(...) always fails with these values, with HighError:
-too high
+error: invalid_value
+message: Percentage(...) always fails with these values, with HighError, which says
+    too high
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

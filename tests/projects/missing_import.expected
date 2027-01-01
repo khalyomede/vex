@@ -1,57 +1,85 @@
 app/Longitude.vex:6:10
-Float is a built-in, and a file imports every built-in it names.
-Import it: from vex import Float
+error: missing_import
+message: Float is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Float".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/Longitude.vex:10:39
-Result is a built-in, and a file imports every built-in it names.
-Import it: from vex import Result
+error: missing_import
+message: Result is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Result".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/Longitude.vex:12:5
-Boolean is a built-in, and a file imports every built-in it names.
-Import it: from vex import Boolean
+error: missing_import
+message: Boolean is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Boolean".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/OutOfBoundError.vex:3:33
-Error is a built-in, and a file imports every built-in it names.
-Import it: from vex import Error
+error: missing_import
+message: Error is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Error".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/OutOfBoundError.vex:4:10
-Float is a built-in, and a file imports every built-in it names.
-Import it: from vex import Float
+error: missing_import
+message: Float is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Float".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/OutOfBoundError.vex:7:46
-String is a built-in, and a file imports every built-in it names.
-Import it: from vex import String
+error: missing_import
+message: String is a built-in, and a file imports every built-in it names.
+Import it with "from vex import String".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/Place.vex:8:9
-String is a built-in, and a file imports every built-in it names.
-Import it: from vex import String
+error: missing_import
+message: String is a built-in, and a file imports every built-in it names.
+Import it with "from vex import String".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/Place.vex:9:10
-Float is a built-in, and a file imports every built-in it names.
-Import it: from vex import Float
+error: missing_import
+message: Float is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Float".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/Place.vex:12:43
-Result is a built-in, and a file imports every built-in it names.
-Import it: from vex import Result
+error: missing_import
+message: Result is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Result".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/Place.vex:12:50
-Nothing is a built-in, and a file imports every built-in it names.
-Import it: from vex import Nothing
+error: missing_import
+message: Nothing is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Nothing".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/Place.vex:17:5
-Boolean is a built-in, and a file imports every built-in it names.
-Import it: from vex import Boolean
+error: missing_import
+message: Boolean is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Boolean".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 app/PlaceError.vex:7:3
-OutputError is a built-in, and a file imports every built-in it names.
-Import it: from vex import OutputError
+error: missing_import
+message: OutputError is a built-in, and a file imports every built-in it names.
+Import it with "from vex import OutputError".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 main.vex:23:7
-OutOfBoundError is declared in OutOfBoundError.vex. Import it: from app import OutOfBoundError
+error: missing_import
+message: OutOfBoundError is declared in OutOfBoundError.vex. Import it with "from app import OutOfBoundError".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 main.vex:27:7
-OutputError is a built-in, and a file imports every built-in it names.
-Import it: from vex import OutputError
+error: missing_import
+message: OutputError is a built-in, and a file imports every built-in it names.
+Import it with "from vex import OutputError".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 14 errors.
 (does not compile)

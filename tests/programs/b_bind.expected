@@ -1,3 +1,5 @@
 b_bind.vex:8:5
-Boolean.True carries nothing here, so there is nothing to bind. Write: Boolean.True ->
+error: wrong_binding
+message: Boolean.True carries nothing here, so there is nothing to bind. Write Boolean.True ->
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

@@ -1,3 +1,5 @@
 default_lambda.vex:6:71
-A function with no name has no default: what calls it only sees its type, which does not show one. Write the value in each call.
+error: invalid_default
+message: A function with no name has no default, as what calls it only sees its type, which does not show one. Write the value in each call.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#default-values
 (does not compile)

@@ -1,17 +1,27 @@
 import_renamed_wrong.vex:3:17
-as gives another name, and this one is the same. Write: from vex import Boolean
+error: wrong_import
+message: as gives another name, and this one is the same. Write "from vex import Boolean".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 import_renamed_wrong.vex:4:28
-The names after as are written in PascalCase: capitalized words with no '_'. Write "from vex import Decimal as Money".
+error: wrong_case
+message: The names after as are written in PascalCase, as capitalized words with no '_'. Write "from vex import Decimal as Money".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 import_renamed_wrong.vex:12:6
-Row is already the name of an import of this file. Choose another one.
+error: name_taken
+message: Row is already the name of an import of this file. Choose another one.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 import_renamed_wrong.vex:13:12
-This file calls Integer Whole. Write: Whole
+error: renamed_import
+message: This file calls Integer Whole. Write Whole
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#two-types-with-the-same-name
 
 import_renamed_wrong.vex:17:24
-This file calls Random VexRandom. Write: VexRandom
+error: renamed_import
+message: This file calls Random VexRandom. Write VexRandom
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#two-types-with-the-same-name
 
 5 errors.
 (does not compile)

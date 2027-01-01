@@ -1,3 +1,5 @@
 default_nothing.vex:8:26
-Nothing is not a value. For a value that is absent, write: Maybe.None
+error: invalid_default
+message: Nothing is not a value. For a value that is absent, write Maybe.None
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#default-values
 (does not compile)

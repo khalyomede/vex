@@ -1,3 +1,5 @@
 u_cycle.vex:6:7
-The union "AError" contains itself: AError -> BError -> AError.
+error: endless_type
+message: The union "AError" contains itself, as AError -> BError -> AError.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 (does not compile)

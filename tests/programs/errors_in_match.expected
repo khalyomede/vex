@@ -1,11 +1,17 @@
 errors_in_match.vex:12:21
-Expected String, but this is Integer.
+error: type_mismatch
+message: Expected String, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 errors_in_match.vex:16:14
-This call is async and is never awaited, so it never runs. Write: match await ...
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Write match await ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 errors_in_match.vex:17:5
-'Result.Ook' does not exist. Did you mean 'Ok'? Use Result.Ok or Result.Error.
+error: unknown_variant
+message: 'Result.Ook' does not exist. Did you mean 'Ok'? Use Result.Ok or Result.Error.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 3 errors.
 (does not compile)

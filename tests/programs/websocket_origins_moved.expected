@@ -1,4 +1,6 @@
 websocket_origins_moved.vex:11:58
-The origins are given to the HttpServer, which checks them for every request: HttpServer(port = Port(value = 8080), origins = ...).
+error: unknown_argument
+message: The origins are given to the HttpServer, which checks them for every request, like HttpServer(port = Port(value = 8080), origins = ...).
 Remove them from here.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#requests-from-other-sites
 (does not compile)

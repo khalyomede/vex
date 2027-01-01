@@ -1,0 +1,5 @@
+comment_after_code.vex:5:29
+error: misplaced_comment
+message: A comment must be alone on its line. Move this "//" to its own line.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#comments
+(does not compile)

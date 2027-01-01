@@ -1,3 +1,5 @@
 sql_name_twice.vex:7:41
-sql is written twice for the field "pages".
+error: invalid_annotation
+message: sql is written twice for the field "pages".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 (does not compile)

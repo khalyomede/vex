@@ -1,3 +1,4 @@
 unexpected_symbol.vex:3:8
-Unexpected character '👨‍👩‍👧'.
+error: unexpected_character
+message: Unexpected character '👨‍👩‍👧'.
 (does not compile)

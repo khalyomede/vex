@@ -1,26 +1,42 @@
 braces_fields.vex:14:28
-Circle { ... } is missing the field "radius".
+error: missing_field
+message: Circle { ... } is missing the field "radius".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 braces_fields.vex:15:37
-Circle has no field "size". Its fields are: radius.
+error: unknown_field
+message: Circle has no field "size". Its fields are radius.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 braces_fields.vex:16:34
-Circle has no field "radios". Did you mean 'radius'? Its fields are: radius.
+error: unknown_field
+message: Circle has no field "radios". Did you mean 'radius'? Its fields are radius.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 braces_fields.vex:17:47
-The field "radius" is given twice.
+error: duplicate_argument
+message: The field "radius" is given twice.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 braces_fields.vex:18:32
-Empty has no fields.
+error: unknown_field
+message: Empty has no fields.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 braces_fields.vex:19:32
-Page { ... } is missing the field "number".
+error: missing_field
+message: Page { ... } is missing the field "number".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 braces_fields.vex:20:34
-WebSocketClose { ... } is missing the field "code".
+error: missing_field
+message: WebSocketClose { ... } is missing the field "code".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketclose
 
 braces_fields.vex:21:34
-"Circle" has no argument named "size". Its arguments are: radius.
+error: unknown_argument
+message: "Circle" has no argument named "size". Its arguments are radius.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 8 errors.
 (does not compile)

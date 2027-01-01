@@ -1,3 +1,5 @@
 http_html_misused.vex:6:73
-"HttpResponse.html" has no argument named "text". Its arguments are: status, content.
+error: unknown_argument
+message: "HttpResponse.html" has no argument named "text". Its arguments are status, content.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpresponse
 (does not compile)

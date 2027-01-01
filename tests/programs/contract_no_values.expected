@@ -1,3 +1,5 @@
 contract_no_values.vex:9:25
-Shape is a contract, so it has no values of its own. Build a value of a type that implements it: type Name implements Shape { ... }
+error: wrong_construction
+message: Shape is a contract, so it has no values of its own. Build a value of a type that implements it, like type Name implements Shape { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

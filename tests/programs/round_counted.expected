@@ -1,4 +1,6 @@
 round_counted.vex:25:29
-T stands for Result<Integer, ConversionError> in this call. In "filled", nothing reads "items", so its error would be lost.
+error: unread_result
+message: T stands for Result<Integer, ConversionError> in this call. In "filled", nothing reads "items", so its error would be lost.
 Handle it first, and give what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 (does not compile)

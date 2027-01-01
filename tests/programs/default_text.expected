@@ -1,3 +1,5 @@
 default_text.vex:7:20
-A default is a value written in the code, like 20, Boolean.False or Duration(value = 5, unit = DurationUnit.Seconds), so its text has no ${...}.
+error: invalid_default
+message: A default is a value written in the code, like 20, Boolean.False or Duration(value = 5, unit = DurationUnit.Seconds), so its text has no ${...}.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#default-values
 (does not compile)

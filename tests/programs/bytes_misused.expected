@@ -1,36 +1,57 @@
 bytes_misused.vex:14:37
-The call to "message.integer_at" is missing the argument "order".
+error: missing_argument
+message: The call to "message.integer_at" is missing the argument "order".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer_at-bytes
 
 bytes_misused.vex:15:72
-Expected IntegerFormat, but this is Integer.
+error: type_mismatch
+message: Expected IntegerFormat, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integerformat
 
 bytes_misused.vex:16:75
-'IntegerFormat.Unsigned64' does not exist. Did you mean 'Signed64' or 'Unsigned16' or 'Unsigned32'? The variants of IntegerFormat are: Unsigned16, Signed16, Unsigned32, Signed32, Signed64.
+error: unknown_variant
+message: 'IntegerFormat.Unsigned64' does not exist. Did you mean 'Signed64' or 'Unsigned16' or 'Unsigned32'? The variants of IntegerFormat are Unsigned16, Signed16, Unsigned32, Signed32, Signed64.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integerformat
 
 bytes_misused.vex:19:27
-Expected Bytes, but this is Result<Bytes, ConversionError>: it can fail.
+error: type_mismatch
+message: Expected Bytes, but this is Result<Bytes, ConversionError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 bytes_misused.vex:20:50
-Expected Result<Bytes, ConversionError>, but this is Result<Bytes, DifferentLengthsError>.
+error: type_mismatch
+message: Expected Result<Bytes, ConversionError>, but this is Result<Bytes, DifferentLengthsError>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 bytes_misused.vex:23:65
-Expected Bytes, but this is Integer.
+error: type_mismatch
+message: Expected Bytes, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 bytes_misused.vex:26:53
-Bytes has no function "from_integer". Did you mean 'from_integers'? Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).
-To read a text, write: text.to_bytes(), text.parse_hex() or text.parse_base64(format = <Base64Format>).
+error: unknown_function
+message: Bytes has no function "from_integer". Did you mean 'from_integers'? It has Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).
+To read a text, write text.to_bytes(), text.parse_hex() or text.parse_base64(format = <Base64Format>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 bytes_misused.vex:27:54
-A String has no function "from_hex". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
-To add one, write in String.vex: function (string: String) from_hex(...): Type { ... }
+error: unknown_function
+message: A String has no function "from_hex". It has equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
+To add one, write in String.vex
+    function (string: String) from_hex(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 bytes_misused.vex:28:53
-Bytes has no function "from_hex". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).
-To read a text, write: text.to_bytes(), text.parse_hex() or text.parse_base64(format = <Base64Format>).
+error: unknown_function
+message: Bytes has no function "from_hex". It has Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).
+To read a text, write text.to_bytes(), text.parse_hex() or text.parse_base64(format = <Base64Format>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 bytes_misused.vex:29:34
-slice is a function of Bytes values, so it is called on a value: bytes.slice(...).
+error: called_on_type
+message: slice is a function of Bytes values, so it is called on a value, like bytes.slice(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#slice-bytes
 
 10 errors.
 (does not compile)

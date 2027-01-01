@@ -1,3 +1,5 @@
 set_empty_unknown_function.vex:6:30
-Set<String> has no function "new" written this way. An empty set is written with what it will hold: Set<String>()
+error: unknown_function
+message: Set<String> has no function "new" written this way. An empty set is written with what it will hold, as Set<String>()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#set
 (does not compile)

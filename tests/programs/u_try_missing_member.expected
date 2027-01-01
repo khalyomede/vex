@@ -1,3 +1,5 @@
 u_try_missing_member.vex:7:5
-OutputError is listed twice in the union "AppError".
+error: wrong_member
+message: OutputError is listed twice in the union "AppError".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 (does not compile)

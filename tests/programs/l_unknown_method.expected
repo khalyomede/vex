@@ -1,5 +1,7 @@
 l_unknown_method.vex:8:8
-A List has no function "second". It has: length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),
+error: unknown_function
+message: A List has no function "second". It has length(), is_empty(), equals(value = <List>), get(index = <Integer>), first(), last(), append(value = <item>),
 map(with = <function>), filter(with = <function>), find(with = <function>), aggregate(start = <total>, with = <function>),
 each(with = <function>), sum(), join(separator = <String>), unique(), to_map(), to_set().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 (does not compile)

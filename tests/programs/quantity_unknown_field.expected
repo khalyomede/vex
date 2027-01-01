@@ -1,3 +1,5 @@
 quantity_unknown_field.vex:7:29
-Duration has no field "seconds". Its fields are: value, unit.
+error: unknown_field
+message: Duration has no field "seconds". Its fields are value and unit.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 (does not compile)

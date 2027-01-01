@@ -1,4 +1,6 @@
 nothing_not_imported.vex:6:21
-Nothing is a built-in, and a file imports every built-in it names.
-Import it: from vex import Nothing
+error: missing_import
+message: Nothing is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Nothing".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

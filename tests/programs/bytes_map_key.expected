@@ -1,3 +1,5 @@
 bytes_map_key.vex:7:21
-The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Bytes.
+error: not_a_key
+message: The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Bytes.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 (does not compile)

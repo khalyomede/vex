@@ -1,4 +1,6 @@
 contract_not_implemented.vex:18:45
-Expected Shape, but this is Square, which does not implement it.
-To promise it, write: type Square implements Shape { ... }
+error: type_mismatch
+message: Expected Shape, but this is Square, which does not implement it.
+To promise it, write type Square implements Shape { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

@@ -1,3 +1,5 @@
 main.vex:5:18
-There is no file maps/Longitude.vex, so Longitude cannot be imported from maps.
+error: unknown_import
+message: There is no file maps/Longitude.vex, so Longitude cannot be imported from maps.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

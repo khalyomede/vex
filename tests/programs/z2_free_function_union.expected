@@ -1,5 +1,7 @@
 z2_free_function_union.vex:18:10
-Every function belongs to a type. Give "area" a receiver, the value it works on:
-function (value: Type) area(shape: Shape): Integer { ... }
+error: free_function
+message: Every function belongs to a type. Give "area" a receiver, the value it works on, like
+    function (value: Type) area(shape: Shape): Integer { ... }
 Shape is a union, so it has no functions of its own.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

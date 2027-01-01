@@ -1,27 +1,42 @@
 each_wrong.vex:19:5
-This Result is never handled. Handle it with 'match'.
+error: unread_result
+message: This Result is never handled. Handle it with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 each_wrong.vex:27:14
-"written" is never read, so its error would be lost. Handle it with 'match'.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
+error: unread_result
+message: "written" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 each_wrong.vex:35:12
-This call is async and is never awaited, so it never runs. Add 'await' before it.
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 each_wrong.vex:42:62
-each only does something for each item, so this Integer would be lost. Return Result<Nothing, ...> instead,
+error: wrong_function_given
+message: each only does something for each item, so this Integer would be lost. Return Result<Nothing, ...> instead,
 or use map to make a list of these values, or aggregate to make one value of them.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#each-list
 
 each_wrong.vex:48:62
-each only does something for each item, so the Integer in this Result would be lost. Return Result<Nothing, ...> instead,
+error: wrong_function_given
+message: each only does something for each item, so the Integer in this Result would be lost. Return Result<Nothing, ...> instead,
 or use map to make a list of these values, or aggregate to make one value of them.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#each-list
 
 each_wrong.vex:54:62
-A function returning Nothing could do nothing useful. Return Result<Nothing, ...> instead.
+error: nothing_as_value
+message: A function returning Nothing could do nothing useful. Return Result<Nothing, ...> instead.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#nothing
 
 each_wrong.vex:60:62
-each would never await these tasks, so their results would be lost. Spawn them with map, and await them:
-variable pages: List<Task<...>> = urls.map(with = function (url: String): Task<...> { return spawn ... }), then await pages.all().
+error: unawaited_task
+message: each would never await these tasks, so their results would be lost. Spawn them with map, and await them, like
+    variable pages: List<Task<...>> = urls.map(with = function (url: String): Task<...> { return spawn ... })
+Then write await pages.all().
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 
 7 errors.
 (does not compile)

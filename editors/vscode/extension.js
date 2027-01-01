@@ -84,6 +84,9 @@ function handle(message) {
       found.map((d) => {
         const diagnostic = new vscode.Diagnostic(rangeOf(d.range), d.message, vscode.DiagnosticSeverity.Error);
         diagnostic.source = "vex";
+        // The name of the error, which opens the documentation about it.
+        if (d.codeDescription) diagnostic.code = { value: d.code, target: vscode.Uri.parse(d.codeDescription.href) };
+        else diagnostic.code = d.code;
         // Code that can go, like an import never used: VS Code grays it out.
         if ((d.tags || []).includes(1)) diagnostic.tags = [vscode.DiagnosticTag.Unnecessary];
         return diagnostic;

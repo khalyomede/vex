@@ -1,4 +1,6 @@
 y6_rec_at_compile_time.vex:32:23
-Frame(...) always fails with these values, with EmptyFrameError:
-A frame cannot be empty.
+error: invalid_value
+message: Frame(...) always fails with these values, with EmptyFrameError, which says
+    A frame cannot be empty.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

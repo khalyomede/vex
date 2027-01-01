@@ -1,4 +1,6 @@
 error_union_rest.vex:12:9
-OutputError holds DiskFullError, already matched above, so here it would stand for the rest.
-Name each one left instead: BrokenPipeError, ConnectionResetError, DestinationUnavailableError, DeviceError, DeviceNotFoundError, FileDescriptorUnavailableError, FileNotDownloadedError, FileTooLargeError, InvalidOutputError, NetworkDownError, NetworkUnreachableError, PermissionDeniedError, QuotaExceededError, SystemBuffersFullError, UnknownOutputError.
+error: unnamed_error
+message: OutputError holds DiskFullError, already matched above, so here it would stand for the rest.
+Name each one that is left instead, which is BrokenPipeError, ConnectionResetError, DestinationUnavailableError, DeviceError, DeviceNotFoundError, FileDescriptorUnavailableError, FileNotDownloadedError, FileTooLargeError, InvalidOutputError, NetworkDownError, NetworkUnreachableError, PermissionDeniedError, QuotaExceededError, SystemBuffersFullError, UnknownOutputError.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 (does not compile)

@@ -1,3 +1,5 @@
 http_origin_path.vex:6:80
-An origin has nothing after its host and its port: write "https://example.com".to_url().
+error: invalid_origin
+message: An origin has nothing after its host and its port. Write "https://example.com".to_url().
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#requests-from-other-sites
 (does not compile)

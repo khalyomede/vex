@@ -1,7 +1,9 @@
 union_field.vex:20:25
-Color (Rgb, Named) can be any of its types, so its fields are read by matching it first:
-match value {
-    Rgb -> value.red
-    ...
-}
+error: unknown_field
+message: Color (Rgb, Named) can be any of its types, so its fields are read by matching it first, like
+    match value {
+        Rgb -> value.red
+        ...
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 (does not compile)

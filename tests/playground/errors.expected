@@ -1,27 +1,63 @@
 == check ==
-4:17 List is imported but never used. Remove this import.
-14:31 T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
+4:17
+error: unused_import
+message: List is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
+14:31
+error: unused_type_parameter
+message: T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
 Use it in a parameter or in the result, or remove it.
-20:27 Expected Integer, but this is String.
-22:44 "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
-To choose how it reads, write:
-function (label: Label) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
+20:27
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
+22:44
+error: not_in_text
+message: "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write
+    function (label: Label) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 left: todos 1, errors 0, unused names 0
 == run ==
-4:17 List is imported but never used. Remove this import.
-14:31 T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
+4:17
+error: unused_import
+message: List is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
+14:31
+error: unused_type_parameter
+message: T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
 Use it in a parameter or in the result, or remove it.
-20:27 Expected Integer, but this is String.
-22:44 "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
-To choose how it reads, write:
-function (label: Label) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
+20:27
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
+22:44
+error: not_in_text
+message: "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write
+    function (label: Label) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 left: todos 1, errors 0, unused names 0
 == run again ==
-4:17 List is imported but never used. Remove this import.
-14:31 T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
+4:17
+error: unused_import
+message: List is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
+14:31
+error: unused_type_parameter
+message: T appears in no parameter of count(), nor in its result, so no call can tell what it stands for.
 Use it in a parameter or in the result, or remove it.
-20:27 Expected Integer, but this is String.
-22:44 "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
-To choose how it reads, write:
-function (label: Label) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
+20:27
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
+22:44
+error: not_in_text
+message: "label" is a Label, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write
+    function (label: Label) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 left: todos 1, errors 0, unused names 0

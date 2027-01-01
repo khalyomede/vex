@@ -1,9 +1,13 @@
 set_not_imported.vex:3:17
-List is imported but never used. Remove this import.
+error: unused_import
+message: List is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 set_not_imported.vex:6:16
-Set is a built-in, and a file imports every built-in it names.
-Import it: from vex import Set
+error: missing_import
+message: Set is a built-in, and a file imports every built-in it names.
+Import it with "from vex import Set".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 2 errors.
 (does not compile)

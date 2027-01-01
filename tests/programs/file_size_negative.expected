@@ -1,3 +1,5 @@
 file_size_negative.vex:6:27
-FileSize(value = -2, unit = FileSizeUnit.MegaBytes) is negative: a size counts bytes, from 0.
+error: invalid_value
+message: FileSize(value = -2, unit = FileSizeUnit.MegaBytes) is negative, when a size counts bytes, from 0.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#filesize
 (does not compile)

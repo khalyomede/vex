@@ -1,3 +1,5 @@
 app/Place.vex:11:17
-OutOfBoundError is imported but never used. Remove this import.
+error: unused_import
+message: OutOfBoundError is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

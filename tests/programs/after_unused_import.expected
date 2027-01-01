@@ -1,11 +1,17 @@
 after_unused_import.vex:3:17
-Float is imported but never used. Remove this import.
+error: unused_import
+message: Float is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 after_unused_import.vex:7:27
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 after_unused_import.vex:11:1
-This code comes after a return, so it never runs. Remove it.
+error: unreachable_code
+message: This code comes after a return, so it never runs. Remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#yield-and-return
 
 3 errors.
 (does not compile)

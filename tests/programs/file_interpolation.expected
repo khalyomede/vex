@@ -1,4 +1,7 @@
 file_interpolation.vex:8:34
-"file" is a File, which cannot go inside "${...}" itself. Its path can: put it in a variable first,
-variable path: Path = file.path(), then write ${path}.
+error: not_in_text
+message: "file" is a File, which cannot go inside "${...}" itself. Its path can, once it is in a variable, like
+    variable path: Path = file.path()
+Then write ${path}.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 (does not compile)

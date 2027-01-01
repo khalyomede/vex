@@ -1,18 +1,28 @@
 sql_names_bad.vex:10:21
-The column of the field "id" is already named "id", like the field: remove sql "id".
+error: useless_annotation
+message: The column of the field "id" is already named "id", like the field. Remove sql "id".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_names_bad.vex:15:5
-The fields "id" and "number" of Twice have the same column, "number". Give each its own.
+error: duplicate_annotation
+message: The fields "id" and "number" of Twice have the same column, "number". Give each its own.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_names_bad.vex:19:21
-A column always has a name, so it cannot be empty.
+error: invalid_annotation
+message: A column always has a name, so it cannot be empty.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_names_bad.vex:23:28
-The field "ids" is a List<Integer>, which is never a column, so it has no name in SQL.
+error: useless_annotation
+message: The field "ids" is a List<Integer>, which is never a column, so it has no name in SQL.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_names_bad.vex:27:21
-BookError is an error, so it is not the row of a table: its fields have no column to name.
+error: useless_annotation
+message: BookError is an error, so it is not the row of a table, and its fields have no column to name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 5 errors.
 (does not compile)

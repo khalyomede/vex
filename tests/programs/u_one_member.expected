@@ -1,3 +1,5 @@
 u_one_member.vex:5:7
-A union needs at least two members. With one, use OutputError directly.
+error: too_few_members
+message: A union needs at least two members. With one, use OutputError directly.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 (does not compile)

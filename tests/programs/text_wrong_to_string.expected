@@ -1,4 +1,6 @@
 text_wrong_to_string.vex:15:37
-"receipt" is a Receipt, whose to_string() cannot write it inside "${...}". It must be:
-function (receipt: Receipt) to_string(): String { ... }
+error: not_in_text
+message: "receipt" is a Receipt, whose to_string() cannot write it inside "${...}". It must be
+    function (receipt: Receipt) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 (does not compile)

@@ -1,3 +1,5 @@
 u_narrow_fail.vex:26:12
-Expected Result<Integer, OverflowError>, but this is Result<Integer, AppError>.
+error: type_mismatch
+message: Expected Result<Integer, OverflowError>, but this is Result<Integer, AppError>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 (does not compile)

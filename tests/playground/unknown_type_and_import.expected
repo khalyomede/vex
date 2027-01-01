@@ -1,18 +1,45 @@
 == check ==
-5:22 Unknown type 'Book'.
-5:35 Unknown type 'Book'.
-6:17 String is a built-in, and a file imports every built-in it names.
-Import it: from vex import String
+5:22
+error: unknown_type
+message: Unknown type 'Book'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
+5:35
+error: unknown_type
+message: Unknown type 'Book'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
+6:17
+error: missing_import
+message: String is a built-in, and a file imports every built-in it names.
+Import it with "from vex import String".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 left: todos 0, errors 0, unused names 0
 == run ==
-5:22 Unknown type 'Book'.
-5:35 Unknown type 'Book'.
-6:17 String is a built-in, and a file imports every built-in it names.
-Import it: from vex import String
+5:22
+error: unknown_type
+message: Unknown type 'Book'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
+5:35
+error: unknown_type
+message: Unknown type 'Book'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
+6:17
+error: missing_import
+message: String is a built-in, and a file imports every built-in it names.
+Import it with "from vex import String".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 left: todos 0, errors 0, unused names 0
 == run again ==
-5:22 Unknown type 'Book'.
-5:35 Unknown type 'Book'.
-6:17 String is a built-in, and a file imports every built-in it names.
-Import it: from vex import String
+5:22
+error: unknown_type
+message: Unknown type 'Book'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
+5:35
+error: unknown_type
+message: Unknown type 'Book'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
+6:17
+error: missing_import
+message: String is a built-in, and a file imports every built-in it names.
+Import it with "from vex import String".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 left: todos 0, errors 0, unused names 0

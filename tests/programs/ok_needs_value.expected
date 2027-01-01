@@ -1,3 +1,5 @@
 ok_needs_value.vex:12:12
-Result.Ok needs an Integer value here. Write: Result.Ok(value = ...)
+error: missing_argument
+message: Result.Ok needs an Integer value here. Write Result.Ok(value = ...)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 (does not compile)

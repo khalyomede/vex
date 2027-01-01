@@ -1,114 +1,184 @@
 url_from_parts_wrong.vex:18:56
-The domain of a host is given apart, so that a wrong one does not compile. Write: base = "example", domain = Maybe.Some(value = Domain.Com)
+error: invalid_url
+message: The domain of a host is given apart, so that a wrong one does not compile. Write base = "example", domain = Maybe.Some(value = Domain.Com)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:19:56
-The domain of a host is given apart, so that a wrong one does not compile. Write: base = "example.co", domain = Maybe.Some(value = Domain.Uk)
+error: invalid_url
+message: The domain of a host is given apart, so that a wrong one does not compile. Write base = "example.co", domain = Maybe.Some(value = Domain.Uk)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:20:56
-A base has no port: it is given apart, like port = Maybe.Some(value = Port(value = 8443)).
+error: invalid_url
+message: A base has no port. It is given apart, like port = Maybe.Some(value = Port(value = 8443)).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:21:56
-A base has no path and no query: they are given apart, like path = UrlPath(segments = ["books"]) and query = ["page": "2"].
+error: invalid_url
+message: A base has no path and no query. They are given apart, like path = UrlPath(segments = ["books"]) and query = ["page": "2"].
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:22:56
-This is a whole URL, not the base of one. Write: "https://example".to_url()
+error: invalid_url
+message: This is a whole URL, not the base of one. Write "https://example".to_url()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:23:56
-A base has no scheme: "https://" is given apart, like scheme = UrlScheme.Https.
+error: invalid_url
+message: A base has no scheme. "https://" is given apart, like scheme = UrlScheme.Https.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:24:56
-"exa mple" is not a host: a host has letters from a to z, digits, "-", "." and "_".
+error: invalid_url
+message: "exa mple" is not a host, as a host has letters from a to z, digits, "-", "." and "_".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:25:56
-The base has an IPv6 address without [ and ], like base = "::1", and no port: it is given apart, like port = Maybe.Some(value = Port(value = 8080)).
+error: invalid_url
+message: The base has an IPv6 address without [ and ], like base = "::1", and no port, which is given apart, like port = Maybe.Some(value = Port(value = 8080)).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:26:56
-"café" is not a host: a host has letters from a to z, digits, "-", "." and "_".
-A name with other letters also has a form without them, which starts with "xn--": write this one.
+error: invalid_url
+message: "café" is not a host, as a host has letters from a to z, digits, "-", "." and "_".
+A name with other letters also has a form without them, which starts with "xn--". Write this one.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:27:78
-127.0.0.1 is an IP address, which has no domain: leave out domain.
+error: invalid_url
+message: 127.0.0.1 is an IP address, which has no domain, so leave out domain.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:28:72
-::1 is an IP address, which has no domain: leave out domain.
+error: invalid_url
+message: ::1 is an IP address, which has no domain, so leave out domain.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:29:56
-This URL has no host. Its base is what comes before its domain, like base = "example", or a host with no domain, like base = "localhost".
+error: invalid_url
+message: This URL has no host. Its base is what comes before its domain, like base = "example", or a host with no domain, like base = "localhost".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:30:56
-A URL has no user name and no password in Vex: URLs are often written in logs.
-Send them in a header: request.with_header(name = HttpHeader.Authorization, value = ...)
+error: invalid_url
+message: A URL has no user name and no password in Vex, because URLs are often written in logs.
+Send them in a header, like request.with_header(name = HttpHeader.Authorization, value = ...)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:31:56
-A base has no path and no query: they are given apart, like path = UrlPath(segments = ["books"]) and query = ["page": "2"].
+error: invalid_url
+message: A base has no path and no query. They are given apart, like path = UrlPath(segments = ["books"]) and query = ["page": "2"].
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:32:56
-A base has no port: it is given apart, like port = Maybe.Some(value = Port(value = 8080)).
+error: invalid_url
+message: A base has no port. It is given apart, like port = Maybe.Some(value = Port(value = 8080)).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:33:95
-'Domain.Con' does not exist. Did you mean 'Cbn' or 'Cn' or 'Co' or 'Com'? A domain is what a host ends with, from the list of IANA, with a capital and without "-", like Domain.Com.
+error: unknown_variant
+message: 'Domain.Con' does not exist. Did you mean 'Cbn' or 'Cn' or 'Co' or 'Com'? A domain is what a host ends with, from the list of IANA, with a capital and without "-", like Domain.Com.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#domain
 
 url_from_parts_wrong.vex:34:76
-Expected Maybe<Domain>, but this is Domain.
+error: type_mismatch
+message: Expected Maybe<Domain>, but this is Domain.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#maybe
 
 url_from_parts_wrong.vex:35:74
-Expected Maybe<Port>, but this is Port.
+error: type_mismatch
+message: Expected Maybe<Port>, but this is Port.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#maybe
 
 url_from_parts_wrong.vex:36:74
-Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books"])
+error: type_mismatch
+message: Expected UrlPath, but this is a String. Texts are never converted, so write UrlPath(segments = ["books"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 url_from_parts_wrong.vex:37:19
-Expected Url, but this is Result<Url, InvalidUrlError>: it can fail.
+error: type_mismatch
+message: Expected Url, but this is Result<Url, InvalidUrlError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:38:19
-The call to "Url" is missing the argument "base".
-Only what has a default can be left out: domain = Maybe.None, port = Maybe.None, path = UrlPath.root(), query = Map<String, String>().
+error: missing_argument
+message: The call to "Url" is missing the argument "base".
+Only what has a default can be left out, which is domain = Maybe.None, port = Maybe.None, path = UrlPath.root(), query = Map<String, String>().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:39:19
-The call to "Url" is missing the argument "scheme".
-Only what has a default can be left out: domain = Maybe.None, port = Maybe.None, path = UrlPath.root(), query = Map<String, String>().
+error: missing_argument
+message: The call to "Url" is missing the argument "scheme".
+Only what has a default can be left out, which is domain = Maybe.None, port = Maybe.None, path = UrlPath.root(), query = Map<String, String>().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:40:19
-A whole URL is a text that is read, so write: "https://example.com".to_url()
+error: wrong_construction
+message: A whole URL is a text that is read, so write "https://example.com".to_url()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:41:19
-A Url checks its parts, so it is not built with { }. Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+error: wrong_construction
+message: A Url checks its parts, so it is not built with { }. Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:42:44
-Expected Result<Url, InvalidUrlError>, but this is Url.
-Every argument is a literal, so the compiler already checked this value: it cannot fail. Write the type Url.
+error: type_mismatch
+message: Expected Result<Url, InvalidUrlError>, but this is Url.
+Every argument is a literal, so the compiler already checked this value, and it cannot fail. Write the type Url.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 url_from_parts_wrong.vex:43:81
-The domain of a host is given apart, so that a wrong one does not compile. Write: base = "example", domain = Maybe.Some(value = Domain.Com)
+error: invalid_url
+message: The domain of a host is given apart, so that a wrong one does not compile. Write base = "example", domain = Maybe.Some(value = Domain.Com)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:44:107
-70000 is not a port: a port is from 1 to 65535.
+error: invalid_value
+message: 70000 is not a port. A port is from 1 to 65535.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 url_from_parts_wrong.vex:45:95
-A segment is what is between two "/", so it has none. Write each one apart: UrlPath(segments = ["a", "b"])
-When the "/" belongs to a name, like AC/DC, put this text in a variable: it is then written %2F.
+error: invalid_url_path
+message: A segment is what is between two "/", so it has none. Write each one apart, as UrlPath(segments = ["a", "b"])
+When the "/" belongs to a name, like AC/DC, put this text in a variable. It is then written %2F.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 url_from_parts_wrong.vex:46:23
-A Url has no fields to read. Its functions give its parts, like url.host(), and to_string() gives its text.
+error: unknown_field
+message: A Url has no fields to read. Its functions give its parts, like url.host(), and to_string() gives its text.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:47:23
-host is a function of a Url, not a field. Write it with (): url.host()
+error: not_called
+message: host is a function of a Url, not a field. Write it with (), as url.host()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#host-url
 
 url_from_parts_wrong.vex:48:20
-Url has no function "from_parts". Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+error: unknown_function
+message: Url has no function "from_parts". Read one from its text, "https://example.com/books".to_url(), or build one with its parts, Url(scheme = UrlScheme.Https, base = "example", domain = Maybe.Some(value = Domain.Com)).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 url_from_parts_wrong.vex:49:71
-An HttpRequest takes a URL that starts with http:// or https://, and this one starts with ws://.
+error: wrong_url
+message: An HttpRequest takes a URL that starts with http:// or https://, and this one starts with ws://.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httprequest
 
 url_from_parts_wrong.vex:50:74
-An origin has nothing after its host and its port: write "https://example".to_url().
+error: invalid_origin
+message: An origin has nothing after its host and its port. Write "https://example".to_url().
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#requests-from-other-sites
 
 url_from_parts_wrong.vex:51:23
-'Domain.Exampel' does not exist. A domain is what a host ends with, from the list of IANA, with a capital and without "-", like Domain.Com.
+error: unknown_variant
+message: 'Domain.Exampel' does not exist. A domain is what a host ends with, from the list of IANA, with a capital and without "-", like Domain.Com.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#domain
 
 url_from_parts_wrong.vex:53:26
-Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is Url.
+error: not_matchable
+message: Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is Url.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 35 errors.
 (does not compile)

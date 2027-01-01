@@ -1,3 +1,5 @@
 bytes_out_of_range.vex:5:42
-A byte is from 0 to 255, but this one is 256.
+error: invalid_value
+message: A byte is from 0 to 255, but this one is 256.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 (does not compile)

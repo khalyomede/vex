@@ -1,3 +1,5 @@
 gen_union_listed_twice.vex:21:5
-Leaf is listed twice in the union "Pages".
+error: wrong_member
+message: Leaf is listed twice in the union "Pages".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 (does not compile)

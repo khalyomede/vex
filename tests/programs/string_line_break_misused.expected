@@ -1,38 +1,59 @@
 string_line_break_misused.vex:7:17
-String already has a built-in function named "tab", so it cannot be declared again. Choose another name.
+error: name_taken
+message: String already has a built-in function named "tab", so it cannot be declared again. Choose another name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 string_line_break_misused.vex:11:31
-String has no function "line_brake". Did you mean 'line_break'? Available: String.line_break(), String.carriage_return(), String.tab(). A String is written directly, like "Ada".
-To add it, write:
-function String.line_brake(...): Type { ... }
+error: unknown_function
+message: String has no function "line_brake". Did you mean 'line_break'? It has String.line_break(), String.carriage_return(), String.tab(). A String is written directly, like "Ada".
+To add it, write
+    function String.line_brake(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 string_line_break_misused.vex:12:31
-String has no function "new_line". Available: String.line_break(), String.carriage_return(), String.tab(). A String is written directly, like "Ada".
-To add it, write:
-function String.new_line(...): Type { ... }
+error: unknown_function
+message: String has no function "new_line". It has String.line_break(), String.carriage_return(), String.tab(). A String is written directly, like "Ada".
+To add it, write
+    function String.new_line(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 string_line_break_misused.vex:13:39
-"String.tab" takes no arguments.
+error: unknown_argument
+message: "String.tab" takes no arguments.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tab-string
 
 string_line_break_misused.vex:14:31
-String.carriage_return is a function: call it with (...).
+error: not_called
+message: String.carriage_return is a function. Call it with (...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#carriage_return-string
 
 string_line_break_misused.vex:15:28
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 string_line_break_misused.vex:16:31
-A String has no function "line_break". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
-To add one, write in String.vex: function (string: String) line_break(...): Type { ... }
+error: unknown_function
+message: A String has no function "line_break". It has equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
+To add one, write in String.vex
+    function (string: String) line_break(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 string_line_break_misused.vex:17:33
-length is a function of String values, so it is called on a value: string.length(...).
+error: called_on_type
+message: length is a function of String values, so it is called on a value, like string.length(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#length-string
 
 string_line_break_misused.vex:19:1
-This String value is never used. Store it with 'variable', or remove it.
+error: unused_value
+message: This String value is never used. Store it with 'variable', or remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#match-that-stands-alone
 
 string_line_break_misused.vex:22:42
-The keys of a map written with [ ] are values written here, like "apple" or 3, so the compiler can check that none is there twice.
+error: not_written_in_code
+message: The keys of a map written with [ ] are values written here, like "apple" or 3, so the compiler can check that none is there twice.
 For keys known only when the program runs, make a List<Entry<K, V>> and use to_map(), which gives a Result.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 
 10 errors.
 (does not compile)

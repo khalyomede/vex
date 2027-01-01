@@ -1,44 +1,65 @@
 task_type_param.vex:33:40
-T stands for Task<Integer> in this call, but no function gives a task.
+error: type_not_allowed
+message: T stands for Task<Integer> in this call, but no function gives a task.
 A Task can only be the type of a variable, or of a list in a variable, like
-variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:
-a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+    variable page: Task<...> = spawn ...
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+A task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 
 task_type_param.vex:40:46
-T stands for Task<Integer> in this call, but no function gives a task.
+error: type_not_allowed
+message: T stands for Task<Integer> in this call, but no function gives a task.
 A Task can only be the type of a variable, or of a list in a variable, like
-variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:
-a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+    variable page: Task<...> = spawn ...
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+A task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 
 task_type_param.vex:47:47
-T stands for List<Task<Integer>> in this call, but no function gives a task.
+error: type_not_allowed
+message: T stands for List<Task<Integer>> in this call, but no function gives a task.
 A Task can only be the type of a variable, or of a list in a variable, like
-variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:
-a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+    variable page: Task<...> = spawn ...
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+A task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 
 task_type_param.vex:54:59
-T stands for Box<Task<Integer>> in this call, but no function gives a task.
+error: type_not_allowed
+message: T stands for Box<Task<Integer>> in this call, but no function gives a task.
 A Task can only be the type of a variable, or of a list in a variable, like
-variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:
-a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+    variable page: Task<...> = spawn ...
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+A task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 
 task_type_param.vex:62:29
-T stands for Task<Integer> in this call, but no function gives a task.
+error: type_not_allowed
+message: T stands for Task<Integer> in this call, but no function gives a task.
 A Task can only be the type of a variable, or of a list in a variable, like
-variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:
-a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+    variable page: Task<...> = spawn ...
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+A task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 
 task_type_param.vex:72:109
-T stands for Task<Integer> in this call, but no function gives a task.
+error: type_not_allowed
+message: T stands for Task<Integer> in this call, but no function gives a task.
 A Task can only be the type of a variable, or of a list in a variable, like
-variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:
-a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+    variable page: Task<...> = spawn ...
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+A task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 
 task_type_param.vex:80:43
-T stands for Task<Integer> in this call, but no function gives a task.
+error: type_not_allowed
+message: T stands for Task<Integer> in this call, but no function gives a task.
 A Task can only be the type of a variable, or of a list in a variable, like
-variable page: Task<...> = spawn ... or variable pages: List<Task<...>> = [spawn ..., spawn ...]:
-a task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+    variable page: Task<...> = spawn ...
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+A task is awaited in the function that spawned it, so it cannot be returned, put in a field or given to a function.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 
 7 errors.
 (does not compile)

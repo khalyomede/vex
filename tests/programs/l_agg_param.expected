@@ -1,3 +1,5 @@
 l_agg_param.vex:6:77
-This function returns the next total, an Integer, so the total it receives is an Integer too: this parameter must be Integer, not Float.
+error: wrong_function_given
+message: This function returns the next total, an Integer, so the total it receives is an Integer too. This parameter must be Integer, not Float.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#aggregate-list
 (does not compile)

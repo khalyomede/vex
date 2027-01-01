@@ -1,5 +1,7 @@
 set_unknown_function.vex:8:27
-A Set has no function "first". It has: length(), is_empty(), equals(value = <Set>), has(value = <value>),
+error: unknown_function
+message: A Set has no function "first". It has length(), is_empty(), equals(value = <Set>), has(value = <value>),
 with(value = <value>), without(value = <value>), union(value = <Set>), intersection(value = <Set>),
 difference(value = <Set>), values().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#set
 (does not compile)

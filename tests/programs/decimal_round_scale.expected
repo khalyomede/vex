@@ -1,3 +1,5 @@
 decimal_round_scale.vex:9:72
-A Decimal keeps from 0 to 18 digits after the dot, so the scale cannot be 19.
+error: invalid_value
+message: A Decimal keeps from 0 to 18 digits after the dot, so the scale cannot be 19.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#round-decimal
 (does not compile)

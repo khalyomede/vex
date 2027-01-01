@@ -1,56 +1,92 @@
 not_a_value.vex:3:17
-Duration is imported but never used. Remove this import.
+error: unused_import
+message: Duration is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 not_a_value.vex:5:17
-FileWriter is imported but never used. Remove this import.
+error: unused_import
+message: FileWriter is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 not_a_value.vex:7:17
-Output is imported but never used. Remove this import.
+error: unused_import
+message: Output is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 not_a_value.vex:27:55
-T is a type, not a value.
+error: not_a_value
+message: T is a type, not a value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 not_a_value.vex:29:29
-Integer is a type, not a value. An Integer is written directly, like 12, or read from a text: text.to_integer().
+error: not_a_value
+message: Integer is a type, not a value. An Integer is written directly, like 12, or read from a text, with text.to_integer().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 not_a_value.vex:30:25
-Label is a type, not a value. Build one with Label(...).
+error: not_a_value
+message: Label is a type, not a value. Build one with Label(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 not_a_value.vex:31:25
-Color is a type, not a value. Write one of its variants, like Color.Red.
+error: not_a_value
+message: Color is a type, not a value. Write one of its variants, like Color.Red.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 not_a_value.vex:32:28
-Output is a name for functions, not a value. Call one of its functions, like Output.log(...).
+error: not_a_value
+message: Output is a name for functions, not a value. Call one of its functions, like Output.log(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#output
 
 not_a_value.vex:33:29
-'Integer.maximum' does not exist: Integer has functions, called with (...), but holds no values.
+error: unknown_field
+message: 'Integer.maximum' does not exist, because Integer has functions, called with (...), but holds no values.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 not_a_value.vex:34:25
-'Integer.Maximum' does not exist: Integer is not an enumerable, so it has no variants. An Integer is written directly, like 12, or read from a text: text.to_integer().
+error: unknown_variant
+message: 'Integer.Maximum' does not exist, because Integer is not an enumerable, so it has no variants. An Integer is written directly, like 12, or read from a text, with text.to_integer().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 not_a_value.vex:35:25
-'Label.Large' does not exist: Label is not an enumerable, so it has no variants. Build one with Label(...).
+error: unknown_variant
+message: 'Label.Large' does not exist, because Label is not an enumerable, so it has no variants. Build one with Label(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#enumerables
 
 not_a_value.vex:36:25
-text is a field of Label values, so it is read on a value: label.text
+error: not_a_value
+message: text is a field of Label values, so it is read on a value, like label.text
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 not_a_value.vex:37:26
-size is a function of Label values, so it is called on a value: label.size(...).
+error: called_on_type
+message: size is a function of Label values, so it is called on a value, like label.size(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#static-functions
 
 not_a_value.vex:38:25
-Label.empty is a function: call it with (...).
+error: not_called
+message: Label.empty is a function. Call it with (...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 not_a_value.vex:39:28
-Random.integer is a function: call it with (...).
+error: not_called
+message: Random.integer is a function. Call it with (...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer-random
 
 not_a_value.vex:40:26
-Duration is a type, not a value. Build one with Duration(...).
+error: not_a_value
+message: Duration is a type, not a value. Build one with Duration(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 
 not_a_value.vex:41:28
-FileWriter is a type, not a value. A file gives one: file.writer().
+error: not_a_value
+message: FileWriter is a type, not a value. A file gives one, with file.writer().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#filewriter
 
 not_a_value.vex:42:29
-'Integr' is not imported or does not exist. Did you mean 'Integer'?
+error: unknown_type
+message: 'Integr' is not imported or does not exist. Did you mean 'Integer'?
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 18 errors.
 (does not compile)

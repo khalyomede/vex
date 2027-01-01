@@ -1,3 +1,5 @@
 set_empty_float.vex:6:22
-The values of a Set are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Float.
+error: not_a_key
+message: The values of a Set are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Float.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 (does not compile)

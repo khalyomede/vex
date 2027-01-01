@@ -1,18 +1,28 @@
 file_wrong_path.vex:8:35
-File(path = ...) takes a Path, not a String. Write the path in the code with Path(value = "..."),
+error: type_mismatch
+message: File(path = ...) takes a Path, not a String. Write the path in the code with Path(value = "..."),
 or make one from a text with .to_path(), which gives a Result.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 file_wrong_path.vex:9:47
-Directory(path = ...) takes a Path, but this is an Integer.
+error: type_mismatch
+message: Directory(path = ...) takes a Path, but this is an Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 file_wrong_path.vex:10:29
-"File" has no argument named "name". Its arguments are: path.
+error: unknown_argument
+message: "File" has no argument named "name". Its arguments are path.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#file
 
 file_wrong_path.vex:11:26
-size is a function of File values, so it is called on a value: file.size(...).
+error: called_on_type
+message: size is a function of File values, so it is called on a value, like file.size(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#size-file
 
 file_wrong_path.vex:12:25
-join is a function of Path values, so it is called on a value: path.join(...).
+error: called_on_type
+message: join is a function of Path values, so it is called on a value, like path.join(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#join-path
 
 5 errors.
 (does not compile)

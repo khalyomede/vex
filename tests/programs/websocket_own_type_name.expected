@@ -1,3 +1,5 @@
 websocket_own_type_name.vex:5:6
-'WebSocketText' is a built-in type, so a type cannot use that name.
+error: name_taken
+message: 'WebSocketText' is a built-in type, so a type cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

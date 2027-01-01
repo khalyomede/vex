@@ -1,4 +1,6 @@
 symbol_two_characters.vex:5:41
-Symbol(value = ...) takes one character, but "🇫🇷🇧🇪" holds 2: 🇫🇷, 🇧🇪.
-To cut a text into symbols, write: "🇫🇷🇧🇪".to_symbols()
+error: invalid_value
+message: Symbol(value = ...) takes one character, but "🇫🇷🇧🇪" holds 2, which are 🇫🇷, 🇧🇪.
+To cut a text into symbols, write "🇫🇷🇧🇪".to_symbols()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#symbol
 (does not compile)

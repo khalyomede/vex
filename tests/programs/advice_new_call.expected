@@ -1,25 +1,39 @@
 advice_new_call.vex:25:31
-new is called through the type's name: Label(...).
+error: called_on_value
+message: new is called through the type's name, as Label(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 
 advice_new_call.vex:26:27
-An Integer has no function "new". It has: plus(value = <Integer>), minus(value = <Integer>), multiplied_by(value = <Integer>), divided_by(value = <Integer>), remainder(value = <Integer>), equals(value = <Integer>), is_less_than(value = <Integer>), is_greater_than(value = <Integer>), is_between(minimum = <Integer>, maximum = <Integer>), to_string(), to_float(), to_decimal(), to_bytes(format = <IntegerFormat>, order = <ByteOrder>), to_month().
+error: unknown_function
+message: An Integer has no function "new". It has plus(value = <Integer>), minus(value = <Integer>), multiplied_by(value = <Integer>), divided_by(value = <Integer>), remainder(value = <Integer>), equals(value = <Integer>), is_less_than(value = <Integer>), is_greater_than(value = <Integer>), is_between(minimum = <Integer>, maximum = <Integer>), to_string(), to_float(), to_decimal(), to_bytes(format = <IntegerFormat>, order = <ByteOrder>), to_month().
 Integer values are written directly, so Integer has no new.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 advice_new_call.vex:27:25
-An enumerable is built from its variants, like Color.Red, so it has no new.
+error: wrong_construction
+message: An enumerable is built from its variants, like Color.Red, so it has no new.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 
 advice_new_call.vex:28:31
-An enumerable is built from its variants, like Color.Red, so it has no new.
+error: wrong_construction
+message: An enumerable is built from its variants, like Color.Red, so it has no new.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 
 advice_new_call.vex:29:40
-new is called through the type's name: Pair(...).
+error: called_on_value
+message: new is called through the type's name, as Pair(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 
 advice_new_call.vex:30:26
-both is a function of Pair<Integer, String> values, so it is called on a value: value.both(...).
+error: called_on_type
+message: both is a function of Pair<Integer, String> values, so it is called on a value, like value.both(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#static-functions
 
 advice_new_call.vex:31:26
-Pair<Integer, String> has no function "makeOne". To add one, write:
-function Pair<A, B>.make_one(...): Type { ... }
+error: unknown_function
+message: Pair<Integer, String> has no function "makeOne". To add one, write
+    function Pair<A, B>.make_one(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 7 errors.
 (does not compile)

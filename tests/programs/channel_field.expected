@@ -1,5 +1,7 @@
 channel_field.vex:7:12
-A Channel, the receiving end of a channel, can only be the type of a variable, or of a parameter of a function with a name:
-it stays in the tasks that receive from it, so it cannot be returned, put in a field, a list or a Maybe,
+error: type_not_allowed
+message: A Channel, the receiving end of a channel, can only be the type of a variable, or of a parameter of a function with a name.
+It stays in the tasks that receive from it, so it cannot be returned, put in a field, a list or a Maybe,
 sent, or used in an anonymous function. Give the others channel.sender(), a Sender<...>, which goes anywhere.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#channel
 (does not compile)

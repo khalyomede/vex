@@ -1,4 +1,6 @@
 default_generic_missing.vex:12:32
-The call to "Page" is missing the argument "first".
-Only what has a default can be left out: items = List<T>().
+error: missing_argument
+message: The call to "Page" is missing the argument "first".
+Only what has a default can be left out, which is items = List<T>().
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 (does not compile)

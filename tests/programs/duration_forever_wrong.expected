@@ -1,9 +1,13 @@
 duration_forever_wrong.vex:5:28
-Duration has no function "forevr". Did you mean 'forever'? Make one with its value and its unit: Duration(value = 10, unit = DurationUnit.Seconds).
+error: unknown_function
+message: Duration has no function "forevr". Did you mean 'forever'? Make one with its value and its unit, like Duration(value = 10, unit = DurationUnit.Seconds).
 The longest one is Duration.forever().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 
 duration_forever_wrong.vex:6:45
-"Duration.forever" takes no arguments.
+error: unknown_argument
+message: "Duration.forever" takes no arguments.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#forever-duration
 
 2 errors.
 (does not compile)

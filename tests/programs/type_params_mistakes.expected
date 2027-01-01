@@ -1,76 +1,120 @@
 type_params_mistakes.vex:49:43
-Expected List<Integer>, but this is Result<List<Integer>, LoadError>: it can fail.
+error: type_mismatch
+message: Expected List<Integer>, but this is Result<List<Integer>, LoadError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 type_params_mistakes.vex:50:49
-Expected List<Integer>, but this is Result<List<Integer>, LoadError>: it can fail.
+error: type_mismatch
+message: Expected List<Integer>, but this is Result<List<Integer>, LoadError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 type_params_mistakes.vex:51:47
-Only a Result can be tried, but this is List<Integer>.
+error: wrong_try
+message: Only a Result can be tried, but this is List<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 
 type_params_mistakes.vex:52:47
-Only a Result can be tried, but this is List<Integer>.
+error: wrong_try
+message: Only a Result can be tried, but this is List<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 
 type_params_mistakes.vex:53:38
-Expected List<Integer>, but this is Task<List<Integer>>.
+error: type_mismatch
+message: Expected List<Integer>, but this is Task<List<Integer>>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 type_params_mistakes.vex:54:59
-Expected Result<List<Integer>, LoadError>, but this is List<Integer>.
+error: type_mismatch
+message: Expected Result<List<Integer>, LoadError>, but this is List<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 type_params_mistakes.vex:62:32
-Expected Integer, but this is List<...>.
+error: type_mismatch
+message: Expected Integer, but this is List<...>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 type_params_mistakes.vex:63:38
-Expected Integer, but this is List<...>.
+error: type_mismatch
+message: Expected Integer, but this is List<...>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 type_params_mistakes.vex:64:44
-Expected Map<Integer, String>, but this is List<...>.
+error: type_mismatch
+message: Expected Map<Integer, String>, but this is List<...>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 
 type_params_mistakes.vex:65:35
-Expected Integer, but this is List<...>.
+error: type_mismatch
+message: Expected Integer, but this is List<...>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 type_params_mistakes.vex:72:33
-The call to "label.count" is missing the argument "items".
+error: missing_argument
+message: The call to "label.count" is missing the argument "items".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 type_params_mistakes.vex:73:56
-Expected List<...>, but this is Integer.
+error: type_mismatch
+message: Expected List<...>, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 type_params_mistakes.vex:74:46
-"label.count" has no argument named "item". Did you mean 'items'? Its arguments are: items.
+error: unknown_argument
+message: "label.count" has no argument named "item". Did you mean 'items'? Its arguments are items.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 type_params_mistakes.vex:75:53
-There is no variable named "nowhere".
+error: unknown_name
+message: There is no variable named "nowhere".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 type_params_mistakes.vex:82:33
-The compiler cannot tell what T stands for in this call to label.count. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to label.count. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 type_params_mistakes.vex:83:58
-The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 type_params_mistakes.vex:84:30
-The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 type_params_mistakes.vex:85:48
-The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to label.none. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 type_params_mistakes.vex:87:37
-The compiler cannot tell what T stands for in this call to label.try_none. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to label.try_none. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 type_params_mistakes.vex:97:49
-Expected Integer, but this is List<T>.
+error: type_mismatch
+message: Expected Integer, but this is List<T>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 type_params_mistakes.vex:98:29
-Expected List<T>, but this is Result<List<T>, LoadError>: it can fail.
+error: type_mismatch
+message: Expected List<T>, but this is Result<List<T>, LoadError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 type_params_mistakes.vex:99:25
-Expected T, but this is List<...>.
+error: type_mismatch
+message: Expected T, but this is List<...>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 22 errors.
 (does not compile)

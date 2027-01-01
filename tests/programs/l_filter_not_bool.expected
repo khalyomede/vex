@@ -1,3 +1,5 @@
 l_filter_not_bool.vex:6:48
-filter keeps the items for which its function gives Boolean.True, but this function returns Integer.
+error: wrong_function_given
+message: filter keeps the items for which its function gives Boolean.True, but this function returns Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#filter-list
 (does not compile)

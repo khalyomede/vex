@@ -1,3 +1,5 @@
 t_int_for_float.vex:28:43
-Expected Float, but this is an Integer. Numbers are never converted: write 2.0
+error: type_mismatch
+message: Expected Float, but this is an Integer. Numbers are never converted, so write 2.0
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#float
 (does not compile)

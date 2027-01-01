@@ -1,4 +1,6 @@
 match_alone_new.vex:35:25
-Adult(...) always fails with these values, with TooYoungError:
-12 is too young.
+error: invalid_value
+message: Adult(...) always fails with these values, with TooYoungError, which says
+    12 is too young.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

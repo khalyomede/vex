@@ -1,51 +1,83 @@
 tcp_misused.vex:26:75
-length is how many bytes to wait for, so it cannot be -1.
+error: invalid_value
+message: length is how many bytes to wait for, so it cannot be -1.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcpconnection
 
 tcp_misused.vex:27:72
-256 is not a byte: a byte is from 0 to 255.
+error: invalid_value
+message: 256 is not a byte. A byte is from 0 to 255.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcpconnection
 
 tcp_misused.vex:28:109
-max_size is how many bytes can come up to the one that is waited for, itself included, so it cannot be 0.
+error: invalid_value
+message: max_size is how many bytes can come up to the one that is waited for, itself included, so it cannot be 0.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcpconnection
 
 tcp_misused.vex:35:45
-The call to "connection.receive" is missing the argument "within".
+error: missing_argument
+message: The call to "connection.receive" is missing the argument "within".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#receive-tcpconnection
 
 tcp_misused.vex:37:42
-Expected Bytes, but this is String.
+error: type_mismatch
+message: Expected Bytes, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 tcp_misused.vex:42:48
-This call is async and is never awaited, so it never runs. Add 'await' before it.
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 tcp_misused.vex:43:32
-A TcpConnection has no function "close". It has: send(bytes = <Bytes>, within = <Duration>), receive(within = <Duration>), receive_exactly(length = <Integer>, within = <Duration>), receive_until(byte = <Integer>, within = <Duration>, max_size = <FileSize>), secure(tls = <Tls>, within = <Duration>).
+error: unknown_function
+message: A TcpConnection has no function "close". It has send(bytes = <Bytes>, within = <Duration>), receive(within = <Duration>), receive_exactly(length = <Integer>, within = <Duration>), receive_until(byte = <Integer>, within = <Duration>, max_size = <FileSize>), secure(tls = <Tls>, within = <Duration>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcpconnection
 
 tcp_misused.vex:49:32
-A TcpConnection is not made with values. A Tcp opens one: Tcp(url = "tcp://localhost:6379".to_url()).connect(within = ...).
+error: wrong_construction
+message: A TcpConnection is not made with values. A Tcp opens one, with Tcp(url = "tcp://localhost:6379".to_url()).connect(within = ...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcpconnection
 
 tcp_misused.vex:51:25
-Tcp has no field "host". Its fields are: url.
+error: unknown_field
+message: Tcp has no field "host". Its fields are url.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcp
 
 tcp_misused.vex:52:46
-A URL that starts with tcp:// says its port, like port = Maybe.Some(value = Port(value = 6379)): none is the usual one.
+error: invalid_url
+message: A URL that starts with tcp:// says its port, like port = Maybe.Some(value = Port(value = 6379)), because none is the usual one.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 tcp_misused.vex:53:32
-Expected Url, but this is a String. Texts are never converted: write "tcp://localhost:6379".to_url()
+error: type_mismatch
+message: Expected Url, but this is a String. Texts are never converted, so write "tcp://localhost:6379".to_url()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 tcp_misused.vex:54:35
-A URL that starts with tcp:// says its port, like "tcp://localhost:6379": none is the usual one.
+error: invalid_url
+message: A URL that starts with tcp:// says its port, like "tcp://localhost:6379", because none is the usual one.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 tcp_misused.vex:55:33
-A Tcp takes a URL that starts with tcp://, and this one starts with http://.
+error: wrong_url
+message: A Tcp takes a URL that starts with tcp://, and this one starts with http://.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcp
 
 tcp_misused.vex:56:32
-A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them.
+error: wrong_url
+message: A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcp
 
 tcp_misused.vex:57:33
-A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them.
+error: wrong_url
+message: A Tcp takes a URL with only a host and a port, like tcp://localhost:6379, and this one has more after them.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tcp
 
 tcp_misused.vex:58:33
-A URL has no user name and no password in Vex: URLs are often written in logs.
+error: invalid_url
+message: A URL has no user name and no password in Vex, because URLs are often written in logs.
 Send them once the connection is open, the way this server asks for them.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 16 errors.
 (does not compile)

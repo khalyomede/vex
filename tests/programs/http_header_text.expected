@@ -1,8 +1,12 @@
 http_header_text.vex:10:89
-Expected HttpHeader, but this is String.
+error: type_mismatch
+message: Expected HttpHeader, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpheader
 
 http_header_text.vex:11:86
-'HttpHeader.ContentLength' does not exist. The variants of HttpHeader are: Accept, AcceptLanguage, AccessControlAllowCredentials, AccessControlAllowHeaders, AccessControlAllowMethods, AccessControlAllowOrigin, AccessControlExposeHeaders, AccessControlMaxAge, Allow, Authorization, CacheControl, ContentDisposition, ContentEncoding, ContentLanguage, ContentSecurityPolicy, ContentType, Cookie, ETag, Expires, IfMatch, IfModifiedSince, IfNoneMatch, LastModified, Link, Location, Origin, Referer, ReferrerPolicy, RetryAfter, SetCookie, StrictTransportSecurity, UserAgent, Vary, WwwAuthenticate, XContentTypeOptions, XFrameOptions.
+error: unknown_variant
+message: 'HttpHeader.ContentLength' does not exist. The variants of HttpHeader are Accept, AcceptLanguage, AccessControlAllowCredentials, AccessControlAllowHeaders, AccessControlAllowMethods, AccessControlAllowOrigin, AccessControlExposeHeaders, AccessControlMaxAge, Allow, Authorization, CacheControl, ContentDisposition, ContentEncoding, ContentLanguage, ContentSecurityPolicy, ContentType, Cookie, ETag, Expires, IfMatch, IfModifiedSince, IfNoneMatch, LastModified, Link, Location, Origin, Referer, ReferrerPolicy, RetryAfter, SetCookie, StrictTransportSecurity, UserAgent, Vary, WwwAuthenticate, XContentTypeOptions, XFrameOptions.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpheader
 
 2 errors.
 (does not compile)

@@ -1,3 +1,5 @@
 extend_builtin_name.vex:5:28
-Integer already has a built-in function named "to_string", so it cannot be declared again. Choose another name.
+error: name_taken
+message: Integer already has a built-in function named "to_string", so it cannot be declared again. Choose another name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

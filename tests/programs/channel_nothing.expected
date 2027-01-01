@@ -1,3 +1,5 @@
 channel_nothing.vex:6:27
-A channel carries values, so it cannot carry Nothing. To only say that something happened, send a Boolean or an enumerable.
+error: nothing_as_value
+message: A channel carries values, so it cannot carry Nothing. To only say that something happened, send a Boolean or an enumerable.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#nothing
 (does not compile)

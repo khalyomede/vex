@@ -1,4 +1,6 @@
 symbol_compile_time.vex:26:30
-CountryCode(...) always fails with these values, with LongCodeError:
-A country code is two letters.
+error: invalid_value
+message: CountryCode(...) always fails with these values, with LongCodeError, which says
+    A country code is two letters.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

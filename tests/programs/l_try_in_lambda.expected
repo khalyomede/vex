@@ -1,3 +1,5 @@
 l_try_in_lambda.vex:7:27
-'try' can only be used in a function that returns a Result, but this anonymous function returns Integer.
+error: wrong_try
+message: 'try' can only be used in a function that returns a Result, but this anonymous function returns Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 (does not compile)

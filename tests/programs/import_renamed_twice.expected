@@ -1,3 +1,5 @@
 import_renamed_twice.vex:12:6
-Row is already the name of an import of this file. Choose another one.
+error: name_taken
+message: Row is already the name of an import of this file. Choose another one.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

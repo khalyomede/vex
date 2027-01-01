@@ -1,17 +1,27 @@
 unread_type_parameter.vex:21:34
-"value" is never used, and T can stand for a Result, whose error would be lost. Use it, or remove this parameter.
+error: unread_result
+message: "value" is never used, and T can stand for a Result, whose error would be lost. Use it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_type_parameter.vex:25:43
-"others" is never used, and B can stand for a Result, whose error would be lost. Use it, or remove this parameter.
+error: unread_result
+message: "others" is never used, and B can stand for a Result, whose error would be lost. Use it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_type_parameter.vex:25:60
-"by_name" is never used, and A can stand for a Result, whose error would be lost. Use it, or remove this parameter.
+error: unread_result
+message: "by_name" is never used, and A can stand for a Result, whose error would be lost. Use it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_type_parameter.vex:29:38
-"value" is never used, and T can stand for a Result, whose error would be lost. Use it, or remove this parameter.
+error: unread_result
+message: "value" is never used, and T can stand for a Result, whose error would be lost. Use it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_type_parameter.vex:34:29
-"other" is never used, and T can stand for a Maybe, whose absence would be lost. Use it, or remove this parameter.
+error: unread_maybe
+message: "other" is never used, and T can stand for a Maybe, whose absence would be lost. Use it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 5 errors.
 (does not compile)

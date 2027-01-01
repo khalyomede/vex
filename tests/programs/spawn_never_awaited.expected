@@ -1,3 +1,5 @@
 spawn_never_awaited.vex:11:1
-This return leaves before the task "nap" is awaited, and its result would be lost. Await it first.
+error: unawaited_task
+message: This return leaves before the task "nap" is awaited, and its result would be lost. Await it first.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 (does not compile)

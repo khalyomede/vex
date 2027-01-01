@@ -1,9 +1,13 @@
 main.vex:15:33
-Longitude checks its values in Longitude.new, so build it with Longitude(...).
+error: wrong_construction
+message: Longitude checks its values in Longitude.new, so build it with Longitude(...).
 The field form Longitude { ... } is only allowed in Longitude.vex, where Longitude is declared.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 
 main.vex:25:22
-Write the type of "error", like a variable's: Result.Error(error: PlaceError) ->
+error: missing_type
+message: Write the type of "error", like a variable's, as Result.Error(error: PlaceError) ->
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 2 errors.
 (does not compile)

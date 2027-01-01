@@ -4,14 +4,14 @@ open Printf
 open Vexc
 
 let count = ref 0
-let has title = Hover.documented [ title ] <> None
+let has title = documented [ title ] <> None
 
 let ask what titles =
   incr count;
-  if Hover.documented titles = None then print_endline (what ^ " has no text in the documentation")
+  if documented titles = None then print_endline (what ^ " has no text in the documentation")
 
 let of_type n m = ask (n ^ "." ^ m) [ sprintf "%s (%s, static)" m n; sprintf "%s (%s)" m n ]
-let of_value n m = ask (sprintf "%s of %s" m n) (Hover.titles n m)
+let of_value n m = ask (sprintf "%s of %s" m n) (function_titles n m)
 
 let () =
   List.iter

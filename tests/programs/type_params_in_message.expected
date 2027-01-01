@@ -1,4 +1,6 @@
 type_params_in_message.vex:14:36
-LowError implements Error, so message cannot have type parameters of its own: a call through a union of errors does not say what T is. Write:
-function (error: LowError) message(): String { ... }
+error: generic_not_allowed
+message: LowError implements Error, so message cannot have type parameters of its own, because a call through a union of errors does not say what T is. Write
+    function (error: LowError) message(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 (does not compile)

@@ -1,30 +1,48 @@
 http_json_misused.vex:20:52
-json reads the body into a type, written after its name: request.json<Book>()
+error: wrong_type_arguments
+message: json reads the body into a type, written after its name, like request.json<Book>()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 http_json_misused.vex:21:59
-json reads the body into a type, written after its name: response.json<Book>()
+error: wrong_type_arguments
+message: json reads the body into a type, written after its name, like response.json<Book>()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 http_json_misused.vex:22:54
-json reads one type, written after its name: request.json<Book>()
+error: wrong_type_arguments
+message: json reads one type, written after its name, like request.json<Book>()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 http_json_misused.vex:23:75
-"json" takes no arguments.
+error: unknown_argument
+message: "json" takes no arguments.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 http_json_misused.vex:24:51
-parse_json reads a String, but this is an HttpResponse. To read its body, write: json<Book>()
+error: type_mismatch
+message: parse_json reads a String, but this is an HttpResponse. To read its body, write json<Book>()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 http_json_misused.vex:25:48
-json reads the body of an HttpRequest or an HttpResponse. To read a String, write: text.parse_json<Book>()
+error: type_mismatch
+message: json reads the body of an HttpRequest or an HttpResponse. To read a String, write text.parse_json<Book>()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 http_json_misused.vex:26:51
-json reads the body of an HttpRequest or an HttpResponse, but this is an Integer.
+error: type_mismatch
+message: json reads the body of an HttpRequest or an HttpResponse, but this is an Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 http_json_misused.vex:27:63
-Photo has no JSON form: the field "image" of Photo is a Bytes.
+error: not_in_json
+message: Photo has no JSON form, because the field "image" of Photo is a Bytes.
 JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 http_json_misused.vex:28:47
-Expected Result<Integer, JsonError>, but this is Result<Integer, JsonBodyError>.
+error: type_mismatch
+message: Expected Result<Integer, JsonError>, but this is Result<Integer, JsonBodyError>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 9 errors.
 (does not compile)

@@ -1,4 +1,6 @@
 bytes_sha256_compile_time.vex:32:28
-Pinned(...) always fails with these values, with ChangedError:
-The SHA-256 is a52d159f262b2c6ddb724a61840befc36eb30c88877a4030b65cbe86298449c9
+error: invalid_value
+message: Pinned(...) always fails with these values, with ChangedError, which says
+    The SHA-256 is a52d159f262b2c6ddb724a61840befc36eb30c88877a4030b65cbe86298449c9
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

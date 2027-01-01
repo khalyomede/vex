@@ -1,4 +1,6 @@
 main.vex:4:17
-from app import Integer gives the built-in Integer with the functions of Integer.vex, so it replaces from vex import Integer.
-Keep only: from app import Integer
+error: wrong_import
+message: from app import Integer gives the built-in Integer with the functions of Integer.vex, so it replaces from vex import Integer.
+Keep only "from app import Integer".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

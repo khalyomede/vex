@@ -1,4 +1,6 @@
 http_origin_star.vex:6:80
-No "*" stands for several origins, since any site could then ask this server for anything as its visitors, with their cookies.
+error: invalid_origin
+message: No "*" stands for several origins, since any site could then ask this server for anything as its visitors, with their cookies.
 Write each origin of your pages, like "https://example.com".to_url(). The paths that every site can use go in open_to_every_site.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#requests-from-other-sites
 (does not compile)

@@ -1,5 +1,7 @@
 built_in_new_free.vex:7:10
-Every function belongs to a type. new builds a value of a type, so write this type before it:
-function Type.new(code: Integer): Type { ... }
+error: free_function
+message: Every function belongs to a type. new builds a value of a type, so write this type before it, like
+    function Type.new(code: Integer): Type { ... }
 and call it Type(...).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

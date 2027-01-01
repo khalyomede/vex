@@ -1,27 +1,43 @@
 match_alone_value.vex:16:5
-No arm gives this match a value: they all use return, which leaves the function.
-Return the match instead: return match ... { ... -> <value> }
+error: misplaced_return
+message: No arm gives this match a value, because they all use return, which leaves the function.
+Return the match instead, like return match ... { ... -> <value> }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#yield-and-return
 
 match_alone_value.vex:31:1
-This Integer value is never used. Store it with 'variable', or remove it.
+error: unused_value
+message: This Integer value is never used. Store it with 'variable', or remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#match-that-stands-alone
 
 match_alone_value.vex:36:1
-This Result is never handled. Handle it with 'match'.
+error: unread_result
+message: This Result is never handled. Handle it with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 match_alone_value.vex:44:22
-This match stands alone, so nothing uses the Integer this arm gives. Write Nothing instead, or store the match with 'variable'.
+error: unused_value
+message: This match stands alone, so nothing uses the Integer this arm gives. Write Nothing instead, or store the match with 'variable'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#match-that-stands-alone
 
 match_alone_value.vex:48:21
-This Result is never handled. Handle it with 'match'.
+error: unread_result
+message: This Result is never handled. Handle it with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 match_alone_value.vex:55:15
-This Maybe is never handled. Handle it with 'match', or remove it.
+error: unread_maybe
+message: This Maybe is never handled. Handle it with 'match', or remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 match_alone_value.vex:60:21
-This Result is never handled. Handle it with 'match'.
+error: unread_result
+message: This Result is never handled. Handle it with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 match_alone_value.vex:65:21
-This call is async and is never awaited, so it never runs. Add 'await' before it.
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 8 errors.
 (does not compile)

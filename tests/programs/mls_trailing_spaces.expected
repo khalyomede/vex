@@ -1,3 +1,5 @@
 mls_trailing_spaces.vex:6:11
-This line ends with spaces, which nobody sees. Remove them, or write the text another way.
+error: invalid_text
+message: This line ends with spaces, which nobody sees. Remove them, or write the text another way.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 (does not compile)

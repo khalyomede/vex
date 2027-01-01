@@ -1,13 +1,19 @@
 contract_to_json.vex:9:5
-Every type with a JSON form already has to_json, so a contract cannot promise it.
-Promise a function with another name, like as_json(): String, which each type writes: return label.to_json()
+error: wrong_contract
+message: Every type with a JSON form already has to_json, so a contract cannot promise it.
+Promise a function with another name, like as_json(), which each type writes with return label.to_json()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 contract_to_json.vex:13:11
-Every type with a JSON form already has to_json, so a contract cannot promise it.
-Promise a function with another name, like as_json(): String, which each type writes: return label.to_json()
+error: wrong_contract
+message: Every type with a JSON form already has to_json, so a contract cannot promise it.
+Promise a function with another name, like as_json(), which each type writes with return label.to_json()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 contract_to_json.vex:17:5
-Every type already compares its values with equals, so a contract cannot promise it.
+error: wrong_contract
+message: Every type already compares its values with equals, so a contract cannot promise it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 3 errors.
 (does not compile)

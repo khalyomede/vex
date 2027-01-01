@@ -1,3 +1,5 @@
 y5_equals_other_union.vex:15:51
-Expected Light, but this is Sound.
+error: type_mismatch
+message: Expected Light, but this is Sound.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 (does not compile)

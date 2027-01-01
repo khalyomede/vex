@@ -1,8 +1,10 @@
 y_all_return_many.vex:18:12
-No arm gives this match a value: they all use return, which leaves the function.
-The match is already returned, so its arms only give their value, with yield or right after the arrow:
-match ... {
-    Day.Monday -> <value>
-    ...
-}
+error: misplaced_return
+message: No arm gives this match a value, because they all use return, which leaves the function.
+The match is already returned, so its arms only give their value, with yield or right after the arrow, like
+    match ... {
+        Day.Monday -> <value>
+        ...
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#yield-and-return
 (does not compile)

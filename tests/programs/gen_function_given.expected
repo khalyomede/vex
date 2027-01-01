@@ -1,8 +1,12 @@
 gen_function_given.vex:21:40
-Expected function (value: Integer): String, but this function's parameters are (number): the names must be the same, in the same order.
+error: type_mismatch
+message: Expected "function (value: Integer): String", but this function's parameters are (number), and the names must be the same, in the same order.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#anonymous-functions
 
 gen_function_given.vex:28:36
-"to_name" is a function: call it, to_name(value = ...), or give it to a parameter or field of type function (value: Integer): String.
+error: not_called
+message: "to_name" is a function. Call it, as to_name(value = ...), or give it to a parameter or field of type "function (value: Integer): String".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 2 errors.
 (does not compile)

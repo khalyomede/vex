@@ -1,4 +1,6 @@
 contract_union_not_implemented.vex:20:48
-Expected Describable, but this is Color, which does not implement it.
-To promise it, write: enumerable Color implements Describable { ... }
+error: type_mismatch
+message: Expected Describable, but this is Color, which does not implement it.
+To promise it, write enumerable Color implements Describable { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

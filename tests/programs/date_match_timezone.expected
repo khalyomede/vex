@@ -1,8 +1,12 @@
 date_match_timezone.vex:10:12
-This match is not exhaustive: Timezone.AfricaAbidjan is missing.
+error: missing_arm
+message: This match is not exhaustive, because Timezone.AfricaAbidjan is missing.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 date_match_timezone.vex:16:18
-LocalTimeError is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.
+error: type_not_allowed
+message: LocalTimeError is a union, so it has no functions of its own. Functions can be added to declared types and enumerables.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 2 errors.
 (does not compile)

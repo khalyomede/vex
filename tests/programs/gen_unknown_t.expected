@@ -1,4 +1,6 @@
 gen_unknown_t.vex:14:23
-The compiler cannot tell what T stands for in this call to Page.empty. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to Page.empty. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 (does not compile)

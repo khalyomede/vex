@@ -1,5 +1,7 @@
 http_response_unknown.vex:6:31
-HttpResponse has no function "xml". Available: HttpResponse.text(status =, content =), HttpResponse.html(status =, content =),
+error: unknown_function
+message: HttpResponse has no function "xml". It has HttpResponse.text(status =, content =), HttpResponse.html(status =, content =),
 HttpResponse.json(status =, content =), HttpResponse.bytes(status =, content =, content_type =),
 HttpResponse.websocket(max_message_size =, ping_every =, handler =).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpresponse
 (does not compile)

@@ -1,4 +1,6 @@
 contract_implement_a_type.vex:14:24
-Square is a type, not a contract, so it cannot be implemented.
-A type implements contracts: Error, or one declared with contract Name { ... }
+error: wrong_contract
+message: Square is a type, not a contract, so it cannot be implemented.
+A type implements contracts, like Error, or one declared with contract Name { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

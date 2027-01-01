@@ -1,4 +1,6 @@
 z2_free_function_no_params.vex:5:10
-Every function belongs to a type. Give "greeting" a receiver, the value it works on:
-function (value: Type) greeting(): String { ... }
+error: free_function
+message: Every function belongs to a type. Give "greeting" a receiver, the value it works on, like
+    function (value: Type) greeting(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

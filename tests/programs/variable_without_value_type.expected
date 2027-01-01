@@ -1,4 +1,7 @@
 variable_without_value_type.vex:8:10
-The variable "prices" has no value. Variables are immutable, so it can never receive one later.
-Give it a value at declaration: variable prices: Map<String, List<Integer>> = ...
+error: syntax_error
+message: The variable "prices" has no value. Variables are immutable, so it can never receive one later.
+Give it a value at declaration, like
+    variable prices: Map<String, List<Integer>> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

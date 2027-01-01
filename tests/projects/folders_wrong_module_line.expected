@@ -1,3 +1,5 @@
 geography/OutOfBoundError.vex:1:8
-This file is in the folder geography, so it is the module geography, not places. Write: module geography
+error: wrong_module
+message: This file is in the folder geography, so it is the module geography, not places. Write "module geography".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

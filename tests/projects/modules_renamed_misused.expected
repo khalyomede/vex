@@ -1,20 +1,32 @@
 main.vex:5:28
-'Url' is a built-in type, so an import cannot be called like it. Choose another name, like ServerOfHttp.
+error: name_taken
+message: 'Url' is a built-in type, so an import cannot be called like it. Choose another name, like ServerOfHttp.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 main.vex:7:17
-McpServer is imported but never used. Remove this import.
+error: unused_import
+message: McpServer is imported but never used. Remove this import.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 main.vex:8:27
-Tools is declared in this file already. Choose another name after as.
+error: name_taken
+message: Tools is declared in this file already. Choose another name after as.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 main.vex:9:28
-from text import String gives the built-in String, with the functions of String.vex, so it keeps its name. Write: from text import String
+error: wrong_import
+message: from text import String gives the built-in String, with the functions of String.vex, so it keeps its name. Write "from text import String".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 main.vex:15:18
-This file calls Server McpServer. Write: McpServer
+error: renamed_import
+message: This file calls Server McpServer. Write McpServer
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#two-types-with-the-same-name
 
 mcp/Client.vex:12:37
-This file calls Server WebServer. Write: WebServer
+error: renamed_import
+message: This file calls Server WebServer. Write WebServer
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#two-types-with-the-same-name
 
 6 errors.
 (does not compile)

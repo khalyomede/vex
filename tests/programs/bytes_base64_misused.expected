@@ -1,26 +1,41 @@
 bytes_base64_misused.vex:12:30
-The call to "data.to_base64" is missing the argument "format".
+error: missing_argument
+message: The call to "data.to_base64" is missing the argument "format".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#to_base64-bytes
 
 bytes_base64_misused.vex:13:56
-Expected Base64Format, but this is String.
+error: type_mismatch
+message: Expected Base64Format, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#base64format
 
 bytes_base64_misused.vex:14:52
-'Base64Format.Mime' does not exist. The variants of Base64Format are: Standard, Url.
+error: unknown_variant
+message: 'Base64Format.Mime' does not exist. The variants of Base64Format are Standard, Url.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#base64format
 
 bytes_base64_misused.vex:17:30
-A String has no function "to_base64". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
-To add one, write in String.vex: function (string: String) to_base64(...): Type { ... }
+error: unknown_function
+message: A String has no function "to_base64". It has equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
+To add one, write in String.vex
+    function (string: String) to_base64(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 bytes_base64_misused.vex:19:31
-Expected Bytes, but this is Result<Bytes, ConversionError>: it can fail.
+error: type_mismatch
+message: Expected Bytes, but this is Result<Bytes, ConversionError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 bytes_base64_misused.vex:22:52
-Bytes has no function "from_base64". Available: Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).
-To read a text, write: text.to_bytes(), text.parse_hex() or text.parse_base64(format = <Base64Format>).
+error: unknown_function
+message: Bytes has no function "from_base64". It has Bytes.from_integers(integers = <List<Integer>>), or Bytes(value = [104, 105]).
+To read a text, write text.to_bytes(), text.parse_hex() or text.parse_base64(format = <Base64Format>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 bytes_base64_misused.vex:23:44
-"String.to_bytes" takes no arguments.
+error: unknown_argument
+message: "String.to_bytes" takes no arguments.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#to_bytes-string
 
 7 errors.
 (does not compile)

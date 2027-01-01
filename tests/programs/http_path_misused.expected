@@ -1,29 +1,47 @@
 http_path_misused.vex:15:25
-Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+error: type_mismatch
+message: Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 http_path_misused.vex:16:57
-Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["hello"])
+error: type_mismatch
+message: Expected UrlPath, but this is a String. Texts are never converted, so write UrlPath(segments = ["hello"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 http_path_misused.vex:17:56
-Expected UrlPath, but this is a String. Texts are never converted: write UrlPath.root()
+error: type_mismatch
+message: Expected UrlPath, but this is a String. Texts are never converted, so write UrlPath.root()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 http_path_misused.vex:18:56
-Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books", id])
+error: type_mismatch
+message: Expected UrlPath, but this is a String. Texts are never converted, so write UrlPath(segments = ["books", id])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 http_path_misused.vex:19:62
-Expected UrlPath, but this is a String. Texts are never converted: write UrlPath(segments = ["books"])
+error: type_mismatch
+message: Expected UrlPath, but this is a String. Texts are never converted, so write UrlPath(segments = ["books"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 http_path_misused.vex:20:59
-Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+error: type_mismatch
+message: Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 http_path_misused.vex:21:25
-A UrlPath has no function "ends_with". It has: segments(), starts_with(value = <UrlPath>), to_string(), equals(value = <UrlPath>).
+error: unknown_function
+message: A UrlPath has no function "ends_with". It has segments(), starts_with(value = <UrlPath>), to_string(), equals(value = <UrlPath>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 http_path_misused.vex:22:30
-A UrlPath has no function "split". It has: segments(), starts_with(value = <UrlPath>), to_string(), equals(value = <UrlPath>).
+error: unknown_function
+message: A UrlPath has no function "split". It has segments(), starts_with(value = <UrlPath>), to_string(), equals(value = <UrlPath>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#urlpath
 
 http_path_misused.vex:23:87
-Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+error: type_mismatch
+message: Expected String, but this is UrlPath. to_string() gives its text, and segments() what is between its "/".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 9 errors.
 (does not compile)

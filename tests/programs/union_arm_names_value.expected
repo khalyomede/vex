@@ -1,15 +1,21 @@
 union_arm_names_value.vex:30:9
-Inside this arm, "color" is already Rgb, so it needs no second name. Write: Rgb -> ... and use color.
+error: wrong_binding
+message: Inside this arm, "color" is already Rgb, so it needs no second name. Write Rgb -> ... and use color.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 union_arm_names_value.vex:35:9
-An arm naming a type does not name its value. Give the value a variable first, and match it:
-variable value: Color = ...
-match value {
-    Rgb -> ... value is Rgb here
-}
+error: wrong_binding
+message: An arm naming a type does not name its value. Give the value a variable first, and match it, like
+    variable value: Color = ...
+    match value {
+        Rgb -> ... value is Rgb here
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 union_arm_names_value.vex:40:9
-Inside this arm, "color" is already Rgb, so it needs no second name. Write: Rgb -> ... and use color.
+error: wrong_binding
+message: Inside this arm, "color" is already Rgb, so it needs no second name. Write Rgb -> ... and use color.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 3 errors.
 (does not compile)

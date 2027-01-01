@@ -1,4 +1,6 @@
 app/PlaceError.vex:10:1
-This file is in the module app, so it only declares: a type, an enumerable, a union, a contract or a function.
-The program itself goes in the file that starts with: platform console
+error: misplaced_code
+message: This file is in the module app, so it only declares a type, an enumerable, a union, a contract or a function.
+The program itself goes in the file that starts with "platform console".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

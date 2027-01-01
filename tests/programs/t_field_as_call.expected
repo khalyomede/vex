@@ -1,3 +1,5 @@
 t_field_as_call.vex:29:21
-"value" is a field, not a function. Write it without (): e.value
+error: not_a_function
+message: "value" is a field, not a function. Write it without (), as e.value
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

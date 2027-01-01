@@ -1,7 +1,9 @@
 (* The playground's bridge: gives the page a function vexCheck(code), which returns
    { ok: true, c: "..." } with the generated C, or
-   { ok: false, line, col, message, errors } with the first error and, in errors, every
-   error as { line, col, message } (line and col are 0 when an error has no position), and vexFormat(code), which returns { ok: true, code: "..." }
+   { ok: false, line, col, name, message, documentation, errors } with the first error and, in
+   errors, every error as { line, col, name, message, documentation } (line and col are 0 when an
+   error has no position, and documentation, the address of what explains it, is null when nothing
+   does), and vexFormat(code), which returns { ok: true, code: "..." }
    with the program in its one layout, or the same error object, and vexRun(code, page),
    which gives the same error object, or runs the program without ever blocking the page
    and gives { ok: true, send(line), end(), stop() }. As it runs, page.output(text) gets
@@ -15,20 +17,19 @@ open Js_of_ocaml
 
 let field name value = (name, Js.Unsafe.inject value)
 
-let error_object ((pos : Vexc.pos), message) =
-  Js.Unsafe.obj [| field "line" pos.Vexc.line; field "col" pos.Vexc.col; field "message" (Js.string message) |]
+let error_fields ((pos : Vexc.pos), (error : Vexc.error)) =
+  [|
+    field "line" pos.Vexc.line;
+    field "col" pos.Vexc.col;
+    field "name" (Js.string (fst (Vexc.named_error error.Vexc.e_name)));
+    field "message" (Js.string error.Vexc.e_said);
+    field "documentation" (Js.Opt.map (Js.Opt.option (Vexc.documentation_of error)) Js.string);
+  |]
 
-(* Every error, in errors; the first one's line, col and message are also given directly. *)
+(* Every error, in errors; what the first one has is also given directly. *)
 let failure found =
-  let pos, message = List.hd found in
-  Js.Unsafe.obj
-    [|
-      field "ok" Js._false;
-      field "line" pos.Vexc.line;
-      field "col" pos.Vexc.col;
-      field "message" (Js.string message);
-      field "errors" (Js.array (Array.of_list (List.map error_object found)));
-    |]
+  let every = List.map (fun error -> Js.Unsafe.obj (error_fields error)) found in
+  Js.Unsafe.obj (Array.append (error_fields (List.hd found)) [| field "ok" Js._false; field "errors" (Js.array (Array.of_list every)) |])
 
 let format (code : Js.js_string Js.t) =
   match Vexc.format_playground "main.vex" (Js.to_string code) with

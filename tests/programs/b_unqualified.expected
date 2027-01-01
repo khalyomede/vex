@@ -1,8 +1,12 @@
 b_unqualified.vex:5:3
-The variant 'True' must be qualified. Write 'Boolean.True'.
+error: unqualified_variant
+message: The variant 'True' must be qualified. Write 'Boolean.True'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#enumerables
 
 b_unqualified.vex:6:3
-The variant 'False' must be qualified. Write 'Boolean.False'.
+error: unqualified_variant
+message: The variant 'False' must be qualified. Write 'Boolean.False'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#enumerables
 
 2 errors.
 (does not compile)

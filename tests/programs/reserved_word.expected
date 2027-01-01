@@ -1,0 +1,5 @@
+reserved_word.vex:5:10
+error: reserved_word
+message: 'match' is a keyword, so it cannot be used as a name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
+(does not compile)

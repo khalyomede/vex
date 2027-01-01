@@ -1,0 +1,5 @@
+unknown_platform.vex:1:10
+error: unknown_platform
+message: Unknown platform 'consol'. This compiler only supports 'console'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#platforms
+(does not compile)

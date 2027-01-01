@@ -1,3 +1,5 @@
 sleep_not_awaited.vex:9:1
-This call is async and is never awaited, so it never runs. Add 'await' before it.
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 (does not compile)

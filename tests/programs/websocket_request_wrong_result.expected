@@ -1,4 +1,6 @@
 websocket_request_wrong_result.vex:11:27
-Expected String, but this is Result<String, WebSocketConnectError>: it can fail.
+error: type_mismatch
+message: Expected String, but this is Result<String, WebSocketConnectError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 (does not compile)

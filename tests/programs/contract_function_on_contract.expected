@@ -1,4 +1,6 @@
 contract_function_on_contract.vex:9:18
-Shape is a contract, so its functions are written by each type that implements it:
-function (value: SomeType) name(...): Type { ... }
+error: type_not_allowed
+message: Shape is a contract, so its functions are written by each type that implements it, like
+    function (value: SomeType) name(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

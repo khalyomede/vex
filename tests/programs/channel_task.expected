@@ -1,3 +1,5 @@
 channel_task.vex:7:25
-A channel carries values, never a task: a task is awaited where it was spawned.
+error: type_not_allowed
+message: A channel carries values, never a task, because a task is awaited where it was spawned.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#channel
 (does not compile)

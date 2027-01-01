@@ -1,4 +1,6 @@
 contract_empty.vex:3:10
-The contract "Shape" promises no function, so it would mean nothing. List its functions, one per line:
-contract Shape { describe(): String }
+error: too_few_members
+message: The contract "Shape" promises no function, so it would mean nothing. List its functions, one per line, like
+    contract Shape { describe(): String }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

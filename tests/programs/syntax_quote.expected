@@ -1,14 +1,22 @@
 syntax_quote.vex:9:48
-This text is never closed. Add a closing " on the same line.
+error: invalid_text
+message: This text is never closed. Add a closing " on the same line.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 syntax_quote.vex:16:39
-This text is never closed. Add a closing " on the same line.
+error: invalid_text
+message: This text is never closed. Add a closing " on the same line.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 syntax_quote.vex:22:7
-This line starts left of the closing """, which sets the margin: every line starts with its 8 spaces.
+error: invalid_text
+message: This line starts left of the closing """, which sets the margin. Every line starts with its 8 spaces.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 syntax_quote.vex:31:9
-This """ ends a multi-line text that nothing starts. Write """ at the end of the line before the text.
+error: invalid_text
+message: This """ ends a multi-line text that nothing starts. Write """ at the end of the line before the text.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 4 errors.
 (does not compile)

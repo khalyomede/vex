@@ -1,7 +1,9 @@
 u_comma.vex:4:14
-Union members are written one per line, without ',':
-union AppError {
-    FirstType
-    SecondType
-}
+error: not_one_per_line
+message: Union members are written one per line, without ',', like
+    union AppError {
+        FirstType
+        SecondType
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
 (does not compile)

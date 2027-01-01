@@ -1,12 +1,19 @@
 bytes_hmac_sha256_misused.vex:6:26
-The call to "Bytes.to_hmac_sha256" is missing the argument "key".
+error: missing_argument
+message: The call to "Bytes.to_hmac_sha256" is missing the argument "key".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#to_hmac_sha256-bytes
 
 bytes_hmac_sha256_misused.vex:7:66
-Expected Bytes, but this is String.
+error: type_mismatch
+message: Expected Bytes, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 bytes_hmac_sha256_misused.vex:8:29
-A String has no function "to_hmac_sha256". It has: equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
-To add one, write in String.vex: function (string: String) to_hmac_sha256(...): Type { ... }
+error: unknown_function
+message: A String has no function "to_hmac_sha256". It has equals(value = <String>), length(), is_empty(), contains(value = <String>), starts_with(value = <String>), ends_with(value = <String>), split(separator = <String>), to_string(), to_integer(), to_float(), to_decimal(), to_symbols(), to_bytes(), parse_hex(), parse_base64(format = <Base64Format>), to_path(), to_url(), to_date(), to_time(), to_date_time(), to_instant(), to_timezone().
+To add one, write in String.vex
+    function (string: String) to_hmac_sha256(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 3 errors.
 (does not compile)

@@ -1,8 +1,13 @@
 app/Longitude.vex:14:33
-new builds a Longitude from nothing, so it has no receiver. Write: function Longitude.new(...): ...
+error: called_on_value
+message: new builds a Longitude from nothing, so it has no receiver. Write
+    function Longitude.new(...): ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 
 main.vex:25:22
-Write the type of "error", like a variable's: Result.Error(error: PlaceError) ->
+error: missing_type
+message: Write the type of "error", like a variable's, as Result.Error(error: PlaceError) ->
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 2 errors.
 (does not compile)

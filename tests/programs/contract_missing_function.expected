@@ -1,4 +1,6 @@
 contract_missing_function.vex:10:24
-Square implements Shape, so it needs the function "name":
-function (square: Square) name(): String { ... }
+error: missing_contract_function
+message: Square implements Shape, so it needs the function "name", like
+    function (square: Square) name(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

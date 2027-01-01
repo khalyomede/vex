@@ -1,5 +1,7 @@
 text_no_to_string.vex:11:37
-"receipt" is a Receipt, which has no to_string(), so it cannot go inside "${...}".
-To choose how it reads, write:
-function (receipt: Receipt) to_string(): String { ... }
+error: not_in_text
+message: "receipt" is a Receipt, which has no to_string(), so it cannot go inside "${...}".
+To choose how it reads, write
+    function (receipt: Receipt) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 (does not compile)

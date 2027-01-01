@@ -1,3 +1,5 @@
 http_origin_ws.vex:6:80
-An origin is the start of a page's address, so it starts with http:// or https://, also when the page opens a WebSocket with ws:// or wss://.
+error: invalid_origin
+message: An origin is the start of a page's address, so it starts with http:// or https://, also when the page opens a WebSocket with ws:// or wss://.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#requests-from-other-sites
 (does not compile)

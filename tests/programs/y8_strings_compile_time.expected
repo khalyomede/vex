@@ -1,4 +1,6 @@
 y8_strings_compile_time.vex:26:22
-Name(...) always fails with these values, with BlankNameError:
-A name cannot be blank or contain a comma.
+error: invalid_value
+message: Name(...) always fails with these values, with BlankNameError, which says
+    A name cannot be blank or contain a comma.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

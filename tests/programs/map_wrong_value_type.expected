@@ -1,3 +1,5 @@
 map_wrong_value_type.vex:8:51
-Expected Integer, but this is Decimal.
+error: type_mismatch
+message: Expected Integer, but this is Decimal.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 (does not compile)

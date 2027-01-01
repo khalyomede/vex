@@ -1,122 +1,176 @@
 unread_parameters.vex:20:29
-"order" is never read, so its error would be lost. Handle it with 'match'.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
+error: unread_result
+message: "order" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:25:28
-"order" is never read, so its error would be lost. Use 'try' to pass the error on, or 'match' to handle it.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
+error: unread_result
+message: "order" is never read, so its error would be lost. Use 'try' to pass the error on, or 'match' to handle it.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:29:21
-"name" is never read, so nothing handles its absence. Handle it with 'match', or remove this parameter.
+error: unread_maybe
+message: "name" is never read, so nothing handles its absence. Handle it with 'match', or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:33:30
-"orders" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it.
+error: unread_result
+message: "orders" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:33:78
-"stock" is never read. Use it, or remove this parameter.
+error: unread_maybe
+message: "stock" is never read. Use it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:38:29
-"orders" is only counted, so the errors it holds would be lost.
+error: unread_result
+message: "orders" is only counted, so the errors it holds would be lost.
 length() and is_empty() do not look at them. Look for one, for example with find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:38:77
-No value of "stock" is read, so nothing handles what may be absent in it.
+error: unread_maybe
+message: No value of "stock" is read, so nothing handles what may be absent in it.
 length(), is_empty(), keys() and has() do not look at its values. Look at them, for example with get.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:42:27
-The value of "entry" is never read, so the errors it holds would be lost.
+error: unread_result
+message: The value of "entry" is never read, so the errors it holds would be lost.
 Read it too. Once find or filter chose an entry, its key is enough, since their function reads the value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:46:34
-The value of "entry" is never read, so nothing handles what may be absent in it.
+error: unread_maybe
+message: The value of "entry" is never read, so nothing handles what may be absent in it.
 Read it too. Once find or filter chose an entry, its key is enough, since their function reads the value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:50:36
-The value of "entry" is never read, so the errors it holds would be lost.
+error: unread_result
+message: The value of "entry" is never read, so the errors it holds would be lost.
 Read it too. Once find or filter chose an entry, its key is enough, since their function reads the value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:68:52
-"discount" is never read, so nothing handles its absence. Handle it with 'match'.
-The contract Notice asks for this parameter, so it stays. When it changes nothing, both cases share an arm:
-match discount {
-    Maybe.Some
-    Maybe.None -> ...
-}
+error: unread_maybe
+message: "discount" is never read, so nothing handles its absence. Handle it with 'match'.
+The contract Notice asks for this parameter, so it stays. When it changes nothing, both cases share an arm, like
+    match discount {
+        Maybe.Some
+        Maybe.None -> ...
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:72:39
-"order" is never read, so its error would be lost. Handle it with 'match'.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
-The contract Notice asks for this parameter, so it stays. When it changes nothing, both cases share an arm:
-match order {
-    Result.Ok
-    Result.Error -> ...
-}
+error: unread_result
+message: "order" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+The contract Notice asks for this parameter, so it stays. When it changes nothing, both cases share an arm, like
+    match order {
+        Result.Ok
+        Result.Error -> ...
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:72:80
-"all" is never read. Use it.
+error: unread_maybe
+message: "all" is never read. Use it.
 The contract Notice asks for this parameter, so it stays.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:77:38
-"discount" is never read, so nothing handles its absence. Handle it with 'match', or remove this parameter.
+error: unread_maybe
+message: "discount" is never read, so nothing handles its absence. Handle it with 'match', or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:86:41
-"discount" is never read, so nothing handles its absence. Handle it with 'match'.
-The contract Notice asks for this parameter, so it stays. When it changes nothing, both cases share an arm:
-match discount {
-    Maybe.Some
-    Maybe.None -> ...
-}
+error: unread_maybe
+message: "discount" is never read, so nothing handles its absence. Handle it with 'match'.
+The contract Notice asks for this parameter, so it stays. When it changes nothing, both cases share an arm, like
+    match discount {
+        Maybe.Some
+        Maybe.None -> ...
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:90:28
-"order" is never read, so its error would be lost. Handle it with 'match'.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
-The contract Notice asks for this parameter, so it stays. When it changes nothing, both cases share an arm:
-match order {
-    Result.Ok
-    Result.Error -> ...
-}
+error: unread_result
+message: "order" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+The contract Notice asks for this parameter, so it stays. When it changes nothing, both cases share an arm, like
+    match order {
+        Result.Ok
+        Result.Error -> ...
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:90:69
-"all" is only counted, so nothing handles what may be absent in it.
+error: unread_maybe
+message: "all" is only counted, so nothing handles what may be absent in it.
 length() and is_empty() do not look at its items. Look at them, for example with find.
 The contract Notice asks for this parameter, so it stays.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_parameters.vex:103:60
-"order" is never read, so its error would be lost. Handle it with 'match'.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
+error: unread_result
+message: "order" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:107:10
-"all" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it.
+error: unread_result
+message: "all" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:107:87
-"order" is never read, so its error would be lost. Handle it with 'match'.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
+error: unread_result
+message: "order" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:111:95
-"order" is never read, so its error would be lost. Use 'try' to pass the error on, or 'match' to handle it.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
+error: unread_result
+message: "order" is never read, so its error would be lost. Use 'try' to pass the error on, or 'match' to handle it.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:115:69
-The value of "entry" is never read, so the errors it holds would be lost.
+error: unread_result
+message: The value of "entry" is never read, so the errors it holds would be lost.
 Read it too. Once find or filter chose an entry, its key is enough, since their function reads the value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:119:10
-"pears" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it.
+error: unread_result
+message: "pears" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:119:113
-The value of "entry" is never read, so the errors it holds would be lost.
+error: unread_result
+message: The value of "entry" is never read, so the errors it holds would be lost.
 Read it too. Once find or filter chose an entry, its key is enough, since their function reads the value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:125:16
-The value of "entry" is never read in this arm, so the errors it holds would be lost. Read what it holds:
-Maybe.Some(entry: Entry<String, Result<Integer, ConversionError>>) -> ...
+error: unread_result
+message: The value of "entry" is never read in this arm, so the errors it holds would be lost. Read what it holds, like
+    Maybe.Some(entry: Entry<String, Result<Integer, ConversionError>>) -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:129:10
-The value of "made" is never read, so the errors it holds would be lost.
+error: unread_result
+message: The value of "made" is never read, so the errors it holds would be lost.
 Read it too. Once find or filter chose an entry, its key is enough, since their function reads the value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_parameters.vex:131:28
-This reads only the key of an Entry<String, Result<Integer, ConversionError>>, so the errors it holds would be lost. Keep the entry in a variable, and read its value too.
+error: unread_result
+message: This reads only the key of an Entry<String, Result<Integer, ConversionError>>, so the errors it holds would be lost. Keep the entry in a variable, and read its value too.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 27 errors.
 (does not compile)

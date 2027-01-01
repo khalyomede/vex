@@ -1,15 +1,21 @@
 sql_value_promised.vex:8:22
-Isbn implements SqlValue, so it needs the function "to_sql":
-function (isbn: Isbn) to_sql(): String { ... }
+error: missing_contract_function
+message: Isbn implements SqlValue, so it needs the function "to_sql", like
+    function (isbn: Isbn) to_sql(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 
 sql_value_promised.vex:20:91
-A query cannot be given an Issn as a value.
+error: not_in_sql
+message: A query cannot be given an Issn as a value.
 It takes a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, a Maybe of one of them,
 or a type of yours that implements SqlValue.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_value_promised.vex:21:34
-Book cannot be a table: its field "isbn" is an Isbn.
+error: not_in_sql
+message: Book cannot be a table, because its field "isbn" is an Isbn.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 3 errors.
 (does not compile)

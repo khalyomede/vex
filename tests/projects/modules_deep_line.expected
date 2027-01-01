@@ -1,3 +1,5 @@
 units/Degree.vex:1:8
-This file is in the folder units, so it is the module units, not geography.units. Write: module units
+error: wrong_module
+message: This file is in the folder units, so it is the module units, not geography.units. Write "module units".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

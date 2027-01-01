@@ -1,25 +1,39 @@
 form_names_bad.vex:11:23
-The field "name" is already named "name" in a form, its own name: remove form "name".
+error: useless_annotation
+message: The field "name" is already named "name" in a form, its own name. Remove form "name".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#forms
 
 form_names_bad.vex:15:23
-Browsers do not send a field with no name, so it cannot be empty.
+error: invalid_annotation
+message: Browsers do not send a field with no name, so it cannot be empty.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#forms
 
 form_names_bad.vex:20:5
-The fields "name" and "title" of Same have the same name in a form, "title". Give each its own.
+error: duplicate_annotation
+message: The fields "name" and "title" of Same have the same name in a form, "title". Give each its own.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#forms
 
 form_names_bad.vex:25:24
-The fields "name" and "title" of Both have the same name in a form, "x". Give each its own.
+error: duplicate_annotation
+message: The fields "name" and "title" of Both have the same name in a form, "x". Give each its own.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#forms
 
 form_names_bad.vex:29:25
-The field "content" is a Bytes, which is never read from a form, so it has no name there.
+error: useless_annotation
+message: The field "content" is a Bytes, which is never read from a form, so it has no name there.
 A form holds String, FormFile, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, Port, Url, enumerables, and a Maybe or a List of one of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#forms
 
 form_names_bad.vex:33:31
-The field "boxes" is a List<Boolean>, which is never read from a form, so it has no name there.
-Browsers do not send a box that is not checked, so a List<Boolean> would lose it: give each box its own name, and its own Boolean.
+error: useless_annotation
+message: The field "boxes" is a List<Boolean>, which is never read from a form, so it has no name there.
+Browsers do not send a box that is not checked, so a List<Boolean> would lose it. Give each box its own name, and its own Boolean.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#forms
 
 form_names_bad.vex:37:25
-Wrong is an error, so no form is read into it: its fields have no name there.
+error: useless_annotation
+message: Wrong is an error, so no form is read into it, and its fields have no name there.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#forms
 
 7 errors.
 (does not compile)

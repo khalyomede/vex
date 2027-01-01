@@ -1,5 +1,7 @@
 l_lambda_alone.vex:5:23
-A function without a name can only be given to a list function, a Test, or a field or parameter
-whose type is a function, like:
-numbers.map(with = function (number: Integer): Integer { ... })
+error: misplaced_function
+message: A function without a name can only be given to a list function, a Test, or a field or parameter
+whose type is a function, like
+    numbers.map(with = function (number: Integer): Integer { ... })
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#anonymous-functions
 (does not compile)

@@ -1,4 +1,7 @@
 spawn_statement.vex:7:1
-This task is never awaited, so its result would be lost. Keep it in a variable, and await it:
-variable page: Task<...> = spawn ..., then await page.
+error: unawaited_task
+message: This task is never awaited, so its result would be lost. Keep it in a variable, and await it, like
+    variable page: Task<...> = spawn ...
+Then write await page.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 (does not compile)

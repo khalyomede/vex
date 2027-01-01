@@ -363,7 +363,7 @@ While you work on it, `vexc --quick main.vex` [compiles it sooner](#compile-a-pr
 The extension in [editors/vscode](editors/vscode) brings:
 
 - highlighting;
-- every error as you type, underlined in the code and listed in the Problems panel, even before saving;
+- every error as you type, underlined in the code and listed in the Problems panel, even before saving. A click on its [name](#error-messages) opens the documentation about it;
 - [autocomplete](#autocomplete): what can come next, and the import it needs;
 - [hover](#hover): what a name is, with its documentation, when the mouse is over it;
 - [going to a declaration](#going-to-a-declaration): from a name to the line that declares it;
@@ -494,6 +494,7 @@ return match await Output.log(message = "Hello world") {
 ### Commands
 
 - [Compile a program](#compile-a-program)
+- [Error messages](#error-messages)
 - [Run a program](#run-a-program)
 - [Format a program](#format-a-program)
 - [List todos](#list-todos)
@@ -560,14 +561,37 @@ A program that opens a [Sqlite](STANDARD_LIBRARY.md#sqlite) needs SQLite 3.39 or
 The SQLite of Ubuntu 22.04 is too old.
 
 > [!NOTE]
-> When a program does not compile, `vexc` lists every error it finds, each with its file, line and column, then how many there are. A mistyped name comes with the closest one that exists, like `Output has no function "lgo". Did you mean 'log'?`
->
-> When some code cannot be read as Vex, like a call without its `)`, `vexc` lists every syntax error of the program and of the files it imports, 20 for each file at most. Types are checked once there are none left: a function that cannot be read would give wrong errors everywhere it is called.
->
-> When an import is missing, `vexc` lists it with the types that exist nowhere, in every file of the program. The other errors about types come once every import is there.
-
-> [!NOTE]
 > An `--os` option is planned, to compile a program for a given system, such as `--os linux`.
+
+#### Error messages
+
+When a program does not compile, `vexc` lists every error it finds, then how many there are. Each one says where it is, its name, what is wrong, and where this documentation explains it:
+
+```text
+main.vex:12:27
+error: missing_arm
+message: This match is not exhaustive, because Boolean.False is missing.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
+
+main.vex:16:20
+error: unknown_function
+message: Output has no function "lgo". Did you mean 'log'? It has Output.log(message = <String>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#output
+
+2 errors.
+```
+
+- **The name** is for a kind of mistake, so the errors that are corrected the same way share one. It does not change from one version of Vex to the next, even when the message does, so you can search for it. Here are [all the names](spec/0035-named-errors.md#the-names), and when each one comes.
+- **The message** is about your code. A mistyped name comes with the closest one that exists. Code to write takes its own lines, after 4 spaces.
+- **The link** leads to the section about what is built in, when the error is about it, like `Output` above. An error that no section explains, like a missing `)`, has no link.
+
+Only `error:`, `message:` and `documentation:` start a line with a word and a colon: the sentences of a message have none.
+
+In [VS Code](#visual-studio-code) and in the [playground](https://khalyomede.github.io/vex/playground/), the name is the link.
+
+When some code cannot be read as Vex, like a call without its `)`, `vexc` lists every syntax error of the program and of the files it imports, 20 for each file at most. Types are checked once there are none left: a function that cannot be read would give wrong errors everywhere it is called.
+
+When an import is missing, `vexc` lists it with the types that exist nowhere, in every file of the program. The other errors about types come once every import is there.
 
 #### Run a program
 
@@ -607,10 +631,12 @@ A file is replaced only once its new text is whole on the disk, so a full disk d
 
 <!-- skip -->
 ```
-main.vex:4:1
-This file is not formatted: vexc --format main.vex rewrites it.
-This line would read:
-variable count: Integer = 3
+main.vex:5:1
+error: not_formatted
+message: This file is not formatted. Run vexc --format main.vex to rewrite it.
+This line would read
+    variable count: Integer = 3
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
 ```
 
 The layout, in short:
@@ -3658,9 +3684,11 @@ variable only: List<String> = library.find(text = "Dune", exact = Boolean.True)
 A default is a value that the call does not show. So the [VS Code extension](#visual-studio-code) shows it in gray at the end of the call, while you hold `Ctrl+Option` on macOS or `Ctrl+Alt` elsewhere, and the message about a missing argument says what can be left out:
 
 ```text
-main.vex:21:16
-The call to "Page" is missing the argument "number".
-Only what has a default can be left out: size = 20.
+main.vex:10:24
+error: missing_argument
+message: The call to "Page" is missing the argument "number".
+Only what has a default can be left out, which is size = 20.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 ```
 
 Three places take none, since who calls only sees a type, and could not tell which default is used: a function in a [contract](#contracts), the type of a [function in a field or a parameter](#functions-in-fields), and an [anonymous function](#anonymous-functions). A type that keeps a contract can give some to its own functions, for the calls made on the type itself.
@@ -6187,31 +6215,30 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 18. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
 19. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
 20. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-21. [ ] [Named errors](spec/0035-named-errors.md): like `error: missing_match`
-22. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line, then of the whole run
-23. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-24. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-25. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-26. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-27. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-28. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-29. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-30. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-31. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-32. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-33. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-34. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-35. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-36. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
-37. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-38. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-39. [ ] [JSON Lines](spec/0055-json-lines.md)
-40. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-41. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-42. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-43. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-44. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-45. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-46. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+21. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line, then of the whole run
+22. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+23. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+24. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+25. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+26. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+27. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+28. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+29. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+30. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+31. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+32. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+33. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+34. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+35. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
+36. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+37. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+38. [ ] [JSON Lines](spec/0055-json-lines.md)
+39. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+40. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+41. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+42. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+43. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+44. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+45. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

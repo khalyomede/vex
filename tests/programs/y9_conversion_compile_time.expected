@@ -1,4 +1,6 @@
 y9_conversion_compile_time.vex:26:21
-Age(...) always fails with these values, with NotAnAgeError:
-An age is written with digits.
+error: invalid_value
+message: Age(...) always fails with these values, with NotAnAgeError, which says
+    An age is written with digits.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

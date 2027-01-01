@@ -1,24 +1,38 @@
 errors_several.vex:16:12
-Expected String, but this is Integer.
+error: type_mismatch
+message: Expected String, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 errors_several.vex:20:39
-Unknown type 'Carrier'.
+error: unknown_type
+message: Unknown type 'Carrier'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 errors_several.vex:27:1
-The function "double" must end with a return.
+error: missing_return
+message: The function "double" must end with a return.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#yield-and-return
 
 errors_several.vex:32:27
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 errors_several.vex:36:17
-Unknown type 'Price'.
+error: unknown_type
+message: Unknown type 'Price'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 errors_several.vex:38:10
-"shipped" is never read, so its error would be lost. Handle it with 'match'.
-An arm with nothing to do gives Nothing: Result.Error -> Nothing
+error: unread_result
+message: "shipped" is never read, so its error would be lost. Handle it with 'match'.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 errors_several.vex:41:1
-This call is async and is never awaited, so it never runs. Add 'await' before it.
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 7 errors.
 (does not compile)

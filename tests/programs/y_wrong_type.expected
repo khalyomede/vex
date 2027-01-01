@@ -1,3 +1,5 @@
 y_wrong_type.vex:10:15
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 (does not compile)

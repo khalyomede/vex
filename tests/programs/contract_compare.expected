@@ -1,3 +1,5 @@
 contract_compare.vex:24:12
-Values of the contract Shape cannot be compared: two of them can be of different types.
+error: not_comparable
+message: Values of the contract Shape cannot be compared, because two of them can be of different types.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#equality
 (does not compile)

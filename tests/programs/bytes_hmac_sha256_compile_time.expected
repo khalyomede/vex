@@ -1,4 +1,6 @@
 bytes_hmac_sha256_compile_time.vex:32:27
-Signed(...) always fails with these values, with ForgedError:
-The signature is b2bd77ba63f65f8a622f0e248cbe069c04d8116d4eecf5f72860304f3be3e55c
+error: invalid_value
+message: Signed(...) always fails with these values, with ForgedError, which says
+    The signature is b2bd77ba63f65f8a622f0e248cbe069c04d8116d4eecf5f72860304f3be3e55c
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

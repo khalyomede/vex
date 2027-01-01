@@ -1,8 +1,12 @@
 doc_quote.vex:7:29
-This doc ends at the " just before, since a text on one line cannot hold one. Write another sign there, like '.
+error: invalid_doc
+message: This doc ends at the " just before, since a text on one line cannot hold one. Write another sign there, like '.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 doc_quote.vex:10:56
-This doc ends at the " just before, since a text on one line cannot hold one. Write another sign there, like '.
+error: invalid_doc
+message: This doc ends at the " just before, since a text on one line cannot hold one. Write another sign there, like '.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#documenting-your-code
 
 2 errors.
 (does not compile)

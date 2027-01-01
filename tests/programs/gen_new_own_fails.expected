@@ -1,4 +1,6 @@
 gen_new_own_fails.vex:30:27
-Label(...) always fails with these values, with TooManyError:
-2 are too many.
+error: invalid_value
+message: Label(...) always fails with these values, with TooManyError, which says
+    2 are too many.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

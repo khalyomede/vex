@@ -1,73 +1,117 @@
 sqlite_misused.vex:29:31
-Odd cannot be a row: its field "words" is a List<String>.
+error: not_in_sql
+message: Odd cannot be a row, because its field "words" is a List<String>.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sqlite_misused.vex:31:25
-Sqlite is not built from fields. Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory().
+error: wrong_construction
+message: Sqlite is not built from fields. Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
 
 sqlite_misused.vex:32:80
-Expected Path, but this is String.
+error: type_mismatch
+message: Expected Path, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 sqlite_misused.vex:33:57
-This call is async and is never awaited, so it never runs. Add 'await' before it.
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 sqlite_misused.vex:34:32
-Expected Sqlite, but this is Result<Sqlite, SqliteOpenError>: it can fail.
+error: type_mismatch
+message: Expected Sqlite, but this is Result<Sqlite, SqliteOpenError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
 
 sqlite_misused.vex:35:32
-Sqlite has no function "memory". Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory().
+error: unknown_function
+message: Sqlite has no function "memory". Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
 
 sqlite_misused.vex:36:25
-A Sqlite has no fields to read.
+error: unknown_field
+message: A Sqlite has no fields to read.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
 
 sqlite_misused.vex:37:28
-"good" is a Sqlite, which cannot go inside "${...}".
+error: not_in_text
+message: "good" is a Sqlite, which cannot go inside "${...}".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 sqlite_misused.vex:38:25
-Sqlite has no JSON form.
+error: not_in_json
+message: Sqlite has no JSON form.
 JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 sqlite_misused.vex:39:26
-Sqlite cannot be compared, because it can hold a database, which cannot be compared.
+error: not_comparable
+message: Sqlite cannot be compared, because it can hold a database, which cannot be compared.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#equality
 
 sqlite_misused.vex:40:36
-The call to "good.query" is missing the argument "within".
+error: missing_argument
+message: The call to "good.query" is missing the argument "within".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#query-sqlite
 
 sqlite_misused.vex:41:77
-"good.query" has no argument named "columns". Its arguments are: query, within.
+error: unknown_argument
+message: "good.query" has no argument named "columns". Its arguments are query, within.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#query-sqlite
 
 sqlite_misused.vex:42:30
-Expected Integer, but this is Result<List<Word>, SqliteQueryError>.
+error: type_mismatch
+message: Expected Integer, but this is Result<List<Word>, SqliteQueryError>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 sqlite_misused.vex:43:68
-Odd cannot be a row: its field "words" is a List<String>.
+error: not_in_sql
+message: Odd cannot be a row, because its field "words" is a List<String>.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sqlite_misused.vex:44:62
-Expected SqlChange<...>, but this is SqlQuery<Word>.
+error: type_mismatch
+message: Expected SqlChange<...>, but this is SqlQuery<Word>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlchange
 
 sqlite_misused.vex:45:37
-SqliteTransaction is not built from fields. A database gives one to the function of its transaction: database.transaction(within = ..., with = ...).
+error: wrong_construction
+message: SqliteTransaction is not built from fields. A database gives one to the function of its transaction, with database.transaction(within = ..., with = ...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlitetransaction
 
 sqlite_misused.vex:47:83
-Expected async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError>, but its parameter "transaction" is PostgreSqlTransaction, not SqliteTransaction.
+error: type_mismatch
+message: Expected "async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError>", but its parameter "transaction" is PostgreSqlTransaction, not SqliteTransaction.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#anonymous-functions
 
 sqlite_misused.vex:51:28
-Expected Integer, but this is Result<Integer, SqliteTransactionError>: it can fail.
+error: type_mismatch
+message: Expected Integer, but this is Result<Integer, SqliteTransactionError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 sqlite_misused.vex:52:31
-A SqliteTransaction has no fields to read.
+error: unknown_field
+message: A SqliteTransaction has no fields to read.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlitetransaction
 
 sqlite_misused.vex:53:38
-A SqliteTransaction has no function "commit_all". It has: execute(), query().
+error: unknown_function
+message: A SqliteTransaction has no function "commit_all". It has execute(), query().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlitetransaction
 
 sqlite_misused.vex:58:28
-A Path has no function "open_sqlite". It has: join(part = <String>), equals(value = <Path>), to_string().
+error: unknown_function
+message: A Path has no function "open_sqlite". It has join(part = <String>), equals(value = <Path>), to_string().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 sqlite_misused.vex:59:22
-Unknown type 'SqliteFile'.
+error: unknown_type
+message: Unknown type 'SqliteFile'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 22 errors.
 (does not compile)

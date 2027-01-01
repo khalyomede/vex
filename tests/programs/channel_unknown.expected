@@ -1,8 +1,12 @@
 channel_unknown.vex:10:1
-A Channel has no function "close". It has: receive(within = ...), to wait for the next value, and sender(), to give others a Sender.
+error: unknown_function
+message: A Channel has no function "close". It has receive(within = ...), to wait for the next value, and sender(), to give others a Sender.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#channel
 
 channel_unknown.vex:11:1
-A Sender has no function "receive". It has: send(value = ..., within = ...).
+error: unknown_function
+message: A Sender has no function "receive". It has send(value = ..., within = ...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sender
 
 2 errors.
 (does not compile)

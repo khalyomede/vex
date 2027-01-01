@@ -1,4 +1,6 @@
 bytes_from_variable.vex:8:38
-Bytes(value = ...) takes a list written in the code, like Bytes(value = [104, 105]).
-To make bytes from a List<Integer>, write: Bytes.from_integers(integers = numbers), which gives a Result.
+error: not_written_in_code
+message: Bytes(value = ...) takes a list written in the code, like Bytes(value = [104, 105]).
+To make bytes from a List<Integer>, write Bytes.from_integers(integers = numbers), which gives a Result.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 (does not compile)

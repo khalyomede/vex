@@ -1,4 +1,6 @@
 y9_conversion_unhandled.vex:7:23
-Expected Integer, but this is Result<Integer, ConversionError>: it can fail.
+error: type_mismatch
+message: Expected Integer, but this is Result<Integer, ConversionError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 (does not compile)

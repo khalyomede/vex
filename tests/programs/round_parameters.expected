@@ -1,50 +1,74 @@
 round_parameters.vex:23:34
-Nothing reads "order": it is only given to "again_only" again, so its error would be lost.
+error: unread_result
+message: Nothing reads "order", as it is only given to "again_only" again, so its error would be lost.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 round_parameters.vex:30:30
-Nothing reads "order": it is only given to "copied" again, so its error would be lost.
+error: unread_result
+message: Nothing reads "order", as it is only given to "copied" again, so its error would be lost.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 round_parameters.vex:39:30
-Nothing reads "order": it is only given to "middle" again, so its error would be lost.
+error: unread_result
+message: Nothing reads "order", as it is only given to "middle" again, so its error would be lost.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 round_parameters.vex:46:27
-Nothing reads "order": it is only given to "other", so its error would be lost.
+error: unread_result
+message: Nothing reads "order", as it is only given to "other", so its error would be lost.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 round_parameters.vex:53:29
-Nothing reads "order": it is only given to "one", so its error would be lost.
+error: unread_result
+message: Nothing reads "order", as it is only given to "one", so its error would be lost.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 round_parameters.vex:60:33
-Nothing reads "orders": it is only given to "collected" again, so the errors it holds would be lost.
+error: unread_result
+message: Nothing reads "orders", as it is only given to "collected" again, so the errors it holds would be lost.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 round_parameters.vex:67:31
-Nothing reads "orders": it is only given to "by_name" again, so nothing handles what may be absent in it.
+error: unread_maybe
+message: Nothing reads "orders", as it is only given to "by_name" again, so nothing handles what may be absent in it.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 round_parameters.vex:74:34
-Nothing reads "discount": it is only given to "slow" again, so nothing handles its absence.
+error: unread_maybe
+message: Nothing reads "discount", as it is only given to "slow" again, so nothing handles its absence.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 round_parameters.vex:81:36
-Nothing reads "discount": it is only given to "Shop.opened" again, so nothing handles its absence.
+error: unread_maybe
+message: Nothing reads "discount", as it is only given to "Shop.opened" again, so nothing handles its absence.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 round_parameters.vex:89:34
-Nothing reads "value": it is only given to "generic" again, and T can stand for a Result, whose error would be lost.
+error: unread_result
+message: Nothing reads "value", as it is only given to "generic" again, and T can stand for a Result, whose error would be lost.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 round_parameters.vex:96:29
-Nothing reads "other": it is only given to "same" again, and T can stand for a Maybe, whose absence would be lost.
+error: unread_maybe
+message: Nothing reads "other", as it is only given to "same" again, and T can stand for a Maybe, whose absence would be lost.
 Read it, or remove this parameter.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 round_parameters.vex:112:37
-Nothing reads "discount": it is only given to "text" again, so nothing handles its absence.
+error: unread_maybe
+message: Nothing reads "discount", as it is only given to "text" again, so nothing handles its absence.
 Read it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 12 errors.
 (does not compile)

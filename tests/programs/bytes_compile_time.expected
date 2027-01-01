@@ -1,4 +1,6 @@
 bytes_compile_time.vex:39:25
-Archive(...) always fails with these values, with MagicError:
-1347093252 does not start a ZIP file
+error: invalid_value
+message: Archive(...) always fails with these values, with MagicError, which says
+    1347093252 does not start a ZIP file
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

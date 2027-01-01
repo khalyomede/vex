@@ -1,3 +1,5 @@
 mls_after_open.vex:5:28
-A multi-line text starts on the next line: write nothing after its opening """.
+error: invalid_text
+message: A multi-line text starts on the next line, so write nothing after its opening """.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 (does not compile)

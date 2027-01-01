@@ -1,4 +1,6 @@
 y5_equals_at_compile_time.vex:48:23
-Badge(...) always fails with these values, with SameShapeError:
-A badge cannot be a dot.
+error: invalid_value
+message: Badge(...) always fails with these values, with SameShapeError, which says
+    A badge cannot be a dot.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

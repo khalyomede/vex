@@ -1,3 +1,5 @@
 todo_empty.vex:3:1
-This todo says nothing. Write what is left to do, like: // @todo Handle refunds
+error: invalid_todo
+message: This todo says nothing. Write what is left to do, like // @todo Handle refunds
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#todos
 (does not compile)

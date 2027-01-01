@@ -1,3 +1,5 @@
 symbol_string_literal.vex:5:27
-Expected Symbol, but this is a String. Texts are never converted: write Symbol(value = "é")
+error: type_mismatch
+message: Expected Symbol, but this is a String. Texts are never converted, so write Symbol(value = "é")
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#symbol
 (does not compile)

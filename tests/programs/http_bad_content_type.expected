@@ -1,3 +1,5 @@
 http_bad_content_type.vex:22:96
-"not a type" is not a content type: write a type and a subtype like "image/png", then any parameters after a ";".
+error: invalid_value
+message: "not a type" is not a content type. Write a type and a subtype like "image/png", then any parameters after a ";".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httpresponse
 (does not compile)

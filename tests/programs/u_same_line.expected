@@ -1,7 +1,9 @@
 u_same_line.vex:4:18
-Union members are written one per line:
-union AppError {
-    FirstType
-    SecondType
-}
+error: not_one_per_line
+message: Union members are written one per line, like
+    union AppError {
+        FirstType
+        SecondType
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
 (does not compile)

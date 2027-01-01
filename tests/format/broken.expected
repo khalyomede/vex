@@ -1,9 +1,11 @@
 main.vex:3:15
-Union members are written one per line:
-union Color {
-    FirstType
-    SecondType
-}
+error: not_one_per_line
+message: Union members are written one per line, like
+    union Color {
+        FirstType
+        SecondType
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
 exit 1
 == ./main.vex
 platform console

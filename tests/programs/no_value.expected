@@ -1,4 +1,7 @@
 no_value.vex:3:10
-The variable "a" has no value. Variables are immutable, so it can never receive one later.
-Give it a value at declaration: variable a: Integer = ...
+error: syntax_error
+message: The variable "a" has no value. Variables are immutable, so it can never receive one later.
+Give it a value at declaration, like
+    variable a: Integer = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

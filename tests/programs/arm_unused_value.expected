@@ -1,20 +1,32 @@
 arm_unused_value.vex:20:19
-"half" is never used in this arm. Leave it out: Result.Ok -> ...
+error: unused_name
+message: "half" is never used in this arm. Leave it out, and write Result.Ok -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 arm_unused_value.vex:25:22
-"error" is never used in this arm. Leave it out: Result.Error -> ...
+error: unused_name
+message: "error" is never used in this arm. Leave it out, and write Result.Error -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 arm_unused_value.vex:32:18
-"value" is never used in this arm. Leave it out: Result.Error -> ...
+error: unused_name
+message: "value" is never used in this arm. Leave it out, and write Result.Error -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 arm_unused_value.vex:36:16
-"number" is never used in this arm. Leave it out: Maybe.Some -> ...
+error: unused_name
+message: "number" is never used in this arm. Leave it out, and write Maybe.Some -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 
 arm_unused_value.vex:40:27
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 arm_unused_value.vex:62:32
-There is no variable named "totl". Did you mean 'total'?
+error: unknown_name
+message: There is no variable named "totl". Did you mean 'total'?
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 6 errors.
 (does not compile)

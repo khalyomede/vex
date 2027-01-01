@@ -1,3 +1,5 @@
 y3_missing_arm.vex:10:8
-This match is not exhaustive: Light.Green is missing.
+error: missing_arm
+message: This match is not exhaustive, because Light.Green is missing.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

@@ -1,5 +1,8 @@
 spawn_in_match.vex:13:21
-spawn starts a task that must be awaited in this function, so it is the whole value of a variable:
-variable page: Task<...> = spawn ..., an item of a list in a variable: variable pages: List<Task<...>> = [spawn ..., spawn ...],
-or what the function given to map returns, to spawn a task for each item.
+error: wrong_spawn
+message: spawn starts a task that must be awaited in this function, so it is the whole value of a variable, or an item of a list in a variable, like
+    variable page: Task<...> = spawn ...
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+It can also be what the function given to map returns, to spawn a task for each item.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 (does not compile)

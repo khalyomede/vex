@@ -1,4 +1,6 @@
 decimal_compile_time.vex:38:26
-Split(...) always fails with these values, with UnevenSplitError:
-A bill is split into equal parts, to the cent.
+error: invalid_value
+message: Split(...) always fails with these values, with UnevenSplitError, which says
+    A bill is split into equal parts, to the cent.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

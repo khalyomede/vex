@@ -1,3 +1,5 @@
 quantity_unknown_unit.vex:6:55
-'DurationUnit.Days' does not exist. The variants of DurationUnit are: Microseconds, Milliseconds, Seconds, Minutes, Hours.
+error: unknown_variant
+message: 'DurationUnit.Days' does not exist. The variants of DurationUnit are Microseconds, Milliseconds, Seconds, Minutes, Hours.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#durationunit
 (does not compile)

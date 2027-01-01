@@ -1,8 +1,12 @@
 date_keys.vex:10:20
-The values of a Set are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Date.
+error: not_a_key
+message: The values of a Set are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Date.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 
 date_keys.vex:11:21
-The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Date.
+error: not_a_key
+message: The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Date.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 
 2 errors.
 (does not compile)

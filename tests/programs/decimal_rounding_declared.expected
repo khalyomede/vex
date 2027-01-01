@@ -1,3 +1,5 @@
 decimal_rounding_declared.vex:3:12
-'Rounding' is a built-in type, so an enumerable cannot use that name.
+error: name_taken
+message: 'Rounding' is a built-in type, so an enumerable cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

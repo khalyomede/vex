@@ -1,11 +1,17 @@
 app/Place.vex:25:25
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 app/Place.vex:26:26
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 main.vex:25:22
-Write the type of "error", like a variable's: Result.Error(error: PlaceError) ->
+error: missing_type
+message: Write the type of "error", like a variable's, as Result.Error(error: PlaceError) ->
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 3 errors.
 (does not compile)

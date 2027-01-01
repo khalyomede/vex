@@ -1,4 +1,6 @@
 todo_lookalike_upper.vex:3:1
-Write a todo as "// @todo" followed by what is left to do, so it is never missed:
-// @todo handle refunds
+error: invalid_todo
+message: Write a todo as "// @todo" followed by what is left to do, so that it is never missed, like
+    // @todo handle refunds
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#todos
 (does not compile)

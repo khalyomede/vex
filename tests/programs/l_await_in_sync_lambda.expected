@@ -1,3 +1,5 @@
 l_await_in_sync_lambda.vex:11:9
-'await' can only be used inside an async function. Declare it: async function (...)
+error: wrong_await
+message: 'await' can only be used inside an async function. Declare it as async function (...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 (does not compile)

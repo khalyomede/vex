@@ -1,3 +1,5 @@
 quantity_field_form.vex:6:28
-Duration checks its values, so build it with Duration(...), like Duration(value = 10, unit = DurationUnit.Seconds).
+error: wrong_construction
+message: Duration checks its values, so build it with Duration(...), like Duration(value = 10, unit = DurationUnit.Seconds).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 (does not compile)

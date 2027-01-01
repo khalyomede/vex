@@ -1,3 +1,5 @@
 decimal_float_literal.vex:5:27
-Expected Decimal, but this is a Float. Numbers are never converted: write Decimal(value = 2.50)
+error: type_mismatch
+message: Expected Decimal, but this is a Float. Numbers are never converted, so write Decimal(value = 2.50)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#decimal
 (does not compile)

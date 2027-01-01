@@ -1,3 +1,5 @@
 t_ctor_async.vex:9:20
-Age.new cannot be async: a constructor must be able to run at compile time.
+error: wrong_async
+message: Age.new cannot be async, because a constructor must be able to run at compile time.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 (does not compile)

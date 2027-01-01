@@ -1,3 +1,5 @@
 random_integer_wrong_type.vex:8:89
-Expected Integer, but this is Float.
+error: type_mismatch
+message: Expected Integer, but this is Float.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 (does not compile)

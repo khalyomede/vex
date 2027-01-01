@@ -1,20 +1,32 @@
 files_bytes_misused.vex:13:88
-Expected Bytes, but this is String.
+error: type_mismatch
+message: Expected Bytes, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 files_bytes_misused.vex:14:80
-Expected String, but this is Bytes.
+error: type_mismatch
+message: Expected String, but this is Bytes.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 files_bytes_misused.vex:15:85
-Expected Bytes, but this is List<Integer>.
+error: type_mismatch
+message: Expected Bytes, but this is List<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#bytes
 
 files_bytes_misused.vex:16:85
-"file.overwrite_from_bytes" has no argument named "content". Its arguments are: bytes.
+error: unknown_argument
+message: "file.overwrite_from_bytes" has no argument named "content". Its arguments are bytes.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#overwrite_from_bytes-file
 
 files_bytes_misused.vex:17:58
-A File has no function "create_bytes". It has: path(), content(), bytes(), create(content = <String>), create_from_bytes(bytes = <Bytes>), overwrite(content = <String>), overwrite_from_bytes(bytes = <Bytes>), append(content = <String>), append_bytes(bytes = <Bytes>), exists(), copy(to = <File>), move(to = <File>), size(), delete(), lines(), writer().
+error: unknown_function
+message: A File has no function "create_bytes". It has path(), content(), bytes(), create(content = <String>), create_from_bytes(bytes = <Bytes>), overwrite(content = <String>), overwrite_from_bytes(bytes = <Bytes>), append(content = <String>), append_bytes(bytes = <Bytes>), exists(), copy(to = <File>), move(to = <File>), size(), delete(), lines(), writer().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#file
 
 files_bytes_misused.vex:18:53
-This call is async and is never awaited, so it never runs. Add 'await' before it.
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 6 errors.
 (does not compile)

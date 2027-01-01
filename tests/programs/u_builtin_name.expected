@@ -1,3 +1,5 @@
 u_builtin_name.vex:5:7
-'OutputError' is a built-in type, so a union cannot use that name.
+error: name_taken
+message: 'OutputError' is a built-in type, so a union cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

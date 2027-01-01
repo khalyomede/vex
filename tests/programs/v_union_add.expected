@@ -1,3 +1,5 @@
 v_union_add.vex:34:5
-Unknown type 'OutputErrorX'. Did you mean 'OutputError'?
+error: unknown_type
+message: Unknown type 'OutputErrorX'. Did you mean 'OutputError'?
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 (does not compile)

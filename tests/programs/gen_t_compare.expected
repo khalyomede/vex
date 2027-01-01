@@ -1,4 +1,6 @@
 gen_t_compare.vex:11:12
-Page<T> cannot be compared: T stands for any type, and some types cannot be compared.
+error: not_comparable
+message: Page<T> cannot be compared, because T stands for any type, and some types cannot be compared.
 Constraints on type parameters, to say what T must allow, come later.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#equality
 (does not compile)

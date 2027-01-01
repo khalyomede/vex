@@ -1,3 +1,4 @@
 syntax_parenthesis.vex:11:5
-Expected ',' but found the name 'return'.
+error: syntax_error
+message: Expected ',' but found the name 'return'.
 (does not compile)

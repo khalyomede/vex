@@ -1,4 +1,6 @@
 again_missing_arm.vex:12:25
-This last step calls the function "down" again, so the function is a loop. Say so: make the arm a block that leaves with again, like:
-... -> { return again ... }
+error: missing_again
+message: This last step calls the function "down" again, so the function is a loop. Say so, and make the arm a block that leaves with again, like
+    ... -> { return again ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#repeating
 (does not compile)

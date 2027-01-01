@@ -1,3 +1,5 @@
 map_key_entry.vex:7:41
-Expected String, but this is List<Integer>.
+error: type_mismatch
+message: Expected String, but this is List<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 (does not compile)

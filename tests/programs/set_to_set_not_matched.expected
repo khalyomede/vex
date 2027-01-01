@@ -1,4 +1,6 @@
 set_to_set_not_matched.vex:6:30
-Expected Set<String>, but this is Result<Set<String>, DuplicateValueError>: it can fail.
+error: type_mismatch
+message: Expected Set<String>, but this is Result<Set<String>, DuplicateValueError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#set
 (does not compile)

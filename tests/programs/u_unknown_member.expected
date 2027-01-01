@@ -1,7 +1,9 @@
 u_unknown_member.vex:7:5
-Unknown type 'NetworkError'. Did you mean 'NetworkDownError'? To group errors, declare:
-union NetworkError {
-    OutputError
-    OverflowError
-}
+error: unknown_type
+message: Unknown type 'NetworkError'. Did you mean 'NetworkDownError'? To group errors, declare
+    union NetworkError {
+        OutputError
+        OverflowError
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 (does not compile)

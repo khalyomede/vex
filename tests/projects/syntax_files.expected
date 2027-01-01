@@ -1,17 +1,28 @@
 app/Book.vex:7:11
-The field "pages" needs a type. Write: pages: Type
+error: missing_type
+message: The field "pages" needs a type. Write
+    pages: Type
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 app/Book.vex:13:1
-Expected a name but found '}'.
+error: syntax_error
+message: Expected a name but found '}'.
 
 main.vex:3:17
-There is no file app/Absent.vex, so Absent cannot be imported from app.
+error: unknown_import
+message: There is no file app/Absent.vex, so Absent cannot be imported from app.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 
 main.vex:9:16
-A variable needs a type. Write: variable count: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 shapes/Circle.vex:11:12
-This text is never closed. Add a closing " on the same line.
+error: invalid_text
+message: This text is never closed. Add a closing " on the same line.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 5 errors.
 (does not compile)

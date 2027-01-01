@@ -1,4 +1,6 @@
 main.vex:15:33
-Longitude(...) always fails with these values, with OutOfBoundError:
-Longitude must be between -180 and 180 (200.0 provided).
+error: invalid_value
+message: Longitude(...) always fails with these values, with OutOfBoundError, which says
+    Longitude must be between -180 and 180 (200.0 provided).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

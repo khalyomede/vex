@@ -1,3 +1,5 @@
 map_literal_duplicate_decimal_key.vex:7:82
-The key Decimal(value = 2.50) is already in this map, at line 7.
+error: duplicate_key
+message: The key Decimal(value = 2.50) is already in this map, at line 7.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 (does not compile)

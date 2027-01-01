@@ -1,8 +1,12 @@
 input_wrong_use.vex:8:25
-Input has no function "read". Available: Input.line(), Input.lines().
+error: unknown_function
+message: Input has no function "read". It has Input.line(), Input.lines().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#input
 
 input_wrong_use.vex:9:30
-next is a function of InputReader values, so it is called on a value: input_reader.next(...).
+error: called_on_type
+message: next is a function of InputReader values, so it is called on a value, like input_reader.next(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#next-inputreader
 
 2 errors.
 (does not compile)

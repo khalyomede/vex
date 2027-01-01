@@ -1,81 +1,117 @@
 unread_counted.vex:36:10
-"written" is only counted, so the errors it holds would be lost.
+error: unread_result
+message: "written" is only counted, so the errors it holds would be lost.
 length() and is_empty() do not look at them. Look for one, for example with find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:44:10
-No value of "by_name" is read, so the errors it holds would be lost.
+error: unread_result
+message: No value of "by_name" is read, so the errors it holds would be lost.
 length(), is_empty(), keys() and has() do not look at them. Look for one, for example with values() and find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:46:10
-No value of "by_place" is read, so the errors it holds would be lost.
+error: unread_result
+message: No value of "by_place" is read, so the errors it holds would be lost.
 length(), is_empty(), keys() and has() do not look at them. Look for one, for example with values() and find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:49:10
-No value of "by_letter" is read, so nothing handles what may be absent in it.
+error: unread_maybe
+message: No value of "by_letter" is read, so nothing handles what may be absent in it.
 length(), is_empty(), keys() and has() do not look at its values. Look at them, for example with get.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_counted.vex:51:10
-No value of "locked" is read, so nothing handles what may be absent in it.
+error: unread_maybe
+message: No value of "locked" is read, so nothing handles what may be absent in it.
 length(), is_empty(), keys() and has() do not look at its values. Look at them, for example with get.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_counted.vex:53:10
-"hidden" is only counted, so the errors it holds would be lost.
+error: unread_result
+message: "hidden" is only counted, so the errors it holds would be lost.
 length() and is_empty() do not look at them. Look for one, for example with find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:55:10
-"sums" is only counted, so the errors it holds would be lost.
+error: unread_result
+message: "sums" is only counted, so the errors it holds would be lost.
 length() and is_empty() do not look at them. Look for one, for example with find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:62:10
-"ends" is only counted, so nothing handles what may be absent in it.
+error: unread_maybe
+message: "ends" is only counted, so nothing handles what may be absent in it.
 length() and is_empty() do not look at its items. Look at them, for example with find.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_counted.vex:67:10
-"more" is only counted, so the errors it holds would be lost.
+error: unread_result
+message: "more" is only counted, so the errors it holds would be lost.
 length() and is_empty() do not look at them. Look for one, for example with find, and match it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:71:29
-is_empty() does not look at the errors that this list may hold, so they would be lost.
-Keep this list in a variable, and read it, for example with find:
-variable results: List<Result<Integer, OverflowError>> = shop.sums()
+error: unread_result
+message: is_empty() does not look at the errors that this list may hold, so they would be lost.
+Keep this list in a variable, and read it, for example with find.
+    variable results: List<Result<Integer, OverflowError>> = shop.sums()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:72:30
-length() does not look at the errors that this list may hold, so they would be lost.
-Keep this list in a variable, and read it, for example with find:
-variable results: List<Result<Integer, OverflowError>> = shop.sums().append(...)
+error: unread_result
+message: length() does not look at the errors that this list may hold, so they would be lost.
+Keep this list in a variable, and read it, for example with find.
+    variable results: List<Result<Integer, OverflowError>> = shop.sums().append(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:73:34
-length() does not look at the errors that this list may hold, so they would be lost.
-Keep this list in a variable, and read it, for example with find:
-variable results: List<Result<Integer, OverflowError>> = ...
+error: unread_result
+message: length() does not look at the errors that this list may hold, so they would be lost.
+Keep this list in a variable, and read it, for example with find.
+    variable results: List<Result<Integer, OverflowError>> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:75:28
-length() does not look at the items of this list, so nothing handles what may be absent in it.
-Keep this list in a variable, and read it, for example with find:
-variable results: List<Maybe<String>> = names.map(...)
+error: unread_maybe
+message: length() does not look at the items of this list, so nothing handles what may be absent in it.
+Keep this list in a variable, and read it, for example with find.
+    variable results: List<Maybe<String>> = names.map(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-values-maybe
 
 unread_counted.vex:80:27
-is_empty() does not look at the errors that this map may hold, so they would be lost.
-Keep this map in a variable, and read what it holds:
-variable results: Map<String, Result<Integer, OverflowError>> = others.with(...)
+error: unread_result
+message: is_empty() does not look at the errors that this map may hold, so they would be lost.
+Keep this map in a variable, and read what it holds.
+    variable results: Map<String, Result<Integer, OverflowError>> = others.with(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:81:31
-keys() does not look at the errors that this map may hold, so they would be lost.
-Keep this map in a variable, and read what it holds:
-variable results: Map<String, Result<Integer, OverflowError>> = others.without(...)
+error: unread_result
+message: keys() does not look at the errors that this map may hold, so they would be lost.
+Keep this map in a variable, and read what it holds.
+    variable results: Map<String, Result<Integer, OverflowError>> = others.without(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:82:27
-has() does not look at the errors that this map may hold, so they would be lost.
-Keep this map in a variable, and read what it holds:
-variable results: Map<String, Result<Integer, OverflowError>> = others.with(...)
+error: unread_result
+message: has() does not look at the errors that this map may hold, so they would be lost.
+Keep this map in a variable, and read what it holds.
+    variable results: Map<String, Result<Integer, OverflowError>> = others.with(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:86:15
-"orders" is only counted in this arm, so the errors it holds would be lost. Look for one, for example with find:
-Result.Ok(orders: List<Result<Integer, OverflowError>>) -> ...
+error: unread_result
+message: "orders" is only counted in this arm, so the errors it holds would be lost. Look for one, for example with find, like
+    Result.Ok(orders: List<Result<Integer, OverflowError>>) -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 unread_counted.vex:91:16
-No value of "numbers" is read in this arm, so the errors it holds would be lost. Read what it holds:
-Maybe.Some(numbers: Map<Integer, Result<Integer, OverflowError>>) -> ...
+error: unread_result
+message: No value of "numbers" is read in this arm, so the errors it holds would be lost. Read what it holds, like
+    Maybe.Some(numbers: Map<Integer, Result<Integer, OverflowError>>) -> ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 18 errors.
 (does not compile)

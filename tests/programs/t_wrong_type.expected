@@ -1,4 +1,6 @@
 t_wrong_type.vex:33:12
-Expected Longitude, but this is Result<Longitude, OutOfBoundError>: it can fail.
+error: type_mismatch
+message: Expected Longitude, but this is Result<Longitude, OutOfBoundError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 (does not compile)

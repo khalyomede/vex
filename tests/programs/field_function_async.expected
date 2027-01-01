@@ -1,3 +1,5 @@
 field_function_async.vex:13:65
-Expected function (clicks: Integer): Result<String, ConversionError>, but this function is async.
+error: type_mismatch
+message: Expected "function (clicks: Integer): Result<String, ConversionError>", but this function is async.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#anonymous-functions
 (does not compile)

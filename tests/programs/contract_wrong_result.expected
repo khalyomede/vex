@@ -1,6 +1,8 @@
 contract_wrong_result.vex:14:27
-Square implements Shape, which promises:
-name(): String
-but this function is:
-function (square: Square) name(): Integer
+error: wrong_contract_function
+message: Square implements Shape, which promises
+    name(): String
+but this function is
+    function (square: Square) name(): Integer
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

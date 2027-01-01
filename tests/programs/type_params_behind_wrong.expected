@@ -1,55 +1,83 @@
 type_params_behind_wrong.vex:81:45
-The compiler cannot tell what T stands for in this call to label.try_load. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to label.try_load. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 type_params_behind_wrong.vex:86:37
-The compiler cannot tell what T stands for in this call to label.try_none. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to label.try_none. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 type_params_behind_wrong.vex:91:36
-The compiler cannot tell what T stands for in this call to label.load. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to label.load. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 type_params_behind_wrong.vex:92:31
-Expected Integer, but this is List<...>.
+error: type_mismatch
+message: Expected Integer, but this is List<...>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 type_params_behind_wrong.vex:93:39
-Expected List<Integer>, but this is Task<List<Integer>>.
+error: type_mismatch
+message: Expected List<Integer>, but this is Task<List<Integer>>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 type_params_behind_wrong.vex:100:37
-Expected List<Integer>, but this is List<String>.
+error: type_mismatch
+message: Expected List<Integer>, but this is List<String>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 
 type_params_behind_wrong.vex:101:36
-Expected Maybe<Shape>, but this is Maybe<Circle>. Only a single value is given as its union.
+error: type_mismatch
+message: Expected Maybe<Shape>, but this is Maybe<Circle>. Only a single value is given as its union.
 Give this one the type Maybe<Shape> where it is made.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 
 type_params_behind_wrong.vex:102:64
-There is no variable named "nowhere".
+error: unknown_name
+message: There is no variable named "nowhere".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 type_params_behind_wrong.vex:103:101
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 type_params_behind_wrong.vex:110:49
-This call is async and is never awaited, so it never runs. Write: try await ...
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Write try await ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 type_params_behind_wrong.vex:111:47
-Only an async call can be awaited, but this is List<Integer>.
+error: wrong_await
+message: Only an async call can be awaited, but this is List<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 type_params_behind_wrong.vex:112:48
-spawn starts an async call as a task, which goes on while this function does, but this is List<Integer>.
+error: wrong_spawn
+message: spawn starts an async call as a task, which goes on while this function does, but this is List<Integer>.
 Call it directly, without spawn.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 
 type_params_behind_wrong.vex:113:40
-Only a Result can be tried, but this is Page<Integer>.
-Every argument is written in the code, so the compiler already checked this value: it cannot fail. Remove 'try'.
+error: wrong_try
+message: Only a Result can be tried, but this is Page<Integer>.
+Every argument is written in the code, so the compiler already checked this value, and it cannot fail. Remove 'try'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 
 type_params_behind_wrong.vex:120:35
-This 'try' can pass on LoadError, but the function "other_error" can only fail with OverflowError.
-Handle this error with 'match', or declare a union that holds both and return Result<..., OtherErrorError>:
-union OtherErrorError {
-    OverflowError
-    LoadError
-}
+error: wrong_try
+message: This 'try' can pass on LoadError, but the function "other_error" can only fail with OverflowError.
+Handle this error with 'match', or declare a union that holds both and return Result<..., OtherErrorError>, like
+    union OtherErrorError {
+        OverflowError
+        LoadError
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 
 14 errors.
 (does not compile)

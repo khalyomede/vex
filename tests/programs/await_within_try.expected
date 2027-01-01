@@ -1,4 +1,6 @@
 await_within_try.vex:33:31
-This try could leave the function before the task "page" is awaited, and its result would be lost.
+error: unawaited_task
+message: This try could leave the function before the task "page" is awaited, and its result would be lost.
 Match the error by hand here instead, or await it before.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 (does not compile)

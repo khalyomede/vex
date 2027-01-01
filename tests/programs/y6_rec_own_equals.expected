@@ -1,3 +1,5 @@
 y6_rec_own_equals.vex:10:23
-Size already has equals(value = <Size>): it compares the fields one by one.
+error: name_taken
+message: Size already has equals(value = <Size>), which compares the fields one by one.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

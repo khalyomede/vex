@@ -1,19 +1,29 @@
 gen_extend_unknown.vex:19:20
-U appears in no parameter of Label.new(), so no call can tell what it stands for.
+error: unused_type_parameter
+message: U appears in no parameter of Label.new(), so no call can tell what it stands for.
 Use it in a parameter, or remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 gen_extend_unknown.vex:23:28
-The compiler cannot tell what T stands for in this call to Integer.none_of. Give the value its type where it goes, like:
-variable name: Type<...> = ...
+error: unclear_type
+message: The compiler cannot tell what T stands for in this call to Integer.none_of. Give the value its type where it goes, like
+    variable name: Type<...> = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#choosing-the-type-of-a-function
 
 gen_extend_unknown.vex:25:35
-The call to "Integer.copies" is missing the argument "of".
+error: missing_argument
+message: The call to "Integer.copies" is missing the argument "of".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 gen_extend_unknown.vex:26:47
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 gen_extend_unknown.vex:27:42
-"Integer.copies" has no argument named "value". Its arguments are: of.
+error: unknown_argument
+message: "Integer.copies" has no argument named "value". Its arguments are of.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 5 errors.
 (does not compile)

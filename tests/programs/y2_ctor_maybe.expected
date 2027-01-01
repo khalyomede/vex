@@ -1,4 +1,6 @@
 y2_ctor_maybe.vex:26:22
-Name(...) always fails with these values, with EmptyNameError:
-A name cannot be empty.
+error: invalid_value
+message: Name(...) always fails with these values, with EmptyNameError, which says
+    A name cannot be empty.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

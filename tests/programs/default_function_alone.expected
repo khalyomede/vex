@@ -1,6 +1,8 @@
 default_function_alone.vex:5:10
-Every function belongs to a type. Make a the receiver of "add":
-function (a: Integer) add(b: Integer = 1): Integer { ... }
+error: free_function
+message: Every function belongs to a type. Make a the receiver of "add", like
+    function (a: Integer) add(b: Integer = 1): Integer { ... }
 and call it a.add(...).
-In a module, the functions of Integer go in their own file: Integer.vex.
+In a module, the functions of Integer go in their own file, Integer.vex.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

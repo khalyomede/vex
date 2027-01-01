@@ -1,14 +1,20 @@
 type_params_in_contract.vex:21:26
-Cat implements Namer, so name cannot have type parameters of its own: a call through Namer does not say what T is. Write:
-function (cat: Cat) name(): String { ... }
+error: generic_not_allowed
+message: Cat implements Namer, so name cannot have type parameters of its own, because a call through Namer does not say what T is. Write
+    function (cat: Cat) name(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 type_params_in_contract.vex:29:34
-Page implements Loader, so load cannot have type parameters of its own: a call through Loader does not say what T and U are. Write:
-async function (page: Page) load(times: Integer): String { ... }
+error: generic_not_allowed
+message: Page implements Loader, so load cannot have type parameters of its own, because a call through Loader does not say what T and U are. Write
+    async function (page: Page) load(times: Integer): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 type_params_in_contract.vex:38:30
-Level implements Namer, so name cannot have type parameters of its own: a call through Namer does not say what T is. Write:
-function (level: Level) name(): String { ... }
+error: generic_not_allowed
+message: Level implements Namer, so name cannot have type parameters of its own, because a call through Namer does not say what T is. Write
+    function (level: Level) name(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 3 errors.
 (does not compile)

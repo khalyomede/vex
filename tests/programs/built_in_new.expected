@@ -1,22 +1,32 @@
 built_in_new.vex:15:10
-WebSocketClose is built in: WebSocketClose(code = ..., reason = ...) builds it from its fields, and a program cannot change how.
+error: wrong_construction
+message: WebSocketClose is built in. WebSocketClose(code = ..., reason = ...) builds it from its fields, and a program cannot change how.
 Give this function another name, like function WebSocketClose.made(...), or hold the value in a type of yours, which can have its own new.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketclose
 
 built_in_new.vex:17:10
-WebSocketText is built in: WebSocketText(text = ...) builds it from its fields, and a program cannot change how.
+error: wrong_construction
+message: WebSocketText is built in. WebSocketText(text = ...) builds it from its fields, and a program cannot change how.
 Give this function another name, like function WebSocketText.made(...), or hold the value in a type of yours, which can have its own new.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websockettext
 
 built_in_new.vex:19:10
-WebSocketBytes is built in: WebSocketBytes(bytes = ...) builds it from its fields, and a program cannot change how.
+error: wrong_construction
+message: WebSocketBytes is built in. WebSocketBytes(bytes = ...) builds it from its fields, and a program cannot change how.
 Give this function another name, like function WebSocketBytes.made(...), or hold the value in a type of yours, which can have its own new.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketbytes
 
 built_in_new.vex:21:10
-WebSocketRequest is built in: WebSocketRequest(url = ..., max_message_size = ..., ping_every = ..., tls = ...) builds it from its fields, and a program cannot change how.
+error: wrong_construction
+message: WebSocketRequest is built in. WebSocketRequest(url = ..., max_message_size = ..., ping_every = ..., tls = ...) builds it from its fields, and a program cannot change how.
 Give this function another name, like function WebSocketRequest.made(...), or hold the value in a type of yours, which can have its own new.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketrequest
 
 built_in_new.vex:23:34
-WebSocketClose is built in: WebSocketClose(code = ..., reason = ...) builds it from its fields, and a program cannot change how.
+error: wrong_construction
+message: WebSocketClose is built in. WebSocketClose(code = ..., reason = ...) builds it from its fields, and a program cannot change how.
 Give this function another name, like function (close: WebSocketClose) made(...), or hold the value in a type of yours, which can have its own new.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocketclose
 
 5 errors.
 (does not compile)

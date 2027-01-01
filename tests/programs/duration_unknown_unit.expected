@@ -1,4 +1,6 @@
 duration_unknown_unit.vex:6:28
-Duration has no function "days". Make one with its value and its unit: Duration(value = 10, unit = DurationUnit.Seconds).
+error: unknown_function
+message: Duration has no function "days". Make one with its value and its unit, like Duration(value = 10, unit = DurationUnit.Seconds).
 The longest one is Duration.forever().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 (does not compile)

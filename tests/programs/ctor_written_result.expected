@@ -1,16 +1,22 @@
 ctor_written_result.vex:33:33
-Only a Result can be tried, but this is Price.
-Every argument is written in the code, so the compiler already checked this value: it cannot fail. Remove 'try'.
+error: wrong_try
+message: Only a Result can be tried, but this is Price.
+Every argument is written in the code, so the compiler already checked this value, and it cannot fail. Remove 'try'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
 
 ctor_written_result.vex:39:12
-Expected Result<Price, NegativePriceError>, but this is Price.
-Every argument is written in the code, so the compiler already checked this value: it cannot fail. Write the type Price, and use it without 'match' or 'try'.
-Where a Result is needed, write: Result.Ok(value = Price(...))
+error: type_mismatch
+message: Expected Result<Price, NegativePriceError>, but this is Price.
+Every argument is written in the code, so the compiler already checked this value, and it cannot fail. Write the type Price, and use it without 'match' or 'try'.
+Where a Result is needed, write Result.Ok(value = Price(...))
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 ctor_written_result.vex:42:53
-Expected Result<Price, NegativePriceError>, but this is Price.
-Every argument is written in the code, so the compiler already checked this value: it cannot fail. Write the type Price, and use it without 'match' or 'try'.
-Where a Result is needed, write: Result.Ok(value = Price(...))
+error: type_mismatch
+message: Expected Result<Price, NegativePriceError>, but this is Price.
+Every argument is written in the code, so the compiler already checked this value, and it cannot fail. Write the type Price, and use it without 'match' or 'try'.
+Where a Result is needed, write Result.Ok(value = Price(...))
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 3 errors.
 (does not compile)

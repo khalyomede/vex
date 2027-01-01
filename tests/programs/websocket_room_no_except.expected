@@ -1,3 +1,5 @@
 websocket_room_no_except.vex:7:7
-The call to "room.broadcast" is missing the argument "except".
+error: missing_argument
+message: The call to "room.broadcast" is missing the argument "except".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#broadcast-websocketroom
 (does not compile)

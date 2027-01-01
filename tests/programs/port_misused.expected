@@ -1,59 +1,95 @@
 port_misused.vex:24:12
-Expected Port, but this is Result<Port, InvalidPortError>: it can fail.
+error: type_mismatch
+message: Expected Port, but this is Result<Port, InvalidPortError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:28:12
-Expected Port, but this is an Integer. Port(value = number) checks it, and gives an error when it is not from 1 to 65535.
+error: type_mismatch
+message: Expected Port, but this is an Integer. Port(value = number) checks it, and gives an error when it is not from 1 to 65535.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:31:36
-0 is not a port: a port is from 1 to 65535.
+error: invalid_value
+message: 0 is not a port. A port is from 1 to 65535.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:32:37
--1 is not a port: a port is from 1 to 65535.
+error: invalid_value
+message: -1 is not a port. A port is from 1 to 65535.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:33:37
-65536 is not a port: a port is from 1 to 65535.
+error: invalid_value
+message: 65536 is not a port. A port is from 1 to 65535.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:34:54
-Expected Result<Port, InvalidPortError>, but this is Port.
-Every argument is a literal, so the compiler already checked this value: it cannot fail. Write the type Port.
+error: type_mismatch
+message: Expected Result<Port, InvalidPortError>, but this is Port.
+Every argument is a literal, so the compiler already checked this value, and it cannot fail. Write the type Port.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result
 
 port_misused.vex:35:25
-Port checks its values, so build it with Port(...), like Port(value = 8080).
+error: wrong_construction
+message: Port checks its values, so build it with Port(...), like Port(value = 8080).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:36:26
-The call to "Port" is missing the argument "value".
+error: missing_argument
+message: The call to "Port" is missing the argument "value".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:37:25
-Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 8080)
+error: type_mismatch
+message: Expected Port, but this is an Integer. Numbers are never converted, so write Port(value = 8080)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:38:28
-70000 is not a port: a port is from 1 to 65535.
+error: invalid_value
+message: 70000 is not a port. A port is from 1 to 65535.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:39:49
-Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 8080)
+error: type_mismatch
+message: Expected Port, but this is an Integer. Numbers are never converted, so write Port(value = 8080)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:40:33
-After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+error: invalid_url
+message: After its host, a URL may have ":" and a port from 1 to 65535, like "http://localhost:8080".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#url
 
 port_misused.vex:41:26
-Expected Integer, but this is Port.
+error: type_mismatch
+message: Expected Integer, but this is Port.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 port_misused.vex:42:29
-A Port has no function "is_less_than". It has: to_string(), equals(value = <Port>).
+error: unknown_function
+message: A Port has no function "is_less_than". It has to_string(), equals(value = <Port>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:43:24
-'Port.Https' does not exist: Port is not an enumerable, so it has no variants. Build one with Port(...).
+error: unknown_variant
+message: 'Port.Https' does not exist, because Port is not an enumerable, so it has no variants. Build one with Port(...).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:44:25
-Port has no function "https". Make one with its number: Port(value = 8080).
+error: unknown_function
+message: Port has no function "https". Make one with its number, like Port(value = 8080).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:45:62
-Expected Port, but this is an Integer. Numbers are never converted: write Port(value = 80)
+error: type_mismatch
+message: Expected Port, but this is an Integer. Numbers are never converted, so write Port(value = 80)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#port
 
 port_misused.vex:46:38
-Server cannot be a table: its field "port" is a Port.
+error: not_in_sql
+message: Server cannot be a table, because its field "port" is a Port.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 18 errors.
 (does not compile)

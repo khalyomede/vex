@@ -1,27 +1,41 @@
 http_request_misused.vex:14:63
-A request that follows redirects follows at least 1, so maximum cannot be 0.
+error: invalid_value
+message: A request that follows redirects follows at least 1, so maximum cannot be 0.
 Without with_redirects, it follows none.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#with_redirects-httprequest
 
 http_request_misused.vex:15:67
-maximum is a number written in the code, like with_redirects(maximum = 5):
-it says how many redirects are followed, one after the other, before giving up.
+error: not_written_in_code
+message: maximum is a number written in the code, like with_redirects(maximum = 5).
+It says how many redirects are followed, one after the other, before giving up.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#with_redirects-httprequest
 
 http_request_misused.vex:16:31
-The call to "request.with_redirects" is missing the argument "maximum".
+error: missing_argument
+message: The call to "request.with_redirects" is missing the argument "maximum".
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#with_redirects-httprequest
 
 http_request_misused.vex:19:124
-Expected Tls, but this is String.
+error: type_mismatch
+message: Expected Tls, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tls
 
 http_request_misused.vex:20:126
-Expected Tls, but this is Result<Tls, InvalidCertificateError>: it can fail.
+error: type_mismatch
+message: Expected Tls, but this is Result<Tls, InvalidCertificateError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tls
 
 http_request_misused.vex:23:34
-The call to "HttpRequest" is missing the argument "body".
-Only what has a default can be left out: tls = Tls.system().
+error: missing_argument
+message: The call to "HttpRequest" is missing the argument "body".
+Only what has a default can be left out, which is tls = Tls.system().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httprequest
 
 http_request_misused.vex:24:121
-"HttpRequest" has no argument named "certificates". Its arguments are: method, url, body, tls.
+error: unknown_argument
+message: "HttpRequest" has no argument named "certificates". Its arguments are method, url, body, tls.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#httprequest
 
 7 errors.
 (does not compile)

@@ -1,3 +1,5 @@
 b_too_small.vex:3:23
-This number does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).
+error: invalid_number
+message: This number does not fit in an Integer (from -9223372036854775808 to 9223372036854775807).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#integers
 (does not compile)

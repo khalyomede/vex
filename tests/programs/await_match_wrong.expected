@@ -1,24 +1,36 @@
 await_match_wrong.vex:23:25
-This last step calls the function "loop" again, so the function is a loop. Say so: make the arm a block that leaves with again, like:
-... -> { return again await ... }
+error: missing_again
+message: This last step calls the function "loop" again, so the function is a loop. Say so, and make the arm a block that leaves with again, like
+    ... -> { return again await ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#repeating
 
 await_match_wrong.vex:31:21
-Only an async call can be awaited, but this is String.
-The await before the match waits for what each arm gives. Write it only in the arms that need it: ... -> await ...
+error: wrong_await
+message: Only an async call can be awaited, but this is String.
+The await before the match waits for what each arm gives. Write it only in the arms that need it, like ... -> await ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 await_match_wrong.vex:38:15
-Only an async call can be awaited, but this is String.
-The await before the match waits for what each arm gives. Write it only in the arms that need it: ... -> await ...
+error: wrong_await
+message: Only an async call can be awaited, but this is String.
+The await before the match waits for what each arm gives. Write it only in the arms that need it, like ... -> await ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 await_match_wrong.vex:43:21
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 await_match_wrong.vex:44:22
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 await_match_wrong.vex:49:22
-Only an async call can be awaited, and Nothing is not one.
-The await before the match waits for what each arm gives. Write it only in the arms that need it: ... -> await ...
+error: wrong_await
+message: Only an async call can be awaited, and Nothing is not one.
+The await before the match waits for what each arm gives. Write it only in the arms that need it, like ... -> await ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 6 errors.
 (does not compile)

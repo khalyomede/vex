@@ -1,3 +1,5 @@
 websocket_size_zero.vex:11:77
-max_message_size is the size of the largest message, from 1 byte, so it cannot be 0.
+error: invalid_value
+message: max_message_size is the size of the largest message, from 1 byte, so it cannot be 0.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocket
 (does not compile)

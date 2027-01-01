@@ -1,6 +1,8 @@
 app/Longitude.vex:21:10
-Every function belongs to a type. Make n the receiver of "helper":
-function (n: Integer) helper(): Integer { ... }
+error: free_function
+message: Every function belongs to a type. Make n the receiver of "helper", like
+    function (n: Integer) helper(): Integer { ... }
 and call it n.helper(...).
-In a module, the functions of Integer go in their own file: Integer.vex.
+In a module, the functions of Integer go in their own file, Integer.vex.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

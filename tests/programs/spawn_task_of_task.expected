@@ -1,3 +1,5 @@
 spawn_task_of_task.vex:9:20
-A task gives a value, never another task.
+error: type_not_allowed
+message: A task gives a value, never another task.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#task
 (does not compile)

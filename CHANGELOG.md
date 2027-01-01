@@ -56,10 +56,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Redirects**, for a request that asks for them: `request.with_redirects(maximum = 5)`. When following one would change your request, or send a password or a cookie to another server, you get a `RedirectError` that says so.
 - **`each`**, to do something for each item of a list, like writing a line: `await lines.each(with = async function (line: String): Result<Nothing, OutputError> { ... })`. It stops at the first error and gives it back, so no error is lost. It replaces a loop with an index and `return again`.
 - **The index of the item**, in `map`, `filter`, `find`, `aggregate` and `each`: `names.map(with = function (name: String, index: Integer): String { ... })`. It comes last, is counted from 0, and a function that does not need it leaves it out.
+- **A name for each error, and a link to the documentation about it**: `error: missing_arm`, then the message, then the address of the section that explains it. A name does not change when the message does, so it can be searched for. In VS Code and in the playground, the name opens the section. [All the names](spec/0035-named-errors.md#the-names).
 - **The standard library has its own page**, [STANDARD_LIBRARY.md](STANDARD_LIBRARY.md), with the functions of every built-in type. It was the section "API" of the README, which was too long for GitHub to show its end.
 
 ### Changed
 
+- **The errors of `vexc` have another shape**: after the line `main.vex:7:8`, a line starts with `error:`, then one with `message:`, and most often a last one with `documentation:`. This only matters to a script that reads them. Many messages are also written another way, as their sentences have no colon any more.
 - **A module is its folder, and `app` is gone**: `geography/Longitude.vex` starts with `module geography` instead of `module app.geography`, and is imported with `from geography import Longitude`. A program has no `module` line any more, unless it is in a folder, like a test. A module can no longer be next to the program, nor in the folder of another module. To update a project:
   1. Move the modules that are next to the program into a folder. Named `app`, their imports do not change.
   2. Move the folders that are inside another one next to the program: `geography/units` becomes `units`.

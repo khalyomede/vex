@@ -1,3 +1,5 @@
 duration_too_long.vex:7:28
-Duration(value = 2562047788016, unit = DurationUnit.Hours) is too long for a Duration, which holds up to 9223372036854775807 microseconds (about 292,000 years).
+error: invalid_value
+message: Duration(value = 2562047788016, unit = DurationUnit.Hours) is too long for a Duration, which holds up to 9223372036854775807 microseconds (about 292,000 years).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 (does not compile)

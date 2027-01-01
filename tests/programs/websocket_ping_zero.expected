@@ -1,3 +1,5 @@
 websocket_ping_zero.vex:11:141
-ping_every is how long the other side may stay silent before it is asked whether it is still there, so it cannot be 0.
+error: invalid_value
+message: ping_every is how long the other side may stay silent before it is asked whether it is still there, so it cannot be 0.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocket
 (does not compile)

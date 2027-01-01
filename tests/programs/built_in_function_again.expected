@@ -1,8 +1,12 @@
 built_in_function_again.vex:8:31
-HttpStatus already has a built-in function named "code", so it cannot be declared again. Choose another name.
+error: name_taken
+message: HttpStatus already has a built-in function named "code", so it cannot be declared again. Choose another name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 built_in_function_again.vex:10:44
-WebSocketRequest already has a built-in function named "open", so it cannot be declared again. Choose another name.
+error: name_taken
+message: WebSocketRequest already has a built-in function named "open", so it cannot be declared again. Choose another name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 2 errors.
 (does not compile)

@@ -1,3 +1,5 @@
 clock_unknown_function.vex:9:27
-Clock has no function "today". Available: Clock.now(), Clock.sleep(duration = <Duration>), Clock.stopwatch().
+error: unknown_function
+message: Clock has no function "today". It has Clock.now(), Clock.sleep(duration = <Duration>), Clock.stopwatch().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#clock
 (does not compile)

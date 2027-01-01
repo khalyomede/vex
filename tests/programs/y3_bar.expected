@@ -1,7 +1,10 @@
 y3_bar.vex:4:5
-Red is not a type. A union joins existing types.
-To declare your own variants, write: enumerable Light {
-    Red
-    Green
-}
+error: not_a_type
+message: Red is not a type. A union joins existing types.
+To declare your own variants, write
+    enumerable Light {
+        Red
+        Green
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 (does not compile)

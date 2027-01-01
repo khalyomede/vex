@@ -1,6 +1,8 @@
 geography/Longitude.vex:4:33
-A module is one folder at the root of the project, so its name has no dot.
-Move geography/units to the root of the project, then write: from units import Degree
+error: wrong_import
+message: A module is one folder at the root of the project, so its name has no dot.
+Move geography/units to the root of the project, then write "from units import Degree".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 exit 1
 == ./geography/Longitude.vex
 module app.geography

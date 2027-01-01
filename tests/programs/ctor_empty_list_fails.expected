@@ -1,4 +1,6 @@
 ctor_empty_list_fails.vex:26:29
-Library(...) always fails with these values, with EmptyLibraryError:
-A library has at least one book.
+error: invalid_value
+message: Library(...) always fails with these values, with EmptyLibraryError, which says
+    A library has at least one book.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

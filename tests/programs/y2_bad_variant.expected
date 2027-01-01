@@ -1,3 +1,5 @@
 y2_bad_variant.vex:6:30
-'Maybe.Just' does not exist. Use Maybe.Some(value = ...) or Maybe.None.
+error: unknown_variant
+message: 'Maybe.Just' does not exist. Use Maybe.Some(value = ...) or Maybe.None.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#maybe
 (does not compile)

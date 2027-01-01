@@ -1,3 +1,5 @@
 y8_list_equals_bad.vex:10:43
-Expected List<Integer>, but this is List<String>.
+error: type_mismatch
+message: Expected List<Integer>, but this is List<String>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 (does not compile)

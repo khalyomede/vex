@@ -1,4 +1,6 @@
 contract_union_compile_time.vex:42:25
-Tag(...) always fails with these values, with EmptyLabelError:
-A tag needs a label.
+error: invalid_value
+message: Tag(...) always fails with these values, with EmptyLabelError, which says
+    A tag needs a label.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

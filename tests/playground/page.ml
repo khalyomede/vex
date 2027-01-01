@@ -3,7 +3,7 @@
    left behind for the next one: the todos of the program, once each, and nothing else.
    Built by tests/run.sh with src/vexc.ml, like docs/playground/build.sh does. *)
 
-let print_errors = List.iter (fun ((pos : Vexc.pos), message) -> Printf.printf "%d:%d %s\n" pos.line pos.col message)
+let print_errors = List.iter (fun ((pos : Vexc.pos), error) -> Printf.printf "%d:%d\n%s\n" pos.line pos.col (Vexc.shown_error error))
 
 let left () =
   Printf.printf "left: todos %d, errors %d, unused names %d\n" (List.length !Vexc.todos) (List.length !Vexc.errors)

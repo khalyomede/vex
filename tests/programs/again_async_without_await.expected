@@ -1,3 +1,5 @@
 again_async_without_await.vex:15:26
-The function "down" is async, so its next round is awaited like any async call: return again await ...
+error: wrong_again
+message: The function "down" is async, so its next round is awaited like any async call, with return again await ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#repeating
 (does not compile)

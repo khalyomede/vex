@@ -1,3 +1,5 @@
 main.vex:11:14
-is_even is declared in Integer.vex. Import it: from app import Integer
+error: missing_import
+message: is_even is declared in Integer.vex. Import it with "from app import Integer".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

@@ -1,40 +1,64 @@
 tls_wrong.vex:14:22
-A Tls says which certificates are trusted. Tls.system() trusts the certificates that the computer trusts, and Tls.trusting(certificates = ...) only those of a text.
+error: wrong_construction
+message: A Tls says which certificates are trusted. Tls.system() trusts the certificates that the computer trusts, and Tls.trusting(certificates = ...) only those of a text.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tls
 
 tls_wrong.vex:15:40
-"Tls.trusting" has no argument named "path". Its arguments are: certificates.
+error: unknown_argument
+message: "Tls.trusting" has no argument named "path". Its arguments are certificates.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#trusting-tls
 
 tls_wrong.vex:16:25
-Tls has no function "sytem". Did you mean 'system'? Available: Tls.system(), Tls.trusting(certificates = <String>).
+error: unknown_function
+message: Tls has no function "sytem". Did you mean 'system'? It has Tls.system(), Tls.trusting(certificates = <String>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tls
 
 tls_wrong.vex:17:26
-Tls has no function "trusting_everything". Available: Tls.system(), Tls.trusting(certificates = <String>).
+error: unknown_function
+message: Tls has no function "trusting_everything". It has Tls.system(), Tls.trusting(certificates = <String>).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tls
 
 tls_wrong.vex:18:27
-Expected Tls, but this is Result<Tls, InvalidCertificateError>: it can fail.
+error: type_mismatch
+message: Expected Tls, but this is Result<Tls, InvalidCertificateError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tls
 
 tls_wrong.vex:19:85
-Expected String, but this is Integer.
+error: type_mismatch
+message: Expected String, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 tls_wrong.vex:20:29
-Only values with a to_string() function can go inside "${...}", but "tls" is Tls.
+error: not_in_text
+message: Only values with a to_string() function can go inside "${...}", but "tls" is Tls.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 tls_wrong.vex:21:25
-Tls has no JSON form.
+error: not_in_json
+message: Tls has no JSON form.
 JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 tls_wrong.vex:22:72
-Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, Secret, declared types or enumerable values, not Tls.
+error: not_comparable
+message: Assert.equal compares Integer, Float, Decimal, Symbol, Bytes, String, Boolean, Duration, Instant, lists, maps, sets, Maybe, Secret, declared types or enumerable values, not Tls.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#equal-assert
 
 tls_wrong.vex:23:21
-The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Tls.
+error: not_a_key
+message: The keys of a Map are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Tls.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 
 tls_wrong.vex:24:33
-Expected Stopwatch, but this is Tls.
+error: type_mismatch
+message: Expected Stopwatch, but this is Tls.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#stopwatch
 
 tls_wrong.vex:25:22
-A value of type Tls has no functions.
+error: unknown_function
+message: A value of type Tls has no functions.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#tls
 
 12 errors.
 (does not compile)

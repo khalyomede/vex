@@ -1,3 +1,5 @@
 websocket_request_handler_text.vex:12:328
-open takes a handler, an async function given the WebSocket, but this is a String.
+error: wrong_function_given
+message: open takes a handler, an async function given the WebSocket, but this is a String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#open-websocketrequest
 (does not compile)

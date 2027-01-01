@@ -1,5 +1,7 @@
 z2_free_function_one_page.vex:10:10
-Every function belongs to a type. Give "load" a receiver, the value it works on:
-function (owner: Type) load(page: Page<Integer>, value: Integer): Integer { ... }
+error: free_function
+message: Every function belongs to a type. Give "load" a receiver, the value it works on, like
+    function (owner: Type) load(page: Page<Integer>, value: Integer): Integer { ... }
 A function of Page works for every Page, not only for Page<Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

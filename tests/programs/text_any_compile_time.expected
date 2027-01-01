@@ -1,4 +1,6 @@
 text_any_compile_time.vex:44:29
-Length(...) always fails with these values, with NotMetricError:
-Only meters are allowed, not ft (strict: true).
+error: invalid_value
+message: Length(...) always fails with these values, with NotMetricError, which says
+    Only meters are allowed, not ft (strict: true).
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

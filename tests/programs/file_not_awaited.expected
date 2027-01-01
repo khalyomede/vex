@@ -1,9 +1,13 @@
 file_not_awaited.vex:10:54
-This call is async and is never awaited, so it never runs. Add 'await' before it.
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 file_not_awaited.vex:11:25
-Expected String, but this is Result<String, FileContentError>: it can fail.
+error: type_mismatch
+message: Expected String, but this is Result<String, FileContentError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 2 errors.
 (does not compile)

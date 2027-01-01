@@ -1,9 +1,18 @@
 == check ==
-8:25 Expected Whole, but this is String.
+8:25
+error: type_mismatch
+message: Expected Whole, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 left: todos 0, errors 0, unused names 0
 == run ==
-8:25 Expected Whole, but this is String.
+8:25
+error: type_mismatch
+message: Expected Whole, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 left: todos 0, errors 0, unused names 0
 == run again ==
-8:25 Expected Whole, but this is String.
+8:25
+error: type_mismatch
+message: Expected Whole, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 left: todos 0, errors 0, unused names 0

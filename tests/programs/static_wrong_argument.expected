@@ -1,3 +1,5 @@
 static_wrong_argument.vex:13:32
-"Box.square" has no argument named "size". Did you mean 'side'? Its arguments are: side.
+error: unknown_argument
+message: "Box.square" has no argument named "size". Did you mean 'side'? Its arguments are side.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#static-functions
 (does not compile)

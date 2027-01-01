@@ -1,3 +1,5 @@
 positional.vex:3:31
-Arguments must be named, like: message = "hello".
+error: unnamed_argument
+message: Arguments must be named, like message = "hello".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

@@ -1,3 +1,6 @@
 t_unknown_method.vex:29:22
-OutOfBoundError has no function "describe". Add one: function (out_of_bound_error: OutOfBoundError) describe(...): Type { ... }
+error: unknown_function
+message: OutOfBoundError has no function "describe". Add one, like
+    function (out_of_bound_error: OutOfBoundError) describe(...): Type { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

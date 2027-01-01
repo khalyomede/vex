@@ -1,3 +1,5 @@
 number_underscore_trailing.vex:5:32
-In a number, write each '_' between two digits, like 1_000_000.
+error: invalid_number
+message: In a number, write each '_' between two digits, like 1_000_000.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#integers
 (does not compile)

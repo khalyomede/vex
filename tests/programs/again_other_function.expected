@@ -1,3 +1,5 @@
 again_other_function.vex:14:18
-'again' runs the function "down" again, as a loop, so it can only call that function itself, on a value of the same type.
+error: wrong_again
+message: 'again' runs the function "down" again, as a loop, so it can only call that function itself, on a value of the same type.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#repeating
 (does not compile)

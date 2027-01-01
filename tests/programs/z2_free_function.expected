@@ -1,6 +1,8 @@
 z2_free_function.vex:7:10
-Every function belongs to a type. Make price the receiver of "total":
-function (price: Integer) total(tax: Integer): Result<Integer, OverflowError> { ... }
+error: free_function
+message: Every function belongs to a type. Make price the receiver of "total", like
+    function (price: Integer) total(tax: Integer): Result<Integer, OverflowError> { ... }
 and call it price.total(...).
-In a module, the functions of Integer go in their own file: Integer.vex.
+In a module, the functions of Integer go in their own file, Integer.vex.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

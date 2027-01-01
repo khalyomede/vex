@@ -1,3 +1,5 @@
 websocket_new.vex:5:30
-A WebSocket is not made, it is given to a handler: HttpResponse.websocket(...) opens one on a server, and WebSocketRequest(...).open(...) one to a server.
+error: wrong_construction
+message: A WebSocket is not made, it is given to a handler. HttpResponse.websocket(...) opens one on a server, and WebSocketRequest(...).open(...) one to a server.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#websocket
 (does not compile)

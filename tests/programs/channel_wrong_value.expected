@@ -1,3 +1,5 @@
 channel_wrong_value.vex:14:76
-Expected String, but this is Integer.
+error: type_mismatch
+message: Expected String, but this is Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 (does not compile)

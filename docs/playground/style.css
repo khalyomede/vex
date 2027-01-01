@@ -190,6 +190,7 @@ main {
 }
 
 .errors .where { color: var(--muted); font: 13px var(--mono); }
+.errors .name { display: inline-block; margin-top: 4px; color: var(--error); font: 14px/1.6 var(--mono); }
 .errors .message { margin: 4px 0 0; white-space: pre-wrap; font: 14px/1.6 var(--mono); }
 
 details { margin: 16px 0; }

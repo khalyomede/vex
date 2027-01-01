@@ -1,3 +1,5 @@
 json_declared.vex:9:27
-to_json is built in: every type with a JSON form has it, so it cannot be declared.
+error: name_taken
+message: to_json is built in. Every type with a JSON form has it, so it cannot be declared.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

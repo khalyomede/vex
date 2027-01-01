@@ -1,4 +1,6 @@
 union_contract_member.vex:17:24
-Shape implements Describable, so each of its types must too, but Square does not.
-To promise it, write: type Square implements Describable { ... }
+error: missing_contract_function
+message: Shape implements Describable, so each of its types must too, but Square does not.
+To promise it, write type Square implements Describable { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions-keeping-a-promise
 (does not compile)

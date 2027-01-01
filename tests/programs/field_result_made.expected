@@ -1,28 +1,40 @@
 field_result_made.vex:40:48
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it first, and give Box what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result_made.vex:44:43
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it first, and give Box what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result_made.vex:50:30
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it first, and give Pair what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result_made.vex:51:21
-A type cannot keep a Result, because nothing would make sure that its error is handled.
+error: result_in_field
+message: A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it first, and give Tree what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result_made.vex:54:34
-This would make a Box<Result<Integer, ConversionError>>.
+error: result_in_field
+message: This would make a Box<Result<Integer, ConversionError>>.
 A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it first, and give what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 field_result_made.vex:59:30
-This would make a Box<List<Result<Integer, ConversionError>>>.
+error: result_in_field
+message: This would make a Box<List<Result<Integer, ConversionError>>>.
 A type cannot keep a Result, because nothing would make sure that its error is handled.
 Handle it first, and give what comes out of it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 
 6 errors.
 (does not compile)

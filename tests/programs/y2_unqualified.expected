@@ -1,8 +1,12 @@
 y2_unqualified.vex:5:3
-The variant 'Some' must be qualified. Write 'Maybe.Some'.
+error: unqualified_variant
+message: The variant 'Some' must be qualified. Write 'Maybe.Some'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#enumerables
 
 y2_unqualified.vex:6:3
-The variant 'None' must be qualified. Write 'Maybe.None'.
+error: unqualified_variant
+message: The variant 'None' must be qualified. Write 'Maybe.None'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#enumerables
 
 2 errors.
 (does not compile)

@@ -1,4 +1,6 @@
 nothing_ret.vex:9:34
-A function returning Nothing could do nothing useful, because every effect can fail.
+error: nothing_as_value
+message: A function returning Nothing could do nothing useful, because every effect can fail.
 Return Result<Nothing, ...> instead.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#nothing
 (does not compile)

@@ -1,3 +1,5 @@
 b_not_args.vex:6:29
-"b.not" takes no arguments.
+error: unknown_argument
+message: "b.not" takes no arguments.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#not-boolean
 (does not compile)

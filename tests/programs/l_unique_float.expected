@@ -1,3 +1,5 @@
 l_unique_float.vex:6:32
-The values unique() compares are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Float.
+error: not_a_key
+message: The values unique() compares are Integer, String, Symbol, Boolean, Decimal or an enumerable, not Float.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map
 (does not compile)

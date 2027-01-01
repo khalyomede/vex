@@ -1,3 +1,5 @@
 gen_compare_nested.vex:17:14
-Box<Box<F>> cannot be compared, because it can hold a function, which cannot be compared.
+error: not_comparable
+message: Box<Box<F>> cannot be compared, because it can hold a function, which cannot be compared.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#equality
 (does not compile)

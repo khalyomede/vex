@@ -1,3 +1,5 @@
 map_entry_field.vex:8:27
-An Entry has no value "price". Its values are: key, value.
+error: unknown_field
+message: An Entry has no value "price". Its values are key and value.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#entry
 (does not compile)

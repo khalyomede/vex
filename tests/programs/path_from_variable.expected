@@ -1,14 +1,20 @@
 path_from_variable.vex:9:41
-Path(value = ...) takes a text written in the code, like Path(value = "src/main.vex").
-For a text known only when the program runs, write: name.to_path(), which gives a Result.
+error: not_written_in_code
+message: Path(value = ...) takes a text written in the code, like Path(value = "src/main.vex").
+For a text known only when the program runs, write name.to_path(), which gives a Result.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 path_from_variable.vex:10:42
-Path(value = ...) takes a text written in the code, like Path(value = "src/main.vex").
-For parts known only when the program runs, write: parts.to_path(), which gives a Result.
+error: not_written_in_code
+message: Path(value = ...) takes a text written in the code, like Path(value = "src/main.vex").
+For parts known only when the program runs, write parts.to_path(), which gives a Result.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 path_from_variable.vex:11:30
-Expected Path, but this is Result<Path, InvalidPathError>: it can fail.
+error: type_mismatch
+message: Expected Path, but this is Result<Path, InvalidPathError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 3 errors.
 (does not compile)

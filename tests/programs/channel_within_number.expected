@@ -1,3 +1,5 @@
 channel_within_number.vex:9:77
-Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too: Duration(value = 100, unit = DurationUnit.Seconds)
+error: type_mismatch
+message: Expected Duration, but this is an Integer. A number alone does not say its unit, so write it too, as Duration(value = 100, unit = DurationUnit.Seconds)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 (does not compile)

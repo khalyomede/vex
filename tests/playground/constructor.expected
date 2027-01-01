@@ -1,15 +1,27 @@
 == check ==
-25:1 This file is not formatted: press Format to rewrite it.
-This line would read:
-variable level: Level = Level(value = 7)
-25:29 Level(...) always fails with these values, with LowError:
-7 is never right
+25:1
+error: not_formatted
+message: This file is not formatted. Press Format to rewrite it.
+This line would read
+    variable level: Level = Level(value = 7)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
+25:29
+error: invalid_value
+message: Level(...) always fails with these values, with LowError, which says
+    7 is never right
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 left: todos 0, errors 0, unused names 0
 == run ==
-25:29 Level(...) always fails with these values, with LowError:
-7 is never right
+25:29
+error: invalid_value
+message: Level(...) always fails with these values, with LowError, which says
+    7 is never right
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 left: todos 0, errors 0, unused names 0
 == run again ==
-25:29 Level(...) always fails with these values, with LowError:
-7 is never right
+25:29
+error: invalid_value
+message: Level(...) always fails with these values, with LowError, which says
+    7 is never right
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 left: todos 0, errors 0, unused names 0

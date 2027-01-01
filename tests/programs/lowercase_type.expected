@@ -1,3 +1,5 @@
 lowercase_type.vex:11:34
-Types are capitalized. Did you mean 'Integer'?
+error: unknown_type
+message: Types are capitalized. Did you mean 'Integer'?
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 (does not compile)

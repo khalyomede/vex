@@ -1,3 +1,5 @@
 duration_negative.vex:7:28
-Duration(value = -5, unit = DurationUnit.Seconds) is negative: a duration counts time, from 0.
+error: invalid_value
+message: Duration(value = -5, unit = DurationUnit.Seconds) is negative, when a duration counts time, from 0.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#duration
 (does not compile)

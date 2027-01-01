@@ -1,3 +1,5 @@
 o_shadow_builtin.vex:6:7
-'DiskFullError' is a built-in type, so a union cannot use that name.
+error: name_taken
+message: 'DiskFullError' is a built-in type, so a union cannot use that name.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

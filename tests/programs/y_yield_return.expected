@@ -1,4 +1,6 @@
 y_yield_return.vex:10:15
-'yield' gives the arm its value, and the function goes on. 'return' leaves the whole function, and the arm gives no value.
+error: misplaced_return
+message: 'yield' gives the arm its value, and the function goes on. 'return' leaves the whole function, and the arm gives no value.
 A block ends with one or the other, never both.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#yield-and-return
 (does not compile)

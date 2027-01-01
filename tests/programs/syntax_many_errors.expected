@@ -1,65 +1,126 @@
 syntax_many_errors.vex:6:18
-A variable needs a type. Write: variable count_1: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_1: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:7:18
-A variable needs a type. Write: variable count_2: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_2: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:8:18
-A variable needs a type. Write: variable count_3: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_3: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:9:18
-A variable needs a type. Write: variable count_4: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_4: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:10:18
-A variable needs a type. Write: variable count_5: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_5: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:11:18
-A variable needs a type. Write: variable count_6: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_6: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:12:18
-A variable needs a type. Write: variable count_7: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_7: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:13:18
-A variable needs a type. Write: variable count_8: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_8: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:14:18
-A variable needs a type. Write: variable count_9: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_9: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:15:19
-A variable needs a type. Write: variable count_10: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_10: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:16:19
-A variable needs a type. Write: variable count_11: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_11: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:17:19
-A variable needs a type. Write: variable count_12: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_12: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:18:19
-A variable needs a type. Write: variable count_13: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_13: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:19:19
-A variable needs a type. Write: variable count_14: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_14: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:20:19
-A variable needs a type. Write: variable count_15: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_15: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:21:19
-A variable needs a type. Write: variable count_16: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_16: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:22:19
-A variable needs a type. Write: variable count_17: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_17: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:23:19
-A variable needs a type. Write: variable count_18: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_18: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:24:19
-A variable needs a type. Write: variable count_19: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_19: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:25:19
-A variable needs a type. Write: variable count_20: Type = ...
+error: missing_type
+message: A variable needs a type. Write
+    variable count_20: Type = ...
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 
 syntax_many_errors.vex:26:19
-5 more syntax errors from here. Correct the first ones to see the others.
+error: more_errors
+message: 5 more syntax errors from here. Correct the first ones to see the others.
 
 25 errors.
 (does not compile)

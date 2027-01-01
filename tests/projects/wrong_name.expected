@@ -1,4 +1,6 @@
 app/OutOfBoundError.vex:1:1
-OutOfBoundError.vex must declare OutOfBoundError, the name it is imported by, but it declares BoundError.
+error: wrong_file
+message: OutOfBoundError.vex must declare OutOfBoundError, the name it is imported by, but it declares BoundError.
 Rename the file BoundError.vex, or the declaration OutOfBoundError.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

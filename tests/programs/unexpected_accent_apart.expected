@@ -1,3 +1,4 @@
 unexpected_accent_apart.vex:5:12
-Unexpected character 'é'.
+error: unexpected_character
+message: Unexpected character 'é'.
 (does not compile)

@@ -1,3 +1,5 @@
 map_literal_mixed.vex:6:48
-In a map, each key is followed by its value, like ["apple": 1.20, "pear": 2.10].
+error: syntax_error
+message: In a map, each key is followed by its value, like ["apple": 1.20, "pear": 2.10].
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#maps
 (does not compile)

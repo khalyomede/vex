@@ -1,0 +1,5 @@
+wrong_first_line.vex:1:1
+error: wrong_first_line
+message: wrong_first_line.vex is a part of a module, not a program. Compile the file that starts with "platform console".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#platforms
+(does not compile)

@@ -1,3 +1,5 @@
 decimal_scale_too_large.vex:5:43
-A Decimal keeps at most 18 digits after the dot, but this one has 19.
+error: invalid_number
+message: A Decimal keeps at most 18 digits after the dot, but this one has 19.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#decimal
 (does not compile)

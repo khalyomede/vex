@@ -1,3 +1,5 @@
 y7_assert_list_bad.vex:15:35
-List<Result<Integer, AssertionError>> cannot be compared, because it can hold a Result<Integer, AssertionError>, which cannot be compared.
+error: not_comparable
+message: List<Result<Integer, AssertionError>> cannot be compared, because it can hold a Result<Integer, AssertionError>, which cannot be compared.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#equality
 (does not compile)

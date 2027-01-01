@@ -1,3 +1,5 @@
 t_self_hold_swap.vex:3:6
-The type "Pair" holds itself (Pair<A, B> -> Pair<B, A> -> Pair<A, B>), so it could never be built.
+error: endless_type
+message: The type "Pair" holds itself (Pair<A, B> -> Pair<B, A> -> Pair<A, B>), so it could never be built.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 (does not compile)

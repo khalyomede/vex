@@ -1,5 +1,7 @@
 union_contract_not_kept.vex:33:48
-Expected Describable, but this is Shape, which does not implement it.
-To promise it, write: union Shape implements Describable { ... }
+error: type_mismatch
+message: Expected Describable, but this is Shape, which does not implement it.
+To promise it, write union Shape implements Describable { ... }
 Each of its types must implement Describable too.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

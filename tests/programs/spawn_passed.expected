@@ -1,4 +1,6 @@
 spawn_passed.vex:11:39
-"nap" is a task: it can only be awaited, with await nap. A task is awaited in the function that spawned it,
+error: unawaited_task
+message: "nap" is a task. It can only be awaited, with await nap. A task is awaited in the function that spawned it,
 so it cannot be returned, put in a field or a list, or given to a function.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 (does not compile)

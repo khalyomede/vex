@@ -1,3 +1,5 @@
 parameter_function_read.vex:6:30
-"action" is a function: call it, action(value = ...), or give it to a parameter or field of type function (value: Integer): Integer.
+error: not_called
+message: "action" is a function. Call it, as action(value = ...), or give it to a parameter or field of type "function (value: Integer): Integer".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 (does not compile)

@@ -1,123 +1,202 @@
 sql_mistakes.vex:50:57
-The table of Book has no column "pagess". Did you mean 'pages'? Its columns are: id, title, subtitle, pages.
+error: unknown_column
+message: The table of Book has no column "pagess". Did you mean 'pages'? Its columns are id, title, subtitle, pages.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:51:78
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 sql_mistakes.vex:52:63
-Expected SqlCondition<Book>, but this is SqlCondition<Author>.
+error: type_mismatch
+message: Expected SqlCondition<Book>, but this is SqlCondition<Author>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlcondition
 
 sql_mistakes.vex:53:39
-Wrong has a field "titel", but Book has no such column. Did you mean 'title'? Its columns are: id, title, subtitle, pages.
+error: unknown_column
+message: Wrong has a field "titel", but Book has no such column. Did you mean 'title'? Its columns are id, title, subtitle, pages.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:54:43
-The field "title" is an Integer in WrongType, but a String in Book. A row takes the types of its table.
+error: column_mismatch
+message: The field "title" is an Integer in WrongType, but a String in Book. A row takes the types of its table.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:55:43
-The column of the field "pages" is named "size" in OtherName, but "page_count" in Book.
+error: column_mismatch
+message: The column of the field "pages" is named "size" in OtherName, but "page_count" in Book.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:56:65
-Expected Integer, but this is a Maybe.
+error: type_mismatch
+message: Expected Integer, but this is a Maybe.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 sql_mistakes.vex:57:81
-Expected String, but this is a Maybe.
+error: type_mismatch
+message: Expected String, but this is a Maybe.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#string
 
 sql_mistakes.vex:58:39
-delete() comes after a where, so that a forgotten one never empties a table.
-To delete every row, write it: delete_all()
+error: wrong_query_order
+message: delete() comes after a where, so that a forgotten one never empties a table.
+To delete every row, write delete_all()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:59:39
-limit comes after an order_by: without an order, nobody knows which rows come first.
+error: wrong_query_order
+message: limit comes after an order_by, because without an order, nobody knows which rows come first.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:60:40
-Shelf cannot be a table: its field "books" is a List<Book>.
+error: not_in_sql
+message: Shelf cannot be a table, because its field "books" is a List<Book>.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:61:40
-Empty has no fields, so a table of this type would have no columns.
+error: not_in_sql
+message: Empty has no fields, so a table of this type would have no columns.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:62:42
-The fields of a type are the columns of a table, but this is an Integer.
+error: not_in_sql
+message: The fields of a type are the columns of a table, but this is an Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:63:39
-SqlQuery is not built from fields. A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = "...", values = [...]).
+error: wrong_construction
+message: SqlQuery is not built from fields. A table gives one, like books.where(condition = ...).select(). To write it as a text, use SqlQuery.from_text(sql = "...", values = [...]).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlquery
 
 sql_mistakes.vex:64:43
-SqlCondition is not built from fields. A column gives one, like books.pages.is_greater_than(value = 150).
+error: wrong_construction
+message: SqlCondition is not built from fields. A column gives one, like books.pages.is_greater_than(value = 150).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlcondition
 
 sql_mistakes.vex:65:39
-SqlQuery is not built from fields. A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = "...", values = [...]).
+error: wrong_construction
+message: SqlQuery is not built from fields. A table gives one, like books.where(condition = ...).select(). To write it as a text, use SqlQuery.from_text(sql = "...", values = [...]).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlquery
 
 sql_mistakes.vex:66:43
-contains looks inside a text, but this column holds an Integer.
+error: type_mismatch
+message: contains looks inside a text, but this column holds an Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlcolumn
 
 sql_mistakes.vex:67:32
-The database compares a column, row by row, so this is not a Boolean but a condition: books.pages.is(value = ...)
+error: unknown_function
+message: The database compares a column, row by row, so this is not a Boolean but a condition, like books.pages.is(value = ...)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlcolumn
 
 sql_mistakes.vex:69:31
-A SqlQuery has no fields to read. sql() gives its text.
+error: unknown_field
+message: A SqlQuery has no fields to read. sql() gives its text.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlquery
 
 sql_mistakes.vex:70:34
-"query" is a SqlQuery, which cannot go inside "${...}" itself. Its text can: put it in a variable first,
-variable sql: String = query.sql(), then write ${sql}.
+error: not_in_text
+message: "query" is a SqlQuery, which cannot go inside "${...}" itself. Its text can, once it is in a variable, like
+    variable sql: String = query.sql()
+Then write ${sql}.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 sql_mistakes.vex:71:34
-"books.pages" is a SqlColumn, which cannot go inside "${...}".
+error: not_in_text
+message: "books.pages" is a SqlColumn, which cannot go inside "${...}".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
 sql_mistakes.vex:72:31
-SqlQuery<Book> has no JSON form.
+error: not_in_json
+message: SqlQuery<Book> has no JSON form.
 JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
 sql_mistakes.vex:73:40
-where comes before select(), which ends the query.
+error: wrong_query_order
+message: where comes before select(), which ends the query.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:74:32
-A SqlTable has no function "count". It has: delete_all(), insert(), order_by(), select(), where().
+error: unknown_function
+message: A SqlTable has no function "count". It has delete_all(), insert(), order_by(), select(), where().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqltable
 
 sql_mistakes.vex:75:64
-"SqlTable" has no argument named "schema". Its arguments are: name.
+error: unknown_argument
+message: "SqlTable" has no argument named "schema". Its arguments are name.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqltable
 
 sql_mistakes.vex:76:52
-"books.select" takes no arguments.
+error: unknown_argument
+message: "books.select" takes no arguments.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#select-sqltable
 
 sql_mistakes.vex:77:40
-Author has a field "name", but Book has no such column. Its columns are: id, title, subtitle, pages.
+error: unknown_column
+message: Author has a field "name", but Book has no such column. Its columns are id, title, subtitle, pages.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:78:79
-"books.insert" has no argument named "columns". Its arguments are: row.
+error: unknown_argument
+message: "books.insert" has no argument named "columns". Its arguments are row.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#insert-sqltable
 
 sql_mistakes.vex:79:32
-Expected Integer, but this is SqlQuery<...>.
+error: type_mismatch
+message: Expected Integer, but this is SqlQuery<...>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 sql_mistakes.vex:80:42
-The fields of a type are the columns of a row, but this is an Integer.
+error: not_in_sql
+message: The fields of a type are the columns of a row, but this is an Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:81:101
-Expected SqlColumn<Book, String, String>, but this is SqlColumn<Author, String, String>.
+error: type_mismatch
+message: Expected SqlColumn<Book, String, String>, but this is SqlColumn<Author, String, String>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlcolumn
 
 sql_mistakes.vex:82:122
-Expected Integer, but this is String.
+error: type_mismatch
+message: Expected Integer, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
 sql_mistakes.vex:83:40
-update() comes after a set, which says what changes.
+error: wrong_query_order
+message: update() comes after a set, which says what changes.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:84:31
-SqlQuery has no function "of". A table gives one, like books.where(condition = ...).select(). To write it as a text: SqlQuery.from_text(sql = "...", values = [...]).
+error: unknown_function
+message: SqlQuery has no function "of". A table gives one, like books.where(condition = ...).select(). To write it as a text, use SqlQuery.from_text(sql = "...", values = [...]).
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlquery
 
 sql_mistakes.vex:85:40
-A SqlColumn has no function "field_to_parameter". It has: contains(), is(), is_between(), is_greater_than(), is_less_than(), is_not(), starts_with().
+error: unknown_function
+message: A SqlColumn has no function "field_to_parameter". It has contains(), is(), is_between(), is_greater_than(), is_less_than(), is_not(), starts_with().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlcolumn
 
 sql_mistakes.vex:86:88
-'SqlDirection.Desc' does not exist. The variants of SqlDirection are: Ascending, Descending.
+error: unknown_variant
+message: 'SqlDirection.Desc' does not exist. The variants of SqlDirection are Ascending, Descending.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqldirection
 
 sql_mistakes.vex:87:40
-set comes after a where, which says the rows to change.
+error: wrong_query_order
+message: set comes after a where, which says the rows to change.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
 sql_mistakes.vex:88:64
-Expected SqlCondition<Book>, but this is SqlColumn<Book, Integer, Integer>.
+error: type_mismatch
+message: Expected SqlCondition<Book>, but this is SqlColumn<Book, Integer, Integer>.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlcondition
 
 sql_mistakes.vex:89:64
-Expected SqlCondition<Book>, but this is Boolean.
+error: type_mismatch
+message: Expected SqlCondition<Book>, but this is Boolean.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlcondition
 
 39 errors.
 (does not compile)

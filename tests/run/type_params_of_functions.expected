@@ -1,14 +1,20 @@
 main.vex:18:26
-Cat implements Namer, so name cannot have type parameters of its own: a call through Namer does not say what T is. Write:
-function (cat: Cat) name(): String { ... }
+error: generic_not_allowed
+message: Cat implements Namer, so name cannot have type parameters of its own, because a call through Namer does not say what T is. Write
+    function (cat: Cat) name(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 main.vex:39:36
-LowError implements Error, so message cannot have type parameters of its own: a call through a union of errors does not say what T is. Write:
-function (error: LowError) message(): String { ... }
+error: generic_not_allowed
+message: LowError implements Error, so message cannot have type parameters of its own, because a call through a union of errors does not say what T is. Write
+    function (error: LowError) message(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 main.vex:60:35
-A text calls to_string for "${money}", so to_string cannot have type parameters of its own: a text does not say what T is. Write:
-function (money: Money) to_string(): String { ... }
+error: generic_not_allowed
+message: A text calls to_string for "${money}", so to_string cannot have type parameters of its own, because a text does not say what T is. Write
+    function (money: Money) to_string(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#generics
 
 3 errors.
 exit 1

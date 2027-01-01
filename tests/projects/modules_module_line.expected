@@ -1,3 +1,5 @@
 main.vex:2:8
-The module app lives in the folder app, but this file is in m_modules_module_line. A program at the root of its project has no module line: remove it.
+error: wrong_module
+message: The module app lives in the folder app, but this file is in m_modules_module_line. A program at the root of its project has no module line, so remove it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#modules-and-imports
 (does not compile)

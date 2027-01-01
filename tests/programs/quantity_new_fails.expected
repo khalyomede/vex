@@ -1,4 +1,6 @@
 quantity_new_fails.vex:27:25
-Pause(...) always fails with these values, with EmptyPauseError:
-a pause lasts
+error: invalid_value
+message: Pause(...) always fails with these values, with EmptyPauseError, which says
+    a pause lasts
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

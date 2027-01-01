@@ -1,7 +1,9 @@
 enumerable_with_bar.vex:5:3
-Variants are written one per line, without '|':
-enumerable Light {
-    First
-    Second
-}
+error: not_one_per_line
+message: Variants are written one per line, without '|', like
+    enumerable Light {
+        First
+        Second
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
 (does not compile)

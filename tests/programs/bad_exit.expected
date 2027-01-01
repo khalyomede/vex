@@ -1,3 +1,5 @@
 bad_exit.vex:7:8
-The console platform requires the program to return an exit code: a number from 0 to 255, written directly.
+error: type_mismatch
+message: The console platform requires the program to return an exit code, a number from 0 to 255, written directly.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#platforms
 (does not compile)

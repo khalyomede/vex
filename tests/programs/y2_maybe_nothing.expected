@@ -1,3 +1,5 @@
 y2_maybe_nothing.vex:6:13
-Maybe<Nothing> could only say whether there is something: use a Boolean.
+error: nothing_as_value
+message: Maybe<Nothing> could only say whether there is something. Use a Boolean.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#nothing
 (does not compile)

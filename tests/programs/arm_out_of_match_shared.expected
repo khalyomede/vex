@@ -1,3 +1,5 @@
 arm_out_of_match_shared.vex:7:1
-An arm goes between the braces of a 'match', after the value it looks at. Write: match value { Boolean.True -> ... }
+error: syntax_error
+message: An arm goes between the braces of a 'match', after the value it looks at. Write match value { Boolean.True -> ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

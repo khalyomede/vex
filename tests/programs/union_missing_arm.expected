@@ -1,3 +1,5 @@
 union_missing_arm.vex:21:25
-This match is not exhaustive: Named is missing.
+error: missing_arm
+message: This match is not exhaustive, because Named is missing.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

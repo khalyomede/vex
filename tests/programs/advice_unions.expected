@@ -1,4 +1,6 @@
 advice_unions.vex:30:24
-Shape implements Named, so each of its types must too, but Circle does not.
-To promise it, write: type Circle implements Sized, Named { ... }
+error: missing_contract_function
+message: Shape implements Named, so each of its types must too, but Circle does not.
+To promise it, write type Circle implements Sized, Named { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions-keeping-a-promise
 (does not compile)

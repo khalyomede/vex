@@ -1,4 +1,6 @@
 y_all_return_again.vex:7:12
-No arm gives this match a value: they all use return, which leaves the function.
+error: misplaced_return
+message: No arm gives this match a value, because they all use return, which leaves the function.
 At least one arm must give a value, or the function would run again forever.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#yield-and-return
 (does not compile)

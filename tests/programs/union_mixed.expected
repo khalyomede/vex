@@ -1,3 +1,5 @@
 union_mixed.vex:12:5
-OutputError is an error, but Rgb is not: a union joins errors, or other types, but not both.
+error: wrong_member
+message: OutputError is an error, but Rgb is not. A union joins errors, or other types, but not both.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 (does not compile)

@@ -1,4 +1,7 @@
 spawn_list_used.vex:8:27
-A list of tasks is the whole value of a variable, written [spawn ..., spawn ...] or made by map, so it is awaited there:
-variable pages: List<Task<...>> = [spawn ..., spawn ...], then await pages.all().
+error: wrong_spawn
+message: A list of tasks is the whole value of a variable, written [spawn ..., spawn ...] or made by map, so it is awaited there, like
+    variable pages: List<Task<...>> = [spawn ..., spawn ...]
+Then write await pages.all().
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
 (does not compile)

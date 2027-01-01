@@ -1,13 +1,19 @@
 default_missing.vex:21:27
-The call to "library.find" is missing the argument "text".
-Only what has a default can be left out: only_available = Boolean.False, most = 10.
+error: missing_argument
+message: The call to "library.find" is missing the argument "text".
+Only what has a default can be left out, which is only_available = Boolean.False, most = 10.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#type-functions
 
 default_missing.vex:22:23
-The call to "Page" is missing the argument "number".
+error: missing_argument
+message: The call to "Page" is missing the argument "number".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 default_missing.vex:23:24
-Page { ... } is missing the field "number".
-Only what has a default can be left out: size = 20.
+error: missing_field
+message: Page { ... } is missing the field "number".
+Only what has a default can be left out, which is size = 20.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#custom-types
 
 3 errors.
 (does not compile)

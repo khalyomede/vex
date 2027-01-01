@@ -1,3 +1,5 @@
 b_payload.vex:5:38
-Boolean.True takes no value.
+error: unknown_argument
+message: Boolean.True takes no value.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#boolean
 (does not compile)

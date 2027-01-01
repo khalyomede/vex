@@ -1,44 +1,66 @@
 advice_await.vex:27:30
-'await' can only be used inside an async function, and the message() of an error cannot be one.
+error: wrong_await
+message: 'await' can only be used inside an async function, and the message() of an error cannot be one.
 Await before making the error, and keep the value in a field.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:37:12
-'await' can only be used inside an async function. Declare it: async function (book: Book) name(...)
-Named promises it, so declare it there too: async name(...)
+error: wrong_await
+message: 'await' can only be used inside an async function. Declare it as async function (book: Book) name(...)
+Named promises it, so declare it there too, as async name(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:41:26
-'await' can only be used inside an async function, and new cannot be one: it must be able to run at compile time.
+error: wrong_await
+message: 'await' can only be used inside an async function, and new cannot be one, because it must be able to run at compile time.
 Await before calling Book(...), and give it the value.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:45:12
-'await' can only be used inside an async function. Declare it: async function (book: Book) load<T>(...)
+error: wrong_await
+message: 'await' can only be used inside an async function. Declare it as async function (book: Book) load<T>(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:49:12
-'await' can only be used inside an async function. Declare it: async function Shelf.load(...)
+error: wrong_await
+message: 'await' can only be used inside an async function. Declare it as async function Shelf.load(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:75:28
-This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:
-variable items: List<Integer> = await label.load()
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Keep what it gives in a variable first, like
+    variable items: List<Integer> = await label.load()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:76:35
-This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:
-variable items: List<Integer> = await label.load()
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Keep what it gives in a variable first, like
+    variable items: List<Integer> = await label.load()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:77:51
-This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:
-variable value: String = await label.text_of()
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Keep what it gives in a variable first, like
+    variable value: String = await label.text_of()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:78:26
-This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:
-variable items: List<String> = await shelf.label.kept(...)
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Keep what it gives in a variable first, like
+    variable items: List<String> = await shelf.label.kept(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:79:25
-This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:
-variable value: Shelf = await label.shelf()
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Keep what it gives in a variable first, like
+    variable value: Shelf = await label.shelf()
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 advice_await.vex:80:27
-This call is async and is never awaited, so it never runs. Keep what it gives in a variable first:
-variable value: Integer = await label.size(...)
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Keep what it gives in a variable first, like
+    variable value: Integer = await label.size(...)
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
 
 11 errors.
 (does not compile)

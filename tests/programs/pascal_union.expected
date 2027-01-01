@@ -1,3 +1,5 @@
 pascal_union.vex:6:7
-Types are written in PascalCase: capitalized words with no '_'. Write "union LogError".
+error: wrong_case
+message: Types are written in PascalCase, as capitalized words with no '_'. Write "union LogError".
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#variables
 (does not compile)

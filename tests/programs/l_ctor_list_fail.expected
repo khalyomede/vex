@@ -1,4 +1,6 @@
 l_ctor_list_fail.vex:33:25
-Polygon(...) always fails with these values, with TooFewCornersError:
-A polygon needs at least 3 corners, not 2.
+error: invalid_value
+message: Polygon(...) always fails with these values, with TooFewCornersError, which says
+    A polygon needs at least 3 corners, not 2.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#check-at-instantiation-new
 (does not compile)

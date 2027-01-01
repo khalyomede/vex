@@ -1,4 +1,6 @@
 contract_union_missing_function.vex:9:29
-Color implements Describable, so it needs the function "describe":
-function (color: Color) describe(): String { ... }
+error: missing_contract_function
+message: Color implements Describable, so it needs the function "describe", like
+    function (color: Color) describe(): String { ... }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#contracts
 (does not compile)

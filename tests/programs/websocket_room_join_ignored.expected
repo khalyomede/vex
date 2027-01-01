@@ -1,3 +1,5 @@
 websocket_room_join_ignored.vex:14:5
-This Result is never handled. Handle it with 'match'.
+error: unread_result
+message: This Result is never handled. Handle it with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 (does not compile)

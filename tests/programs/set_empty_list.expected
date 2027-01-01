@@ -1,3 +1,5 @@
 set_empty_list.vex:6:32
-An empty list is written with what it will hold: List<String>()
+error: wrong_construction
+message: An empty list is written with what it will hold, as List<String>()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
 (does not compile)

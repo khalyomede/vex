@@ -1,3 +1,5 @@
 default_not_imported.vex:6:21
-'Size' is not imported or does not exist.
+error: unknown_type
+message: 'Size' is not imported or does not exist.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 (does not compile)

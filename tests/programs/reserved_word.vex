@@ -1,0 +1,7 @@
+platform console
+
+from vex import Integer
+
+variable match: Integer = 3
+
+return 0

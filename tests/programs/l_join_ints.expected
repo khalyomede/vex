@@ -1,3 +1,5 @@
 l_join_ints.vex:8:22
-Only a List<String> can be joined, but this is a List<Integer>. Make texts first, with map.
+error: type_mismatch
+message: Only a List<String> can be joined, but this is a List<Integer>. Make texts first, with map.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#join-list
 (does not compile)

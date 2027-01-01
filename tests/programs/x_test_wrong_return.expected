@@ -1,5 +1,7 @@
 x_test_wrong_return.vex:7:28
-A test's function returns Result<Nothing, ...> with the errors it can fail with, like
-Result<Nothing, AssertionError>: Result.Ok when it passes, an error when it fails.
+error: wrong_function_given
+message: A test's function returns Result<Nothing, ...> with the errors it can fail with, like Result<Nothing, AssertionError>.
+It gives Result.Ok when the test passes, and an error when it fails.
 This one returns Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#test
 (does not compile)

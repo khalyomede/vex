@@ -1,3 +1,5 @@
 gen_t_interp.vex:12:15
-Only values with a to_string() function can go inside "${...}", but "value" is T.
+error: not_in_text
+message: Only values with a to_string() function can go inside "${...}", but "value" is T.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 (does not compile)
