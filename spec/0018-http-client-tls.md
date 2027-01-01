@@ -37,7 +37,7 @@ function (request: HttpRequest) with_redirects(maximum: Integer): HttpRequest
 - **The certificate is always checked**, by the rules of [0003](0003-tls.md). `tls` says which ones are trusted, and may be left out.
 - **`within` covers TLS too**, with the message of the request.
 - **A connection that is cut is an error**, also for a body that lasts until the end of the connection.
-- **Redirects are not followed**, unless the request says how many. The [README](../README.md#with_redirects-httprequest) says what is sent next, and what is a `RedirectError`.
+- **Redirects are not followed**, unless the request says how many. The [standard library](../STANDARD_LIBRARY.md#with_redirects-httprequest) says what is sent next, and what is a `RedirectError`.
 - **`HttpServer` still leaves HTTPS to a proxy in front.**
 
 ## Errors

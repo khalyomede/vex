@@ -114,4 +114,4 @@ return Result.Ok(val|ue = book.pages)
   value: Integer
   ```
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#result)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result)

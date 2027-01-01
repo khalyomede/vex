@@ -7,7 +7,7 @@ One file for each item of the [roadmap](../README.md#roadmap): what it does, how
   - `outline`: the idea, and what is already known. Too short to start from;
   - `to review`: complete enough to be discussed;
   - `accepted`: every question has an answer, so the work can start;
-  - `done`: released. The [README](../README.md) now says how it works, and the file stays for its history;
+  - `done`: released. The [README](../README.md) and the [standard library](../STANDARD_LIBRARY.md) now say how it works, and the file stays for its history;
   - `aborted`: it will not be built. The file says why, and stays for its history;
   - `deprecated`: another spec replaced it. The file links to this one with `Replaced by`, and stays for its history.
 - **The links to other specs** are under the status, and go both ways:

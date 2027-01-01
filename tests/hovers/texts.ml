@@ -1,4 +1,4 @@
-(* Says which built-ins have no text in the README, so that a hover has nothing to say of them: each type, then
+(* Says which built-ins have no text in the documentation, so that a hover has nothing to say of them: each type, then
    each function of a type, of a value, and those of the types written in Vex. *)
 open Printf
 open Vexc
@@ -8,7 +8,7 @@ let has title = Hover.documented [ title ] <> None
 
 let ask what titles =
   incr count;
-  if Hover.documented titles = None then print_endline (what ^ " has no text in the README")
+  if Hover.documented titles = None then print_endline (what ^ " has no text in the documentation")
 
 let of_type n m = ask (n ^ "." ^ m) [ sprintf "%s (%s, static)" m n; sprintf "%s (%s)" m n ]
 let of_value n m = ask (sprintf "%s of %s" m n) (Hover.titles n m)
@@ -36,6 +36,6 @@ let () =
         (Lazy.force library))
     [ connection_library; postgresql_library; sqlite_library; form_library ];
   (* The general ones, which only have a section for every type. *)
-  List.iter (fun title -> if not (has title) then print_endline (title ^ " has no text in the README")) [ "Equality"; "message (Error)"; "to_json" ];
+  List.iter (fun title -> if not (has title) then print_endline (title ^ " has no text in the documentation")) [ "Equality"; "message (Error)"; "to_json" ];
   (* Asking nothing must not look like finding everything. *)
   print_endline (if !count > 700 then "asked" else "too few were asked")

@@ -6,7 +6,7 @@
 
 ## Why
 
-A photo sent to an `HttpServer`, or an image downloaded with an `HttpRequest`, cannot be saved. Reading exists already, with [bytes](../README.md#bytes-file).
+A photo sent to an `HttpServer`, or an image downloaded with an `HttpRequest`, cannot be saved. Reading exists already, with [bytes](../STANDARD_LIBRARY.md#bytes-file).
 
 ## What it looks like
 

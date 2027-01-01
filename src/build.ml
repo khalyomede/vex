@@ -13,7 +13,7 @@
    Runtime.timezone_clocks is src/timezones.txt, the clocks of each timezone (see tools/timezones.py).
    Runtime.domain_names is src/domains.txt, what a host can end with (see tools/domains.py).
    Runtime.library has the types written in Vex, the files of src/library, each with its name.
-   Runtime.documentation has what the README says of each built-in, for editors.
+   Runtime.documentation has what the README and STANDARD_LIBRARY.md say of each built-in, for editors.
    src/clock.c, src/tls.c and src/sqlite.c are no part of the programs: they are C that vexc
    itself calls. *)
 
@@ -45,20 +45,18 @@ let library () =
   Printf.sprintf "let library = [ %s ]\n"
     (String.concat "; " (List.map (fun file -> Printf.sprintf "(%S, %S)" (Filename.remove_extension file) (read (folder / file))) files))
 
-(* What the README says of each built-in, for an editor to show it: the first paragraph of its section, by the
-   title of this section, like "List" or "map (List)", with the anchor of its link. An error has a line of a
-   table instead, and the anchor of the section around it. A section of the API comes before another one with
-   the same title. *)
+(* What the documentation says of each built-in, for an editor to show it: the first paragraph of its section, by
+   the title of this section, like "List" or "map (List)", with its link, like "STANDARD_LIBRARY.md#map-list". An
+   error has a line of a table instead, and the link of the section around it. A section of the standard library
+   comes before one of the README with the same title. *)
 let documentation () =
-  let lines = String.split_on_char '\n' (read (source / Filename.parent_dir_name / "README.md")) in
   let found = Hashtbl.create 1024 and order = ref [] in
-  let add ~replaces title anchor text =
+  let add ~replaces title link text =
     if not (Hashtbl.mem found title) then order := title :: !order;
-    if replaces || not (Hashtbl.mem found title) then Hashtbl.replace found title (anchor, text)
+    if replaces || not (Hashtbl.mem found title) then Hashtbl.replace found title (link, text)
   in
-  (* As GitHub writes them: "map (List)" is map-list, and the second Tcp is tcp-1. *)
-  let anchors = Hashtbl.create 1024 in
-  let anchor_of title =
+  (* As GitHub writes them: "map (List)" is map-list, and the second Tcp of a file is tcp-1. *)
+  let anchor_in anchors title =
     let one = function
       | ('a' .. 'z' | '0' .. '9' | '_' | '-') as c -> String.make 1 c
       | 'A' .. 'Z' as c -> String.make 1 (Char.lowercase_ascii c)
@@ -91,39 +89,44 @@ let documentation () =
   in
   let cells line = List.map String.trim (String.split_on_char '|' line) in
   let rec column i title = function [] -> None | c :: _ when c = title -> Some i | _ :: rest -> column (i + 1) title rest in
-  (* [table]: where the text of its lines is, and the names it told already. *)
-  let rec go ~in_code ~in_api ~anchor table = function
-    | [] -> ()
-    | line :: rest when String.starts_with ~prefix:"```" line -> go ~in_code:(not in_code) ~in_api ~anchor None rest
-    | _ :: rest when in_code -> go ~in_code ~in_api ~anchor None rest
-    | line :: rest when String.starts_with ~prefix:"#" line ->
-        let level = Option.value ~default:0 (String.index_opt line ' ') in
-        let title = String.sub line (level + 1) (String.length line - level - 1) in
-        let anchor = anchor_of title in
-        let in_api = if level <= 3 then title = "API" else in_api in
-        let is_name = match String.split_on_char ' ' title with name :: ([] | "(" :: _) -> String.for_all is_word name | name :: more :: _ -> String.for_all is_word name && more.[0] = '(' | [] -> false in
-        if level >= 4 && is_name then add ~replaces:in_api title anchor (paragraph [] rest);
-        go ~in_code ~in_api ~anchor None rest
-    | line :: rest when String.starts_with ~prefix:"|" line -> (
-        let cells = cells line in
-        match (table, cells) with
-        | None, _ :: ("Error" | "Union") :: _ ->
-            let at = match column 0 "When" cells with None -> column 0 "What it is" cells | at -> at in
-            go ~in_code ~in_api ~anchor (Option.map (fun at -> (at, [])) at) rest
-        | Some (at, told), _ :: name :: _ ->
-            let names = names name and text = List.nth cells at in
-            List.iter
-              (fun name ->
-                match Hashtbl.find_opt found name with
-                | Some (anchor, before) when List.mem name told -> add ~replaces:true name anchor (before ^ "\n\n" ^ text)
-                | _ -> add ~replaces:false name anchor text)
-              names;
-            go ~in_code ~in_api ~anchor (Some (at, List.filter (fun n -> List.mem n told || fst (Hashtbl.find found n) = anchor) names @ told)) rest
-        | _ -> go ~in_code ~in_api ~anchor table rest)
-    | _ :: rest -> go ~in_code ~in_api ~anchor None rest
+  (* [first]: the level of the titles that can be about a built-in, and of those below. *)
+  let read_from file ~first ~replaces =
+    let anchors = Hashtbl.create 1024 in
+    (* [table]: where the text of its lines is, and the names it told already. *)
+    let rec go ~in_code ~link table = function
+      | [] -> ()
+      | line :: rest when String.starts_with ~prefix:"```" line -> go ~in_code:(not in_code) ~link None rest
+      | _ :: rest when in_code -> go ~in_code ~link None rest
+      | line :: rest when String.starts_with ~prefix:"#" line ->
+          let level = Option.value ~default:0 (String.index_opt line ' ') in
+          let title = String.sub line (level + 1) (String.length line - level - 1) in
+          let link = file ^ "#" ^ anchor_in anchors title in
+          let is_name = match String.split_on_char ' ' title with name :: ([] | "(" :: _) -> String.for_all is_word name | name :: more :: _ -> String.for_all is_word name && more.[0] = '(' | [] -> false in
+          if level >= first && is_name then add ~replaces title link (paragraph [] rest);
+          go ~in_code ~link None rest
+      | line :: rest when String.starts_with ~prefix:"|" line -> (
+          let cells = cells line in
+          match (table, cells) with
+          | None, _ :: ("Error" | "Union") :: _ ->
+              let at = match column 0 "When" cells with None -> column 0 "What it is" cells | at -> at in
+              go ~in_code ~link (Option.map (fun at -> (at, [])) at) rest
+          | Some (at, told), _ :: name :: _ ->
+              let names = names name and text = List.nth cells at in
+              List.iter
+                (fun name ->
+                  match Hashtbl.find_opt found name with
+                  | Some (link, before) when List.mem name told -> add ~replaces:true name link (before ^ "\n\n" ^ text)
+                  | _ -> add ~replaces:false name link text)
+                names;
+              go ~in_code ~link (Some (at, List.filter (fun n -> List.mem n told || fst (Hashtbl.find found n) = link) names @ told)) rest
+          | _ -> go ~in_code ~link table rest)
+      | _ :: rest -> go ~in_code ~link None rest
+    in
+    go ~in_code:false ~link:file None (String.split_on_char '\n' (read (source / Filename.parent_dir_name / file)))
   in
-  go ~in_code:false ~in_api:false ~anchor:"" None lines;
-  let one title = let anchor, text = Hashtbl.find found title in Printf.sprintf "(%S, (%S, %S))" title anchor text in
+  read_from "README.md" ~first:4 ~replaces:false;
+  read_from "STANDARD_LIBRARY.md" ~first:2 ~replaces:true;
+  let one title = let link, text = Hashtbl.find found title in Printf.sprintf "(%S, (%S, %S))" title link text in
   Printf.sprintf "let documentation = [ %s ]\n" (String.concat ";\n" (List.rev_map one !order))
 
 let runtime () =

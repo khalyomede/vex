@@ -53,4 +53,4 @@ function (error: NegativeError) mess|age(): String {
 
   From the contract `Error`.
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#message-error)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#message-error)

@@ -6,7 +6,7 @@
 
 ## What exists already
 
-`Duration(value =, unit =)` with [`DurationUnit`](../README.md#durationunit), its comparisons and `to_microseconds()`, `Clock.sleep(duration =)`, and `Clock.now()` since [0001](0001-dates-and-times.md). This spec only holds what is missing.
+`Duration(value =, unit =)` with [`DurationUnit`](../STANDARD_LIBRARY.md#durationunit), its comparisons and `to_microseconds()`, `Clock.sleep(duration =)`, and `Clock.now()` since [0001](0001-dates-and-times.md). This spec only holds what is missing.
 
 ## Why
 

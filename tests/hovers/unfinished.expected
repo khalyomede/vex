@@ -27,7 +27,7 @@ variable numbers: Li|st<Integer> = [1]
 
   A list never changes: `append` gives a new list. Functions like `filter` and `map` take a [function](https://github.com/khalyomede/vex/blob/main/README.md#functions), which they call on each item, in order.
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#list)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list)
 == an argument that the function does not have
 variable is_long: Boolean = 412.is_greater_than(tha|n = 300)
   (nothing)
@@ -40,18 +40,18 @@ return match response.js|on<List<Book>>() {}
   function (response: HttpResponse) json<List<Book>>(): Result<List<Book>, JsonBodyError>
   ```
 
-  Reads the body as JSON into the type written after the function's name, like [json (HttpRequest)](https://github.com/khalyomede/vex/blob/main/README.md#json-httprequest), and only when its content type says it is JSON. For a service that sends JSON under another content type, read the [text](https://github.com/khalyomede/vex/blob/main/README.md#text-httpresponse), then use [parse_json](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string). The status is not looked at: a 404 whose body is JSON is read too, so check [status](https://github.com/khalyomede/vex/blob/main/README.md#status-httpresponse) first when it matters.
+  Reads the body as JSON into the type written after the function's name, like [json (HttpRequest)](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#json-httprequest), and only when its content type says it is JSON. For a service that sends JSON under another content type, read the [text](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#text-httpresponse), then use [parse_json](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#parse_json-string). The status is not looked at: a 404 whose body is JSON is read too, so check [status](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#status-httpresponse) first when it matters.
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#json-httpresponse)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#json-httpresponse)
 == the body of a request, into a type that does not exist
 return match request.js|on<Book>() {}
   ```vex
   function (request: HttpRequest) json<Book>(): Result<Book, JsonBodyError>
   ```
 
-  Reads the body as JSON into the type written after the function's name, like [parse_json](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string) reads a text: see [JSON](https://github.com/khalyomede/vex/blob/main/README.md#json). It fails with a [JsonBodyError](https://github.com/khalyomede/vex/blob/main/README.md#jsonerror).
+  Reads the body as JSON into the type written after the function's name, like [parse_json](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#parse_json-string) reads a text: see [JSON](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#json). It fails with a [JsonBodyError](https://github.com/khalyomede/vex/blob/main/README.md#jsonerror).
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#json-httprequest)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#json-httprequest)
 == a form, into a type that does not exist
 return match request.fo|rm<Upload>() {}
   ```vex
@@ -60,7 +60,7 @@ return match request.fo|rm<Upload>() {}
 
   Reads the body as a form into the type written after the function's name, with the files it sends: see [Forms](https://github.com/khalyomede/vex/blob/main/README.md#forms). It fails with a [FormError](https://github.com/khalyomede/vex/blob/main/README.md#form-errors).
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#form-httprequest)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#form-httprequest)
 == a text, into a type that JSON cannot hold
 variable size: Integer = match "{}".parse_js|on<HttpServer>() {}
   ```vex
@@ -69,7 +69,7 @@ variable size: Integer = match "{}".parse_js|on<HttpServer>() {}
 
   Reads the text as JSON into the type written after the function's name. It fails with a [JsonError](https://github.com/khalyomede/vex/blob/main/README.md#jsonerror), which says where: `$` is the whole text, `.title` a key, `[2]` the place of an item in its list, like `$.authors[2].born`.
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#parse_json-string)
 == a function that reads JSON, on a value that has none
 variable size: Integer = match 412.parse_js|on<Integer>() {}
   ```vex
@@ -83,4 +83,4 @@ variable size: Integer = match "{}".parse_js|on<Book, Author>() {}
 
   Reads the text as JSON into the type written after the function's name. It fails with a [JsonError](https://github.com/khalyomede/vex/blob/main/README.md#jsonerror), which says where: `$` is the whole text, `.title` a key, `[2]` the place of an item in its list, like `$.authors[2].born`.
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#parse_json-string)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#parse_json-string)

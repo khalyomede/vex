@@ -49,7 +49,7 @@ Transactions are written like those of [`PostgreSqlConnection`](0009-postgresql.
 - **The same rules as `PostgreSqlConnection`** for the query, the values, the columns and the errors.
 - **The same [queries](0054-sql-queries.md)**, with the same text. Eight of them were tried with SQLite 3.54 on 2026-12-29, and one differs: its `like` ignores the case of the letters A to Z, so `contains(value = "un")` also finds `Under`. The connection sets `case_sensitive_like`, so a query finds the same rows in both databases.
 - **The order of the texts differs**: SQLite uses the codes of the characters, so `Zoo` comes before `apple`, and PostgreSQL the language of its database.
-- **`create` fails when the file exists, and `open` when it does not**, like the functions of [File](../README.md#file). SQLite alone makes a new empty database when a name is misspelled.
+- **`create` fails when the file exists, and `open` when it does not**, like the functions of [File](../STANDARD_LIBRARY.md#file). SQLite alone makes a new empty database when a name is misspelled.
 - **`in_memory()` writes nothing on the disk**, and disappears after its last use.
 - **Foreign keys are checked.** SQLite does not check them unless it is asked to, which surprises many people.
 - **A name between `"` is always a column.** SQLite takes a misspelled one for a text, and says nothing.

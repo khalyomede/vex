@@ -76,7 +76,7 @@ variable tags: Set<String> = Set<String>().uni|on(value = Set<String>())
 
   Gives a new set with the values of both: its own, then the new ones of the other.
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#union-set)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#union-set)
 == a number
 return 1|2
   (nothing)

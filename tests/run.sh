@@ -87,7 +87,7 @@
 #   tests/declarations/name.expected   the programs of tests/hovers/name.txt again: where
 #                                  vexc --lsp says that the name at the | is declared
 #   tests/hovers/texts.ml          every built-in, and every function of one: those that the README
-#                                  has no text for, which a hover needs
+#                                  and STANDARD_LIBRARY.md have no text for, which a hover needs
 #   tests/playground/name.vex      a program given to the playground's Check and Run, without
 #                                  a browser: page.ml calls them as the page does, and shows
 #                                  their errors, what the program prints, and what each
@@ -117,8 +117,10 @@
 #                                  writes in it while waits.vex wants to (see sqlite)
 #   tests/sql                      not run here: tools/checks/sql.py runs the queries of
 #                                  tests/programs/sql_queries_ok.vex on a real PostgreSQL
-#   README.md                      its samples, which must compile ("readme samples"): see
-#                                  samples, near the end of this file
+#   README.md, STANDARD_LIBRARY.md their samples, which must compile ("readme samples" and
+#                                  "standard library samples"): see samples, near the end of
+#                                  this file. Both must also be short enough for GitHub to show
+#                                  them whole ("documentation sizes")
 #
 # A test that is a folder may need links: its file links.txt has one per line, like
 # "data/loop ." for a link data/loop to the folder holding it. They are made in the copy
@@ -841,10 +843,10 @@ for file in "$root"/tests/long/*.awk; do
   check "long $name" "${file%.awk}.expected" "$work/g_$name" main.vex long
 done
 
-# samples <folder> <file>: the samples of the README that are wrong, each with its line there
+# samples <folder> <file>: the samples of the file that are wrong, each with its line there
 # and what vexc says. One after "<!-- skip -->" is left out, and one after "<!-- error -->"
 # must not compile. Each is a program of its own, given the start and the end it leaves out,
-# and formatted, since the README has 2 spaces on purpose. Many only show a call, and store
+# and formatted, since the samples have 2 spaces on purpose. Many only show a call, and store
 # what it gives without reading it: this is the one mistake a sample may have.
 samples() {
   cd "$1" || return
@@ -903,14 +905,29 @@ samples() {
       *) wanted=1 wrong="must not compile" ;;
     esac
     if [ $code -ne $wanted ]; then
-      echo "== README.md:${line%.vex} $wrong (exit $code)"
+      echo "== $2:${line%.vex} $wrong (exit $code)"
       if [ -n "$said" ]; then echo "$said"; fi
     fi
   done
-  if [ $tried -eq 0 ]; then echo "The README has no sample."; else echo "Every sample was tried."; fi
+  if [ $tried -eq 0 ]; then echo "$2 has no sample."; else echo "Every sample was tried."; fi
 }
 mkdir "$work/readme" && cp "$root/README.md" "$work/readme/"
 check "readme samples" "$root/tests/readme.expected" "$work/readme" README.md samples
+mkdir "$work/standard_library" && cp "$root/STANDARD_LIBRARY.md" "$work/standard_library/"
+check "standard library samples" "$root/tests/standard_library.expected" "$work/standard_library" STANDARD_LIBRARY.md samples
+
+# sizes <folder> <file>: the files of the documentation that GitHub may soon cut. It shows the
+# first 512,000 bytes of a Markdown file, and nothing says that the rest is missing.
+sizes() {
+  for file in README.md STANDARD_LIBRARY.md; do
+    size=$(($(wc -c < "$1/$file")))
+    if [ $size -gt 500000 ]; then
+      echo "$file has $size bytes, and GitHub only shows the first 512,000: move a part of it to its own file."
+    fi
+  done
+  echo "Every size was read."
+}
+check "documentation sizes" "$root/tests/sizes.expected" "$root" "" sizes
 
 mkdir "$work/examples" && cp "$root"/examples/*.vex "$work/examples/"
 for name in main booleans functions lists longitude yield contracts; do

@@ -61,9 +61,9 @@ variable count: Who|le = 1
   type Whole
   ```
 
-  An Integer is a whole number. Arithmetic can fail: a result too large for an Integer is an `OverflowError`, and dividing by zero is a `DivisionByZeroError`. So these functions return a [Result](https://github.com/khalyomede/vex/blob/main/README.md#result).
+  An Integer is a whole number. Arithmetic can fail: a result too large for an Integer is an `OverflowError`, and dividing by zero is a `DivisionByZeroError`. So these functions return a [Result](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result).
 
-  [Read more](https://github.com/khalyomede/vex/blob/main/README.md#integer)
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer)
 == a name that this file does not import, and that two folders have
 variable server: Sta|te = 1
   (nothing)

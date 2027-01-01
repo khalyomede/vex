@@ -1,6 +1,6 @@
 # Decisions
 
-What was decided for Vex, and why. The [README](README.md) says how Vex works, and its [roadmap](README.md#roadmap) says what comes next: this file keeps the reasons, so a question that was settled is not opened again by accident.
+What was decided for Vex, and why. The [README](README.md) and the [standard library](STANDARD_LIBRARY.md) say how Vex works, and the [roadmap](README.md#roadmap) says what comes next: this file keeps the reasons, so a question that was settled is not opened again by accident.
 
 - The date is the day of the decision. When a decision replaced an older one, only the last is kept, with what it replaced.
 - "Refused" means tried or discussed, then left out. Bring one back only with a new reason.
@@ -198,7 +198,7 @@ All of 2026-12-28. [Their spec](spec/0005-bytes-functions.md) has the rules.
 - **SHA-256 is `bytes.to_sha256()`**, and only on `Bytes`, in [its spec](spec/0006-sha-256.md): a text says how it becomes bytes first. It is written in the runtime, so it needs no OpenSSL. Refused for now: SHA-512, until something needs it. Refused: SHA-1 and MD5, which are broken.
 - **HMAC is `bytes.to_hmac_sha256(key = ...)`**, in [its spec](spec/0007-hmac.md).
 - **`equals` on `Bytes` always reads them to the end**, so its time does not tell where two signatures differ. The compiler cannot know which `Bytes` are a signature, once they went through a field or a function, and 32 bytes take as long as before. Replaced: `has_hmac_sha256`, a function to remember. Refused: a check that lasts a minimum time, which makes each one slower and still shows what is longer.
-- **`equals` on a `String` still stops at the first difference**: texts are compared everywhere, and rarely secret. The README says to compare signatures as `Bytes`, and a text that is secret goes in a [`Secret`](#secrets).
+- **`equals` on a `String` still stops at the first difference**: texts are compared everywhere, and rarely secret. The documentation says to compare signatures as `Bytes`, and a text that is secret goes in a [`Secret`](#secrets).
 - **PBKDF2 stays inside `vexc`**, for the client of PostgreSQL only, and is written with it. Public, it would be the only function for passwords, and `rounds = 1` would compile. Made well, it blocks the other tasks: 600,000 rounds take 175 ms on a Mac. It can become public later, but taking it back would break programs.
 
 ## Secrets
@@ -209,7 +209,7 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 - **`reveal()` is the only way to read it**, so a review finds each place with one search. Refused: `secret.value`, which looks like any field, and a text like `***` inside `"${...}"`, which compiles and writes a useless line instead of showing the mistake.
 - **It is a kind of type of its own in `vexc`**, not a type with a hidden field: a part of the compiler that does not know it refuses it, instead of showing what it holds.
 - **`equals` always reads both values to the end**, also for a `Secret<String>`, so its time does not tell where two secrets differ. It can tell a length, or which type of a union it is: hiding that would need a maximum size.
-- **A `Map` or a `Set` in a `Secret` is not compared**: the time to look for a key would tell which ones are there. Refused: comparing them anyway, with a note in the README.
+- **A `Map` or a `Set` in a `Secret` is not compared**: the time to look for a key would tell which ones are there. Refused: comparing them anyway, with a note in the documentation.
 - **The memory is filled with zeros after the last use**, also what is inside the value: the texts of a type, the items of a list. The blocks are marked when the `Secret` is made, so a value that `reveal()` gave is covered too, whoever uses it last. Refused: filling them when the `Secret` itself goes away, since a revealed value can live longer.
 - **What a program makes from a revealed value is an ordinary value**. Refused: a mark that follows it everywhere, which would slow down every text and hide a rule.
 - **No JSON, in both directions**. Writing it would show the value. Reading a password from the body of a login is useful, and is refused for now, since a type would then have only one of the two directions. It can come later without breaking programs.
@@ -220,7 +220,7 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 
 - **A program that is not formatted does not compile** (2026-12-18). `vexc --format` writes the one layout. This check comes last, so real mistakes are shown first.
 - **The layout**: 4 spaces, LF, UTF-8 without BOM, at most one blank line, and a blank line between statements of different kinds.
-- **The samples of the README have 2 spaces on purpose**, to stay compact.
+- **The samples of the documentation have 2 spaces on purpose**, to stay compact.
 - **`// @todo ...` is a note, not a placeholder** (2026-12-15). Lookalikes such as `TODO` or `FIXME` do not compile, so that `vexc --todos` never misses one.
 - **The documentation of a program is written with `doc`, always last** (2026-12-30): `title: String doc "The title on its cover."`, in [its spec](spec/0075-documentation.md). The place says what the text describes, like for `json "..."`, so no name is written twice, and a mistake does not compile. A `//` comment stays a note for whoever changes the code. Refused:
   - `/// title: ...` and tags like `// @param title`: a rename is done in two places, and a `//` written by mistake for `///` hides the text with no error;
@@ -316,11 +316,11 @@ How they work is in the [README](README.md#urls), and why in [their spec](spec/0
 - **`with_path`, `with_query` and `Url(...)` write the values**, and a text with a value inside does not compile, like for [SQL queries](#sql-queries). Refused: a function that only encodes a text, which can be forgotten.
 - **The wrong scheme does not compile when the URL is written in the request**, and is a `UrlSchemeError` otherwise. A request that a server received gives this error too when it is sent, since it has no URL.
 - **`with_path` and `with_query` replace.** Adding to them would be another function, once it is needed.
-- **A segment `.` or `..` is written `%2E` or `%2E%2E`.** Many servers read it as `..` all the same, and the README says so. Refused: an error for these two, which would make `with_path` give a `Result` for everyone.
+- **A segment `.` or `..` is written `%2E` or `%2E%2E`.** Many servers read it as `..` all the same, and the documentation says so. Refused: an error for these two, which would make `with_path` give a `Result` for everyone.
 - **The host has ASCII letters only.** Changing `été.com` to its form in `xn--` needs large tables, and lets a name look like another one. The message says which form to write.
 - **No user name and no password**, as before: URLs end in logs.
 - **Bytes that are no text are refused**, like `%FF`. Otherwise reading a path would give a `Result` each time.
-- **`query()` gives a `DuplicateKeyError`** when a name comes twice. `query()` of an `HttpRequest` cannot fail, since a server answers 400 to such a request before the handler. For a request that the program makes, it gives an empty map then, and the README says so.
+- **`query()` gives a `DuplicateKeyError`** when a name comes twice. `query()` of an `HttpRequest` cannot fail, since a server answers 400 to such a request before the handler. For a request that the program makes, it gives an empty map then, and the documentation says so.
 - **It is not the type of a column in a database**, for now, like [`Port`](#tcp).
 - **`Url(...)` takes the parts of a URL** (2026-12-29), in [its spec](spec/0073-url-from-its-parts.md): `scheme`, `base`, `domain`, `port`, `path` and `query`, where only the first two are required. It replaced `Url.from_parts`, and `text.to_url()` replaced `Url(value = text)`. Refused:
   - `Url.parse(value = text)`: [reading a text starts from the text](#bytes);
@@ -536,7 +536,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - A function shows its signature only. Its text comes with hover.
 - **What a hover shows** (2026-12-30), in [its spec](spec/0060-language-server.md): the declaration, its `doc`, then each parameter or field that has one.
   - A function that is called shows the types of this call: `List<String>`, not `List<U>`.
-  - A built-in shows the first paragraph of its section in the README, or its line in a table of errors, then a link to the section. The build puts these texts in `vexc`, so they are written once. A test refuses a built-in that has none.
+  - A built-in shows the first paragraph of its section in the documentation, or its line in a table of errors, then a link to the section. The build puts these texts in `vexc`, so they are written once. A test refuses a built-in that has none.
   - The name of an argument of a built-in only has the link: the text is about the function, not about this argument.
   - A field shows its `json`, `sql` and `form` everywhere, also on the argument that fills it, as in `User(first_name = "Ada")` (2026-12-31). It is the same field, so it looks the same.
   - A function that a contract asks for, with no `doc`, shows the one of the contract, and says it: "From the contract Shape". Refused: showing nothing, when the text is one line away.
@@ -546,7 +546,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 - **Where going to a declaration leads** (2026-12-31), in [its spec](spec/0060-language-server.md): the place that a hover already finds, so both always speak of the same declaration.
   - A type that is made goes to its `new`, when it has one: this is the function that runs.
   - Through a contract, it goes to the line of the contract. Refused: going to one of the types that keep it, which would be a guess.
-  - What is built in goes nowhere. Refused: a file made by `vexc` for each built-in, which can only be read. The hover links to the README, which says more.
+  - What is built in goes nowhere. Refused: a file made by `vexc` for each built-in, which can only be read. The hover links to the documentation, which says more.
 - **Only OCaml 5.5 and newer** (2026-12-25). Vex 1.0 will come ready built, so only the project itself builds the source.
 
 - **Built-in types can be written in Vex** (2026-12-29), in `src/library`, a file for each one. A program that imports one is checked with them, as if they were its own, so C, `--run` and the playground do the same with nothing more to write. The compiler only adds what needs the fields of a type. The types that only the library uses have a name with a `_`, which no program can declare: `SqlPart` stays free for yours. Refused: writing them in C and in OCaml, twice the work for each function.
@@ -554,7 +554,8 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
 ## Tests, documentation and distribution
 
 - **The tests live in the repository**, in `tests/`, and each program runs compiled and with `--run`.
-- **The README is the documentation**, and its samples compile: a test tries each of them (2026-12-28). `<!-- skip -->` leaves one out, and `<!-- error -->` marks one that must fail. A sample may store a `Result` or a `Maybe` it never reads, the one mistake the test lets pass: handling it each time would hide what the sample shows.
+- **The documentation is two files** (2027-01-01): the README explains Vex, and [STANDARD_LIBRARY.md](STANDARD_LIBRARY.md) has the functions of every built-in type, which were its section "API". GitHub only shows the first 512,000 bytes of a file: the README had 522,013, so its last sections, the roadmap too, were missing with nothing to say so. A test now fails when one of them has more than 500,000. Refused: shorter texts, which only wait for the next feature, and for now a file for each type, where nobody can search all of them at once on the page.
+- **The samples of the documentation compile**: a test tries each of them (2026-12-28). `<!-- skip -->` leaves one out, and `<!-- error -->` marks one that must fail. A sample may store a `Result` or a `Maybe` it never reads, the one mistake the test lets pass: handling it each time would hide what the sample shows.
 - **The roadmap only lists what is left** (2026-12-24), one short line for each item (2026-12-28). What a finished feature does belongs to its own section.
 - **Each item of the roadmap has a spec**, in [spec](spec/README.md) (2026-12-28), like `spec/0004-tcp.md`. It is reviewed before any code is written. Its number never changes, even when the roadmap does.
 - **Two versions in the roadmap, 0.4 and later** (2026-12-28). Replaced: a list for each of 0.5, 1.0, 1.1 and 2.0.

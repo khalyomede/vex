@@ -10,7 +10,7 @@ Logs and large exports often have one JSON value on each line.
 
 ## What works already
 
-A [LineReader](../README.md#linereader) reads a file line by line, in constant memory, and `line.text().parse_json<Book>()` reads each one. This item is only a shorter way.
+A [LineReader](../STANDARD_LIBRARY.md#linereader) reads a file line by line, in constant memory, and `line.text().parse_json<Book>()` reads each one. This item is only a shorter way.
 
 ## The idea
 

@@ -6,7 +6,7 @@ A type-safe programming language. `vexc`, its compiler, is written in OCaml and 
 
 - Read the matching section of `DECISIONS.md` before proposing a name, an API or a rule. It says what was decided, why, and what was refused. Do not bring back something refused without a new reason.
 - The main principle is "no hidden rules": nothing is dropped, converted or chosen without the code saying so.
-- `README.md` is the documentation, and says how Vex works today. Its roadmap says what comes next, one line for each item.
+- `README.md` and `STANDARD_LIBRARY.md` are the documentation, and say how Vex works today: the README explains the language, and the standard library has every function of the built-in types. The roadmap, in the README, says what comes next, one line for each item.
 - `spec` has a file for each item of the roadmap. Read it before working on the item: the work starts once its status is `accepted`.
 - Try a Vex sample with the compiler before showing it.
 
@@ -14,7 +14,7 @@ A type-safe programming language. `vexc`, its compiler, is written in OCaml and 
 
 - **A decision**: add it to the matching section of `DECISIONS.md`, with its date, its reason, and what was refused. When it replaces another one, rewrite that one instead of adding a second.
 - **Something users will notice**: add it to `CHANGELOG.md`, under `## [Unreleased]` at the top (create it when it is missing), in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. New and improved points go under "Added". "Changed" and "Removed" hold what people must adapt in their programs.
-- **A finished roadmap item**: remove it from the roadmap, describe it in its own section of the README, and set the status of its spec to `done`.
+- **A finished roadmap item**: remove it from the roadmap, describe it in its own section of the README, with its types and functions in `STANDARD_LIBRARY.md`, and set the status of its spec to `done`.
 - **The compiler, its runtime or an example**: rebuild the playground, once the tests pass.
 
 ## Commands
@@ -62,7 +62,7 @@ sh docs/playground/examples.sh
 - `src/vexc.ml`: the compiler, the interpreter of `--run`, the formatter and the language server.
 - `src/runtime`: the C runtime, a file for each subject. `src/build.ml` puts it inside `vexc`.
 - `src/library`: the built-in types written in Vex, a file for each one, which `src/build.ml` puts inside `vexc` too. The names a program can import are in `sql_types` and `form_types`, in `src/vexc.ml`.
-- `README.md`: `src/build.ml` also puts the first paragraph of each built-in's section inside `vexc`, for what an editor shows on hover. A new built-in needs a section there, or a line in a table of errors: the test `hovers texts` checks it.
+- `README.md` and `STANDARD_LIBRARY.md`: `src/build.ml` also puts the first paragraph of each built-in's section inside `vexc`, for what an editor shows on hover. A new built-in needs a section in `STANDARD_LIBRARY.md`, or a line in a table of errors: the test `hovers texts` checks it. GitHub only shows the first 512,000 bytes of a file: the test `documentation sizes` fails before that.
 - `src/clock.c`: the C that `vexc` itself calls, for a clock OCaml does not have. `src/clock.js` is the same for the playground.
 - `src/tls.c`: the same for TLS. It includes `src/runtime/tls.c`, which compiled programs hold too: change this one, and both do the same.
 - `src/sqlite.c`: the same for SQLite, with `src/runtime/sqlite.c`.
@@ -79,7 +79,7 @@ sh docs/playground/examples.sh
 
 - A program does the same compiled, with `--run` and in the playground: a change in one is made in the others, with a test.
 - Compiled programs free everything they allocate. The tests check it.
-- `.vex` files are indented with 4 spaces, as `vexc --format` writes them. The samples of the README have 2 spaces on purpose.
-- The samples of the README compile, and the test `readme` checks them. `<!-- skip -->` before a sample leaves it out, and `<!-- error -->` marks one that must not compile. A sample may store a `Result` it never reads, to stay short.
+- `.vex` files are indented with 4 spaces, as `vexc --format` writes them. The samples of the documentation have 2 spaces on purpose.
+- The samples of the README and of `STANDARD_LIBRARY.md` compile, and the tests `readme samples` and `standard library samples` check them. `<!-- skip -->` before a sample leaves it out, and `<!-- error -->` marks one that must not compile. A sample may store a `Result` it never reads, to stay short.
 - The documentation and the messages are in simple English, with short sentences.
 - `main.vex` at the root is a file to try things: never commit it.

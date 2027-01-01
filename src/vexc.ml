@@ -7519,7 +7519,7 @@ let in_braces (e : expr) = match e.desc with Construct _ -> true | _ -> false
 
 let typed pos ty desc : Typed.expr = { desc; ty; pos; last_use = false }
 
-(* The defaults of what is built in, as the README gives them. A request trusts the
+(* The defaults of what is built in, as the documentation gives them. A request trusts the
    certificates that the computer trusts. Each limit is a time that says something is wrong, and
    none is forever: a program that waits longer says so. *)
 let built_in_defaults =
@@ -13332,7 +13332,7 @@ module Hover = struct
   type hovered = {
     code : string;
     at : (pos * declaration) option;  (* where it is declared, when the project does it *)
-    titles : string list;  (* what is built in: the sections of the README that may tell of it, the best first *)
+    titles : string list;  (* what is built in: the sections of the documentation that may tell of it, the best first *)
     is_part : bool;  (* these sections are about what it is a part of, as for an argument: only their link is shown *)
   }
 
@@ -13475,7 +13475,7 @@ module Hover = struct
 
   let written_field (d : type_decl) n t = sprintf "%s: %s%s%s" n t (shown_default (List.assoc_opt n d.field_defaults)) (other_names d n)
 
-  (* The name of the value that a function of a type is called on, as in the README. *)
+  (* The name of the value that a function of a type is called on, as in STANDARD_LIBRARY.md. *)
   let receiver_name n =
     match n with
     | "Integer" | "Float" | "Decimal" -> "number"
@@ -13579,10 +13579,10 @@ module Hover = struct
   (* ---------- What is called ---------- *)
 
   (* What a call names, for its name and for those of its arguments: what it takes, how it is shown,
-     where it is declared, and the sections of the README about it. *)
+     where it is declared, and the sections of the documentation about it. *)
   type called = { s : signature_there; shown : signature_there -> string; from : (pos * declaration) option; about : string list }
 
-  (* The sections of the README about the function m of a value of type t. *)
+  (* The sections of the documentation about the function m of a value of type t. *)
   let titles general m = sprintf "%s (%s)" m general :: (match m with "equals" -> [ "Equality" ] | "message" -> [ "message (Error)" ] | m -> [ m ])
   let titles_of t m = titles (match t with T_task _ | T_list (T_task _) -> "Task" | t -> general_name t) m
 
@@ -13912,7 +13912,7 @@ module Hover = struct
     written : string option;  (* its doc "..." *)
     parts : (string * string) list;  (* its parameters or its fields that have one *)
     contract : string option;  (* the one these come from, when what keeps it says nothing *)
-    read : (string * string) option;  (* the anchor of a section of the README, and its text, when it is about the name itself *)
+    read : (string * string) option;  (* the link of a section of the documentation, like "README.md#unions", and its text, when it is about the name itself *)
   }
 
   let said_of (p : program) (found : hovered) : said =
@@ -13981,13 +13981,13 @@ module Hover = struct
     match promised with
     | Some (c, read) -> { declared = found.code; written; parts; contract = Some c; read = Some read }
     | None ->
-        let read = Option.map (fun (anchor, text) -> (anchor, if found.is_part then "" else text)) (documented found.titles) in
+        let read = Option.map (fun (link, text) -> (link, if found.is_part then "" else text)) (documented found.titles) in
         { declared = found.code; written; parts; contract; read }
 
   let site = "https://github.com/khalyomede/vex/blob/main/"
 
-  (* The links of a text of the README: to a full address, or only their words. *)
-  let with_links ~markdown text =
+  (* The links of a text of the documentation, which is in [file]: to a full address, or only their words. *)
+  let with_links ~markdown ~file text =
     let b = Buffer.create (String.length text) in
     let n = String.length text in
     let rec go i start =
@@ -14002,7 +14002,7 @@ module Hover = struct
                 if markdown then
                   Buffer.add_string b
                     (sprintf "](%s)"
-                       (if String.starts_with ~prefix:"http" target then target else if String.starts_with ~prefix:"#" target then site ^ "README.md" ^ target else site ^ target));
+                       (if String.starts_with ~prefix:"http" target then target else if String.starts_with ~prefix:"#" target then site ^ file ^ target else site ^ target));
                 go (stop + 1) None
             | None -> Buffer.add_char b ']'; go (i + 1) None)
         | c -> Buffer.add_char b c; go (i + 1) start
@@ -14034,9 +14034,9 @@ module Hover = struct
     let words, link =
       match s.read with
       | None -> ("", "")
-      | Some (anchor, words) ->
-          let section = sprintf "%sREADME.md#%s" site anchor in
-          (with_links ~markdown words, if markdown then sprintf "[Read more](%s)" section else section)
+      | Some (link, words) ->
+          let section = site ^ link and file = List.hd (String.split_on_char '#' link) in
+          (with_links ~markdown ~file words, if markdown then sprintf "[Read more](%s)" section else section)
     in
     [ code; Option.fold ~none:"" ~some:text s.written; list; words; from_contract; link ] |> List.filter (fun s -> s <> "") |> String.concat "\n\n"
 
@@ -14152,7 +14152,7 @@ let format_tokens (src : string) : ftok array =
   done;
   Array.of_list (List.rev !toks)
 
-(* Spaces per level. The README writes its examples with 2: its checker doubles them. *)
+(* Spaces per level. The documentation writes its examples with 2: its checker doubles them. *)
 let indent_size = 4
 
 let format_source (src : string) : string =

@@ -29,7 +29,7 @@ Exit code: 0
 - **A program built without it** is not slower, nor larger.
 - **The report goes to the error output**, so `./main > file` only has what the program prints.
 - **It comes however the program ends**: with its `return`, with Ctrl-C for a server, and also when the stack is full or the memory runs out.
-- **The totals are written like in Vex**: the text of a [Duration](../README.md#duration), which is exact, and the one of a [FileSize](../README.md#filesize), which is rounded.
+- **The totals are written like in Vex**: the text of a [Duration](../STANDARD_LIBRARY.md#duration), which is exact, and the one of a [FileSize](../STANDARD_LIBRARY.md#filesize), which is rounded.
 
 ## The totals
 
