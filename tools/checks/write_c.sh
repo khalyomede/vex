@@ -25,7 +25,7 @@ mkdir -p /tmp/one$PART
 for f in tests/programs/*.vex examples/*.vex tests/examples/*.vex; do
   rm -rf /tmp/one$PART; mkdir /tmp/one$PART; cp "$f" /tmp/one$PART/; b=$(basename "$f" .vex); one "$(dirname "$f" | tr / _)__$b" /tmp/one$PART "$b.vex"
 done
-for d in tests/projects/*/ tests/runtime/*/ tests/output/*/ tests/run/*/ tests/format/*/ tests/todos/*/ examples/places/ examples/http-server/ examples/real-time-chat/; do
+for d in tests/projects/*/ tests/runtime/*/ tests/output/*/ tests/input/*/ tests/run/*/ tests/format/*/ tests/todos/*/ examples/places/ examples/http-server/ examples/real-time-chat/; do
   one "$(echo "${d%/}" | tr / _)" "$d" main.vex
 done
 mkdir -p /tmp/one$PART && rm -rf /tmp/one$PART && mkdir /tmp/one$PART && cp -R examples/places/. /tmp/one$PART/

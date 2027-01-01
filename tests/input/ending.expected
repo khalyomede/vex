@@ -1,0 +1,15 @@
+== compiled ==
+the steps start
+a line: one
+the last one: two
+the input ends: the end
+it stays ended: the end
+exit 0
+values alive at the end: 0
+== run ==
+the steps start
+a line: one
+the last one: two
+the input ends: the end
+it stays ended: the end
+exit 0

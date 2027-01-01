@@ -1,7 +1,8 @@
 # mac.py <repository> <folder of c_of.sh> [flags]: on the Mac, compiles the C of every program of
 # tests/programs that runs, with its own clang, 6 at a time, then runs it: same output, same exit code,
 # nothing left alive. Programs that open few files at most are left out, and those with TLS when Homebrew
-# has no openssl@3. Prints clang's warnings, once each.
+# has no openssl@3. Then the same for the programs of tests/input that a given.sh gives their input, in a
+# named pipe: macOS does not say that one ended as Linux does. Prints clang's warnings, once each.
 import sys, os, re, glob, subprocess, tempfile, time, signal, threading
 from multiprocessing.pool import ThreadPool
 repo, c = sys.argv[1], sys.argv[2] + "/c/tests_programs__"; flags = sys.argv[3:]
@@ -43,7 +44,21 @@ def one(vex):
     left = open(alive).read().split() if os.path.exists(alive) else None
     if left and left[0] != "0": return name, left[0] + " values left alive", warnings
     return name, "", warnings
-files = sorted(glob.glob(repo + "/tests/programs/*.vex")); R = [r for r in ThreadPool(6).map(one, files, 1) if r]
+def given(folder):
+    name = "input " + os.path.basename(folder); d = os.path.join(top, name); os.mkdir(d)
+    want = open(folder + ".expected").read().split("== compiled ==\n")[1].split("== run ==\n")[0]
+    r = subprocess.run(["clang", "-std=gnu11", "-O2", "-pthread", *flags, "-o", d + "/main", sys.argv[2] + "/c/tests_input_" + os.path.basename(folder) + ".used.c", "-lm"], capture_output=True, text=True, errors="replace")
+    warnings = [name + ": " + re.sub(r"^.*?: warning", "warning", l) for l in r.stderr.split("\n") if " warning: " in l]
+    if r.returncode: return name, "does not compile: " + r.stderr[:300], warnings
+    os.mkfifo(d + "/given"); alive = d + "/alive"
+    p = subprocess.Popen(["sh", "-c", '(./main < given 2>&1; echo "exit $?") | sh "$1"', "sh", folder + "/given.sh"], cwd=d, stdout=subprocess.PIPE, env=dict(os.environ, VEX_LEAKS=alive), start_new_session=True)
+    try: got = p.communicate(timeout=20)[0].decode(errors="replace")
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL); return name, "still waits after 20 s, having printed " + repr(p.communicate()[0][-200:]), warnings
+    if os.path.exists(alive): got += "values alive at the end: " + open(alive).read().split("\n")[0] + "\n"
+    return name, "" if got == want else "expected " + repr(want[-200:]) + " got " + repr(got[-200:]), warnings
+files = sorted(glob.glob(repo + "/tests/programs/*.vex")); folders = sorted(os.path.dirname(g) for g in glob.glob(repo + "/tests/input/*/given.sh"))
+pool = ThreadPool(6); R = [r for r in pool.map(one, files, 1) + pool.map(given, folders, 1) if r]
 for n, why, _ in R:
     if why: print("FAIL", n, why)
 for w in sorted(w for r in R for w in r[2]): print(w)

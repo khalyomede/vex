@@ -106,6 +106,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A WebSocket no longer loses someone who still answers, after a computation longer than `ping_every` kept the program busy. The ping was sent late, and the connection cut without waiting for the answer. The other side now has `ping_every` to answer, counted from the ping.
 - In a compiled program, `next` on an `InputReader` that already has its line gives it at once. It waited for one more line to come. `--run` was already right.
 - In a compiled program, when several tasks read the console, none waits for a line that another task has already taken from the system. It went on only when more came, or at the end of the input. `--run` was already right.
+- On a Mac, a compiled program sees the end of its input when it is a named pipe, made with `mkfifo`. It waited forever, and never gave a last line with no line break. `--run` was already right.
 
 ## [0.3.0] - 2026-12-27
 

@@ -19,8 +19,9 @@
    the BSDs, both one-shot, so a descriptor stops being watched once it woke its tasks.
    Elsewhere, or with VEX_USE_POLL defined, poll(2) is given every descriptor with tasks
    waiting, at each round. A descriptor the back end refuses (a regular file or /dev/null
-   on Linux, /dev/null on macOS) is given to poll(2) the same way, with the back end's own
-   descriptor among them, while tasks wait on it.
+   on Linux, /dev/null on macOS), or one whose end it does not see (see vex_named_pipe), is
+   given to poll(2) the same way, with the back end's own descriptor among them, while tasks
+   wait on it.
    Whichever comes first, the descriptor or the time, wakes the task, and the other is
    cleared: a task woken by its time has timed_out set and no longer waits on its
    descriptor, nor on its channel. Nothing is allocated for a wait, so nothing is freed
@@ -136,7 +137,7 @@ __attribute__((cold)) static void vex_io_open(void) {
 static int vex_io_watch(int fd, vex_FdWaits *w, int want) {
   vex_io_open();
   if (want == w->armed) return 0;
-  if (vex_io < 0) return -1;
+  if (vex_io < 0 || vex_named_pipe(fd)) return -1;
 #if defined(VEX_EPOLL)
   if (!want) {
     epoll_ctl(vex_io, EPOLL_CTL_DEL, fd, 0);
@@ -331,7 +332,7 @@ static void vex_io_wait(int timeout) {
     vex_pollfds[i] = (struct pollfd){ vex_polled.items[i], (short)((w->in || w->both ? POLLIN : 0) | (w->out || w->both ? POLLOUT : 0)), 0 };
   }
   vex_pollfds[n] = (struct pollfd){ vex_io >= 0 ? vex_io : vex_wake[0], POLLIN, 0 };
-  while (poll(vex_pollfds, (nfds_t)n + 1, timeout) < 0)
+  while (vex_poll(vex_pollfds, (nfds_t)n + 1, timeout) < 0)
     if (errno != EINTR || vex_stop || vex_signal) return;
   for (size_t i = 0; i < n; i++) {
     short r = vex_pollfds[i].revents;

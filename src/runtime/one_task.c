@@ -34,7 +34,7 @@ static void vex_wait(void) {
   /* Only a time, which came already, like a sleep of 0: nothing to ask the kernel. */
   if (vex_waited.fd < 0 && until <= now) return;
   for (;;) {
-    int n = poll(p, 2, vex_wait_length(until, now));
+    int n = vex_poll(p, 2, vex_wait_length(until, now));
     if (vex_stop || (n > 0 && p[0].revents)) return;
     if (until == INT64_MAX) continue;
     now = vex_now();

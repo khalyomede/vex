@@ -51,10 +51,60 @@ __attribute__((cold)) static VexError vex_timeout_error(const char *what, int64_
   const char *text = vex_concat(4, what, " ", limit.text, end);
   return (VexError){ VEX_KIND_TimeoutError, 0, (void *)text };
 }
+/* Whether fd is a named pipe (mkfifo), on macOS: once the last program writing to it closed
+   it, only select(2) says so there. Neither poll(2) nor kqueue(2) does, even asked later. Of
+   all a program waits for, only its input can be one, and it stays the same until the end. An
+   ordinary pipe, like in "a | b", is on no disk, and has no such problem. */
+static int vex_named_pipe(int fd) {
+#ifdef __APPLE__
+  static int named = -1;
+  struct stat st;
+  if (fd != STDIN_FILENO) return 0;
+  if (named < 0) named = fstat(fd, &st) == 0 && S_ISFIFO(st.st_mode) && st.st_dev != 0;
+  return named;
+#else
+  (void)fd;
+  return 0;
+#endif
+}
+/* What poll(2) does, with select(2), on macOS. Its sets of descriptors are as long as the
+   highest one needs, rather than an fd_set, which stops at 1024. */
+__attribute__((cold, noinline)) static int vex_select(struct pollfd *p, nfds_t n, int timeout) {
+#ifdef __APPLE__
+  int last = 0;
+  for (nfds_t i = 0; i < n; i++) if (p[i].fd > last) last = p[i].fd;
+  uint32_t in[last / 32 + 1], out[last / 32 + 1];
+  memset(in, 0, sizeof in);
+  memset(out, 0, sizeof out);
+  for (nfds_t i = 0; i < n; i++) {
+    int fd = p[i].fd;
+    p[i].revents = 0;
+    if (fd < 0) continue;
+    if (p[i].events & POLLIN) in[fd / 32] |= UINT32_C(1) << fd % 32;
+    if (p[i].events & POLLOUT) out[fd / 32] |= UINT32_C(1) << fd % 32;
+  }
+  struct timeval limit = { timeout / 1000, timeout % 1000 * 1000 };
+  int ready = select(last + 1, (fd_set *)in, (fd_set *)out, 0, timeout < 0 ? 0 : &limit);
+  for (nfds_t i = 0; ready > 0 && i < n; i++) {
+    int fd = p[i].fd;
+    if (fd < 0) continue;
+    if (in[fd / 32] >> fd % 32 & 1) p[i].revents |= POLLIN;
+    if (out[fd / 32] >> fd % 32 & 1) p[i].revents |= POLLOUT;
+  }
+  return ready;
+#else
+  return poll(p, n, timeout);
+#endif
+}
+/* poll(2), which also sees the end of a named pipe. */
+static int vex_poll(struct pollfd *p, nfds_t n, int timeout) {
+  for (nfds_t i = 0; i < n; i++) if (vex_named_pipe(p[i].fd)) return vex_select(p, n, timeout);
+  return poll(p, n, timeout);
+}
 /* Whether fd is ready, without waiting: an error or a hang-up counts, so the call sees it. */
 __attribute__((noinline)) static int vex_fd_ready(int fd, short events) {
   struct pollfd p = { fd, events, 0 };
-  return poll(&p, 1, 0) != 0;
+  return vex_poll(&p, 1, 0) != 0;
 }
 /* A descriptor of the program's own: a call never waits on it, and no program it starts has it. */
 static void vex_nonblocking(int fd) {

@@ -4,6 +4,10 @@
    are those of sockets, for the HTTP server and client, and of the limit on open files.
    Needs nothing. */
 
+#ifdef __APPLE__
+/* select(2) then takes descriptors above 1024 too: see vex_select. */
+#define _DARWIN_UNLIMITED_SELECT 1
+#endif
 #include <errno.h>
 #include <math.h>
 #include <poll.h>
@@ -21,6 +25,7 @@
 #ifdef __APPLE__
 #include <sys/random.h>
 #include <sys/acl.h>
+#include <sys/select.h>
 #endif
 #ifdef __linux__
 #include <sys/syscall.h>
