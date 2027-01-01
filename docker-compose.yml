@@ -44,6 +44,28 @@ services:
     working_dir: /work
     volumes:
       - .:/work
+  # Builds the Zed extension, editors/zed: docker compose run --rm zed. wasi-sdk is the version that Zed uses.
+  zed:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM rust:1-slim-trixie
+        RUN apt-get update \
+         && apt-get install -y --no-install-recommends ca-certificates curl \
+         && rm -rf /var/lib/apt/lists/*
+        RUN rustup target add wasm32-wasip2
+        RUN case "$(uname -m)" in aarch64) cpu=arm64 other=arm64 ;; *) cpu=x64 other=x86_64 ;; esac \
+         && curl -fsSL "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.3/tree-sitter-linux-$$cpu.gz" \
+          | gunzip > /usr/local/bin/tree-sitter \
+         && chmod +x /usr/local/bin/tree-sitter \
+         && mkdir /opt/wasi-sdk \
+         && curl -fsSL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-$$other-linux.tar.gz" \
+          | tar -xz -C /opt/wasi-sdk --strip-components=1 \
+         && tree-sitter init-config
+    entrypoint: ["sh", "editors/zed/build.sh"]
+    working_dir: /work
+    volumes:
+      - .:/work
   # Serves docs/ like GitHub Pages does, at http://localhost:8417/playground/
   docs:
     image: busybox:1.36

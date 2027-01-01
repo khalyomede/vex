@@ -16,6 +16,7 @@ A type-safe programming language. `vexc`, its compiler, is written in OCaml and 
 - **Something users will notice**: add it to `CHANGELOG.md`, under `## [Unreleased]` at the top (create it when it is missing), in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. New and improved points go under "Added". "Changed" and "Removed" hold what people must adapt in their programs.
 - **A finished roadmap item**: remove it from the roadmap, describe it in its own section of the README, with its types and functions in `STANDARD_LIBRARY.md`, and set the status of its spec to `done`.
 - **The compiler, its runtime or an example**: rebuild the playground, once the tests pass.
+- **The syntax**: change what colors it too, `editors/tree-sitter/grammar.js` and `editors/vscode/syntaxes/vex.tmLanguage.json`, then build the Zed extension. Its build fails when the grammar does not read a program of the tests that compiles.
 
 ## Commands
 
@@ -51,6 +52,12 @@ Rebuild the playground, `docs/playground/vexc.js`:
 docker compose run --rm playground
 ```
 
+Test the Tree-sitter grammar, write its `src` again, and build the Zed extension:
+
+```bash
+docker compose run --rm zed
+```
+
 After changing a file of `examples`, rewrite the playground's list of examples too:
 
 ```bash
@@ -73,6 +80,8 @@ sh docs/playground/examples.sh
 - `tests`: the start of `tests/run.sh` explains each folder, and what the names of tests mean, like `loop_...`.
 - `examples`: programs shown in the README and the playground.
 - `editors/vscode`: the VS Code extension.
+- `editors/zed`: the Zed extension. `build.sh` says what it builds.
+- `editors/tree-sitter`: the grammar that Zed colors code with. `src` is written from `grammar.js`, and committed since editors compile it.
 - `spec`: what each item of the roadmap will do, and its open questions.
 
 ## Rules

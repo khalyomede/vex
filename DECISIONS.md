@@ -556,6 +556,11 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - A type that is made goes to its `new`, when it has one: this is the function that runs.
   - Through a contract, it goes to the line of the contract. Refused: going to one of the types that keep it, which would be a guess.
   - What is built in goes nowhere. Refused: a file made by `vexc` for each built-in, which can only be read. The hover links to the documentation, which says more.
+- **The Zed extension** (2027-01-01), in `editors/zed`, starts `vexc --lsp`, and colors code with a Tree-sitter grammar, the only kind that Zed reads.
+  - The grammar is in `editors/tree-sitter`, apart from the extension, so Neovim and Helix can use it too. Refused: a repository of its own, where it could fall behind the compiler. The build of the extension tries it on every program of the tests that compiles.
+  - The grammar accepts more than the compiler: saying what is wrong is the work of `vexc --lsp`.
+  - Docker Compose builds it. Refused: only "Install Dev Extension", which needs Rust on your computer. What is built is not in the repository.
+  - It never downloads `vexc`: it starts the one of your `PATH`, or the one that your settings name, and says so when there is none.
 - **Only OCaml 5.5 and newer** (2026-12-25). Vex 1.0 will come ready built, so only the project itself builds the source.
 
 - **Built-in types can be written in Vex** (2026-12-29), in `src/library`, a file for each one. A program that imports one is checked with them, as if they were its own, so C, `--run` and the playground do the same with nothing more to write. The compiler only adds what needs the fields of a type. The types that only the library uses have a name with a `_`, which no program can declare: `SqlPart` stays free for yours. Refused: writing them in C and in OCaml, twice the work for each function.

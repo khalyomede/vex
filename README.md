@@ -353,6 +353,7 @@ While you work on it, `vexc --quick main.vex` [compiles it sooner](#compile-a-pr
 ### Editor support
 
 - [Visual Studio Code](#visual-studio-code)
+- [Zed](#zed)
 - [Autocomplete](#autocomplete)
 - [Hover](#hover)
 - [Going to a declaration](#going-to-a-declaration)
@@ -398,6 +399,45 @@ docker compose -f /path/to/vex/docker-compose.yml run --rm -T -v "${workspaceFol
 
 For a `.vex` file, the status bar shows whether the compiler runs: "Vex: not running", in red, means that errors are not checked, not that there are none. VS Code also says it once, with the reason. The extension then tries again by itself, after 2 seconds, then less and less often, up to every 30 seconds, so the errors come back without reloading the window, like when Docker starts after VS Code. To try right away, click "Vex: not running", or run "Vex: Restart Language Server" from the Command Palette.
 
+#### Zed
+
+The extension in [editors/zed](editors/zed) brings the same as the one of VS Code: highlighting, every error as you type, [autocomplete](#autocomplete), [hover](#hover), [going to a declaration](#going-to-a-declaration), the [default values](#default-values) that a call leaves out, and formatting.
+
+It is not in Zed's own list of extensions yet, so build it with Docker Compose, from this folder:
+
+```bash
+docker compose run --rm zed
+```
+
+Then link its folder to the extensions of Zed. On macOS:
+
+```bash
+ln -sfn "$PWD/editors/zed" "$HOME/Library/Application Support/Zed/extensions/installed/vex"
+```
+
+On Linux:
+
+```bash
+ln -sfn "$PWD/editors/zed" "$HOME/.local/share/zed/extensions/installed/vex"
+```
+
+Open a `.vex` file: it is highlighted, and checked as you type. Zed runs the extension from that folder, so keep it there. To update it, pull the newer Vex, build it again, then start Zed again.
+
+The extension starts the `vexc` of your `PATH`. The rest goes in the settings of Zed: run "zed: open settings file" from the command palette (`Cmd+Shift+P` on macOS, `Ctrl+Shift+P` elsewhere). These format each file when it is saved, and show the default values that calls leave out while you hold `Ctrl+Option` on macOS, or `Ctrl+Alt` elsewhere:
+
+```json
+{
+  "languages": {
+    "Vex": {
+      "format_on_save": "on",
+      "inlay_hints": { "toggle_on_modifiers_press": { "control": true, "alt": true } }
+    }
+  }
+}
+```
+
+When `vexc` is not on your `PATH`, or runs with Docker, [say how to start it](editors/zed/README.md#where-vexc-is).
+
 #### Autocomplete
 
 Suggestions come as you type, and after `.`, `(`, `,` and `{`. `Ctrl+Space` asks for them anywhere. The compiler knows the type of each value, so it only suggests what can be written there:
@@ -427,7 +467,7 @@ Words like `match` and `try`, and type parameters like `T`, show nothing. As for
 
 #### Going to a declaration
 
-`Cmd+click` on a name, or `Ctrl+click` outside of macOS, opens the line that declares it, in any file of the project. So does `F12`, for the name at the cursor. In VS Code, this is called "Go to Definition". It works on types, functions, fields, variants, arguments and variables:
+`Cmd+click` on a name, or `Ctrl+click` outside of macOS, opens the line that declares it, in any file of the project. So does `F12`, for the name at the cursor. In VS Code and in Zed, this is called "Go to Definition". It works on types, functions, fields, variants, arguments and variables:
 
 - **For a type that is made**, like `Longitude(degrees = 2.35)`: its `new`, when it has one. Anywhere else, the name of a type goes to the type.
 - **For an argument**: the parameter of the function, or the field that it fills.
@@ -437,7 +477,7 @@ Words like `match` and `try`, and type parameters like `T`, show nothing. As for
 
 #### Other editors
 
-`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, autocomplete, hover, declarations, default values and formatting. Setups for Neovim, Zed and Helix are planned.
+`vexc --lsp` is a language server: it speaks the Language Server Protocol over its input and output, so any editor that speaks it gets the same errors, autocomplete, hover, declarations, default values and formatting. Setups for Neovim and Helix are planned: the [Tree-sitter](https://tree-sitter.github.io) grammar that colors code in Zed, in [editors/tree-sitter](editors/tree-sitter), is the kind they read too.
 
 [Back to Installation](#installation)
 

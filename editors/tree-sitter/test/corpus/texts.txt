@@ -1,0 +1,84 @@
+==================
+Texts on one line
+==================
+
+variable a: String = ""
+variable b: String = "// not a comment"
+variable d: String = "// @todo Not a todo"
+variable c: String = "$5 and \ ${name} or ${error.value.from}"
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (string))
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (string
+      (string_content)))
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (string
+      (string_content)))
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (string
+      (string_content)
+      (string_content)
+      (interpolation
+        (identifier))
+      (string_content)
+      (interpolation
+        (member_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (identifier))))))
+
+==================
+Texts on several lines
+==================
+
+variable a: String = """
+    Hello ${name},
+      "quoted", and """ inside a line
+
+    // Not a comment: $5
+
+    // @todo Not a todo
+    """
+variable b: String = """
+    """.trim()
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (string
+      (string_content)
+      (interpolation
+        (identifier))
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)))
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (call_expression
+      (member_expression
+        (string)
+        (identifier))
+      (arguments))))

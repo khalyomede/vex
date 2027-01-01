@@ -4,5 +4,9 @@ examples/**
 !examples/**/*.vex
 # The compiler, written here by ocaml src/build.ml.
 /vexc
+# The Zed extension, built by docker compose run --rm zed, or by Zed itself.
+/editors/zed/*.wasm
+/editors/zed/grammars
+/editors/zed/target
 
 .DS_Store

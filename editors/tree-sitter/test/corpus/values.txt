@@ -1,0 +1,292 @@
+==================
+Numbers
+==================
+
+variable a: Integer = -1_000
+variable b: Float = 2.50
+variable c: Integer = 2.plus(value = 1)
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (integer))
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (float))
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (call_expression
+      (member_expression
+        (integer)
+        (identifier))
+      (arguments
+        (argument
+          (identifier)
+          (integer))))))
+
+==================
+Lists and maps
+==================
+
+variable a: List<Integer> = [1, 2]
+variable b: Map<String, Integer> = ["apple": 1, "pear": 2]
+variable c: Map<String, Integer> = [:]
+variable d: List<Book> = List<Book>()
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (list
+      (integer)
+      (integer)))
+  (variable_declaration
+    (identifier)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)
+        (type_identifier)))
+    (map
+      (map_entry
+        (string
+          (string_content))
+        (integer))
+      (map_entry
+        (string
+          (string_content))
+        (integer))))
+  (variable_declaration
+    (identifier)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)
+        (type_identifier)))
+    (map))
+  (variable_declaration
+    (identifier)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (call_expression
+      (generic_type
+        (type_identifier)
+        (type_arguments
+          (type_identifier)))
+      (arguments))))
+
+==================
+Calls
+==================
+
+variable a: Page<Book> = Page<Book>.empty()
+variable b: Book = try text.parse_json<Book>()
+variable c: Set<String> = tags.union(value = others.from)
+variable d: Longitude = Longitude { degrees = 2.35 }
+variable e: Result<Integer, Error> = Result.Ok(value = Status.Paid)
+variable f: Task<String> = spawn site.fetch(url = url, form = form)
+try await numbers.each(with = async function (n: Integer): Nothing {
+    return again await rocket.countdown(seconds = n)
+})
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (call_expression
+      (member_expression
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)))
+        (identifier))
+      (arguments)))
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (try_expression
+      (call_expression
+        (member_expression
+          (identifier)
+          (identifier))
+        (type_arguments
+          (type_identifier))
+        (arguments))))
+  (variable_declaration
+    (identifier)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (call_expression
+      (member_expression
+        (identifier)
+        (identifier))
+      (arguments
+        (argument
+          (identifier)
+          (member_expression
+            (identifier)
+            (identifier))))))
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (construction
+      (type_identifier)
+      (arguments
+        (argument
+          (identifier)
+          (float)))))
+  (variable_declaration
+    (identifier)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)
+        (type_identifier)))
+    (variant
+      (type_identifier)
+      (type_identifier)
+      (arguments
+        (argument
+          (identifier)
+          (variant
+            (type_identifier)
+            (type_identifier))))))
+  (variable_declaration
+    (identifier)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (spawn_expression
+      (call_expression
+        (member_expression
+          (identifier)
+          (identifier))
+        (arguments
+          (argument
+            (identifier)
+            (identifier))
+          (argument
+            (identifier)
+            (identifier))))))
+  (expression_statement
+    (try_expression
+      (await_expression
+        (call_expression
+          (member_expression
+            (identifier)
+            (identifier))
+          (arguments
+            (argument
+              (identifier)
+              (anonymous_function
+                (parameters
+                  (parameter
+                    (identifier)
+                    (type_identifier)))
+                (type_identifier)
+                (block
+                  (return_statement
+                    (await_expression
+                      (call_expression
+                        (member_expression
+                          (identifier)
+                          (identifier))
+                        (arguments
+                          (argument
+                            (identifier)
+                            (identifier)))))))))))))))
+
+==================
+A match
+==================
+
+variable a: String = match await Output.log(message = doc) {
+    Status.Pending
+    Status.Paid -> "known"
+    Result.Ok(total: Integer) -> {
+        yield total.to_string()
+    }
+    OverflowError -> Nothing
+    Result.Error(error) -> match error {
+        Boolean.True -> ""
+    }
+}
+
+---
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (type_identifier)
+    (match_expression
+      (await_expression
+        (call_expression
+          (member_expression
+            (type_identifier)
+            (identifier))
+          (arguments
+            (argument
+              (identifier)
+              (identifier)))))
+      (arm_list
+        (arm
+          (pattern
+            (type_identifier)
+            (type_identifier))
+          (pattern
+            (type_identifier)
+            (type_identifier))
+          (string
+            (string_content)))
+        (arm
+          (pattern
+            (type_identifier)
+            (type_identifier)
+            (binding
+              (identifier)
+              (type_identifier)))
+          (block
+            (yield_statement
+              (call_expression
+                (member_expression
+                  (identifier)
+                  (identifier))
+                (arguments)))))
+        (arm
+          (pattern
+            (type_identifier))
+          (type_identifier))
+        (arm
+          (pattern
+            (type_identifier)
+            (type_identifier)
+            (binding
+              (identifier)))
+          (match_expression
+            (identifier)
+            (arm_list
+              (arm
+                (pattern
+                  (type_identifier)
+                  (type_identifier))
+                (string)))))))))

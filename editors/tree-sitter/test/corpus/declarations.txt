@@ -1,0 +1,274 @@
+==================
+The first lines of a program
+==================
+
+platform console
+module geography
+
+from vex import Output
+from mcp import Server as McpServer
+
+---
+
+(source_file
+  (platform_declaration
+    (identifier))
+  (module_declaration
+    (module_path
+      (identifier)))
+  (import
+    (module_path
+      (identifier))
+    (type_identifier))
+  (import
+    (module_path
+      (identifier))
+    (type_identifier)
+    (type_identifier)))
+
+==================
+Fields named like what follows one
+==================
+
+type Book {
+    title: String = "" json "bookTitle" sql "title" doc "On its cover."
+    json: String
+    form: Maybe<String> form "book-form"
+    doc: String doc "What it says."
+    pages: Integer = 1
+    sql: function (page: Integer): String
+}
+
+---
+
+(source_file
+  (type_declaration
+    (type_identifier)
+    (field_list
+      (field
+        (identifier)
+        (type_identifier)
+        (string)
+        (annotation
+          (string
+            (string_content)))
+        (annotation
+          (string
+            (string_content)))
+        (doc
+          (string
+            (string_content))))
+      (field
+        (identifier)
+        (type_identifier))
+      (field
+        (identifier)
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)))
+        (annotation
+          (string
+            (string_content))))
+      (field
+        (identifier)
+        (type_identifier)
+        (doc
+          (string
+            (string_content))))
+      (field
+        (identifier)
+        (type_identifier)
+        (integer))
+      (field
+        (identifier)
+        (function_type
+          (parameters
+            (parameter
+              (identifier)
+              (type_identifier)))
+          (type_identifier))))))
+
+==================
+A generic type with contracts and a doc
+==================
+
+type Page<T, Item> implements Error, Printable doc "One page." {
+}
+
+---
+
+(source_file
+  (type_declaration
+    (type_identifier)
+    (type_parameters
+      (type_identifier)
+      (type_identifier))
+    (implements
+      (type_identifier)
+      (type_identifier))
+    (doc
+      (string
+        (string_content)))
+    (field_list)))
+
+==================
+Enumerables, unions and contracts
+==================
+
+enumerable Status implements Describable {
+    Pending doc "Not paid yet."
+    Paid
+}
+
+union Found<T> {
+    Page<T>
+    OverflowError doc "Too large."
+}
+
+contract Logger {
+    async log(message: String): Result<Nothing, OutputError>
+    doc(): String doc "What it is."
+    doc(): String
+}
+
+---
+
+(source_file
+  (enumerable_declaration
+    (type_identifier)
+    (implements
+      (type_identifier))
+    (variant_list
+      (variant_declaration
+        (type_identifier)
+        (doc
+          (string
+            (string_content))))
+      (variant_declaration
+        (type_identifier))))
+  (union_declaration
+    (type_identifier)
+    (type_parameters
+      (type_identifier))
+    (member_list
+      (union_member
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier))))
+      (union_member
+        (type_identifier)
+        (doc
+          (string
+            (string_content))))))
+  (contract_declaration
+    (type_identifier)
+    (signature_list
+      (signature
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)
+            (type_identifier)))
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)
+            (type_identifier))))
+      (signature
+        (identifier)
+        (parameters)
+        (type_identifier)
+        (doc
+          (string
+            (string_content))))
+      (signature
+        (identifier)
+        (parameters)
+        (type_identifier)))))
+
+==================
+Functions of a value, of a type and of a generic type
+==================
+
+async function (book: Book) load<K>(size: Integer = 20, with: async function (key: K): String) : String doc "Loads it." {
+}
+
+function Longitude.new(degrees: Float): Result<Longitude, RangeError> {
+}
+
+function Page<T>.empty(): Page<T> {
+}
+
+---
+
+(source_file
+  (function_declaration
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (identifier)
+    (type_parameters
+      (type_identifier))
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)
+        (integer))
+      (parameter
+        (identifier)
+        (function_type
+          (parameters
+            (parameter
+              (identifier)
+              (type_identifier)))
+          (type_identifier))))
+    (type_identifier)
+    (doc
+      (string
+        (string_content)))
+    (block))
+  (function_declaration
+    (type_identifier)
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)
+        (type_identifier)))
+    (block))
+  (function_declaration
+    (type_identifier)
+    (type_parameters
+      (type_identifier))
+    (identifier)
+    (parameters)
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (block)))
+
+==================
+A todo and comments
+==================
+
+// @todo Handle refunds
+//
+// A comment about @todo
+// @todos are listed
+
+---
+
+(source_file
+  (comment
+    (todo))
+  (comment)
+  (comment)
+  (comment))

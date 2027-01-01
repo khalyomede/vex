@@ -1,0 +1,18 @@
+id = "vex"
+name = "Vex"
+description = "Vex for Zed: highlighting, every error as you type, autocomplete, what a name is on hover and where it is declared, and formatting, from the Vex compiler's language server."
+version = "0.3.0"
+schema_version = 1
+authors = ["khalyomede"]
+repository = "https://github.com/khalyomede/vex"
+
+[language_servers.vexc]
+name = "vexc"
+languages = ["Vex"]
+
+# "docker compose run --rm zed" builds the grammar from editors/tree-sitter as it is now. This is only read by
+# "Install Dev Extension", and by Zed's list of extensions, where "rev" has to be the SHA of a commit.
+[grammars.vex]
+repository = "https://github.com/khalyomede/vex"
+rev = "main"
+path = "editors/tree-sitter"

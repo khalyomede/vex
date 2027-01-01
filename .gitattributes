@@ -1,2 +1,3 @@
 *.vex text eol=lf
 src/runtime/** text eol=lf
+editors/tree-sitter/src/** linguist-generated

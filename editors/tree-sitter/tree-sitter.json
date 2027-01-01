@@ -1,0 +1,18 @@
+{
+  "grammars": [
+    {
+      "name": "vex",
+      "camelcase": "Vex",
+      "scope": "source.vex",
+      "path": ".",
+      "file-types": ["vex"]
+    }
+  ],
+  "metadata": {
+    "version": "0.3.0",
+    "description": "The shape of Vex, for the editors that color code with Tree-sitter",
+    "links": {
+      "repository": "https://github.com/khalyomede/vex"
+    }
+  }
+}
