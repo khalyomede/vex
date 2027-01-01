@@ -1,0 +1,39 @@
+platform console
+
+from vex import Duration
+from vex import DurationUnit
+from vex import Input
+from vex import InputError
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+async function (step: String) told(within: Duration): Result<Nothing, OutputError> {
+    variable text: String = match await Input.line(within = within) {
+        Result.Ok(line: Maybe<String>) -> match line {
+            Maybe.Some(value: String) -> value
+            Maybe.None -> "the end"
+        }
+        Result.Error(error: InputError) -> error.message()
+    }
+
+    return await Output.log(message = "${step}: ${text}")
+}
+
+// A program with one task. The limit ends the wait for a line that never ends, though there
+// is always more of it to read.
+async function (name: String) run(): Result<Nothing, OutputError> {
+    try await "nothing came".told(within = Duration(value = 2, unit = DurationUnit.Milliseconds))
+    try await "one came".told(within = Duration(value = 1, unit = DurationUnit.Minutes))
+    try await "one never ends".told(within = Duration(value = 100, unit = DurationUnit.Milliseconds))
+
+    return await Output.log(message = "the ${name} are over")
+}
+
+return match await "steps".run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

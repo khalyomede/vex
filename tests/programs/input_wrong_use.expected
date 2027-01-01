@@ -1,6 +1,6 @@
 input_wrong_use.vex:8:25
 error: unknown_function
-message: Input has no function "read". It has Input.line(), Input.lines().
+message: Input has no function "read". It has Input.line(within = ...), Input.lines().
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#input
 
 input_wrong_use.vex:9:30

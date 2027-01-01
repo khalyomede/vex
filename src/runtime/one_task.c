@@ -19,6 +19,8 @@ __attribute__((noinline)) static int vex_wait_fd_until(int fd, short events, int
 }
 __attribute__((noinline)) static int vex_wait_fd(int fd, short events) { return vex_wait_fd_until(fd, events, INT64_MAX); }
 static int vex_wait_until(int64_t time) { return vex_wait_fd_until(-1, 0, time); }
+/* See waiting.c: no other task waits for what was read. */
+static void vex_fd_read_ahead(int fd) { (void)fd; }
 /* Whether the time came first, rather than what the frame waited for; read once. */
 static int vex_took_too_long(void) {
   int late = vex_late;

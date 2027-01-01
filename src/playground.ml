@@ -8,8 +8,9 @@
    which gives the same error object, or runs the program without ever blocking the page
    and gives { ok: true, send(line), end(), stop() }. As it runs, page.output(text) gets
    what it prints, page.input() is called when it waits for a line of input, given with
-   send(line) or ended with end(), and page.finish(result) once it ended, with { exit } or
-   { stopped }, the reason it was stopped. stop() stops it, and so does the next vexRun.
+   send(line) or ended with end(), page.noInput() when it no longer does, since its limit is
+   over, and page.finish(result) once it ended, with { exit } or { stopped }, the reason it
+   was stopped. stop() stops it, and so does the next vexRun.
    Files and folders a program makes are kept in memory, and gone at the next run.
    Built with js_of_ocaml: see docs/playground/build.sh. *)
 
@@ -82,9 +83,9 @@ let run (code : Js.js_string Js.t) page =
               incr current_run;
               call "finish" [| Js.Unsafe.inject (Js.Unsafe.obj [| field "stopped" (Js.string reason) |]) |]
           | Vexc.Goes_on { input; after } ->
-              if input && not !asked then begin
-                asked := true;
-                call "input" [||]
+              if input <> !asked then begin
+                asked := input;
+                call (if input then "input" else "noInput") [||]
               end;
               (* setTimeout counts to 24 days. *)
               if after < infinity then later (min after 86400.) (fun () -> if !steps = this then step ())

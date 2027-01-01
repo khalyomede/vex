@@ -275,6 +275,10 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 
 - `within =` is on what waits. It gives a `TimeoutError`. Refused: a general function around any call.
 - **On a channel, it is 30 seconds when it is left out** (2026-12-30). It was required until default values existed. A forgotten limit then ends with an error instead of blocking a program that looks alive. Refused: no limit by default, and keeping it required, which made every call longer for a value that is nearly always the same.
+- **On the console's input, it is 1 minute when it is left out** (2027-01-01), for `Input.line` and for the `next` of an `InputReader`, in [its spec](spec/0014-limit-on-console-input.md). A program that asks a question nobody answers ends, and a minute is enough to read one and answer. The cost is accepted: a program fed from time to time by another one needs `Duration.forever()`. Refused: `Duration.forever()` by default, as it was before limits, since a forgotten limit would still wait forever.
+- **`TimeoutError` is in `InputError`** (2027-01-01), even for a program that writes no limit, which has one anyway. `HttpError` holds it too, and the compiler shows each `match` to complete.
+- **Reading a file has no limit** (2027-01-01): a file does not wait for someone.
+- **An `InputReader` keeps the line it read, not a `TimeoutError`** (2027-01-01), so the same reader can try again.
 - **No limit is written `Duration.forever()`** (2026-12-30), the longest `Duration`, so waiting forever shows in the code. Refused: a `Maybe<Duration>`, a second way to give a limit, and `0`, which already means to take only what is there.
 - `await task(within = ...)` cancels the task when the time is over. It never goes on with its result lost.
 - When a value and the limit come at the same moment, the value wins.

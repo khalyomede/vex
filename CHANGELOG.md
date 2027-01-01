@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Default values**, for a field or a parameter: `size: Integer = 20`. `Page(number = 1)` then has a size of 20. A default is written in the code, so the compiler checks it once, where it is declared. A field missing in JSON, in a form or in a row stays an error.
 - **An `HttpServer` made with few settings**: `HttpServer(port = ..., origins = ...)`. It then holds up to 1000 connections, reads bodies of up to 1 MB, and gives 30 seconds to `header_timeout` and to `stop_timeout`.
 - **Limits that can be left out**: `within` is then 30 seconds for the `receive` and the `send` of a channel, and 1 hour for the `receive` of a `WebSocket`.
+- **A limit on reading the console**: `Input.line(within = Duration(value = 10, unit = DurationUnit.Seconds))`, and the same for the `next` of an `InputReader`. Once it is over, you get a `TimeoutError`. The start of a line typed before the limit is not lost: the next read goes on with it.
 - **`Duration.forever()`**, to wait with no limit: `inbox.receive(within = Duration.forever())`.
 - **The default values that a call leaves out**, in gray at its end: in the VS Code extension while you hold `Ctrl+Option` on macOS or `Ctrl+Alt` elsewhere, and in any editor that shows the inlay hints of `vexc --lsp`.
 - **Autocomplete**, in the VS Code extension and in any editor that uses `vexc --lsp`. It suggests the fields and the functions of a value, the arguments left in a call with their default value, every arm missing in a `match`, the whole function where one is wanted, and names that are not imported yet: choosing one adds its import. It also works while the code around is not finished.
@@ -90,6 +91,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **A type cannot keep a `Result` in a field**, also inside a list, a map or a `Maybe`, since nothing made sure that its error was handled. Handle it before making the value, and keep what comes out of it: the value, a `Maybe`, or a union with a type that holds the error. `Box<Result<...>>` does not compile either. A field can still hold a function that gives a `Result`.
 - **A generic function cannot lose a `Result` or a `Maybe`**: a parameter that holds a `T` is used, or removed. A function that only counts its `T`, or hides it in an arm, still works for books or texts, but a call that gives it a `Result` or a `Maybe` does not compile: handle it first, and give what comes out of it.
 - **`entry.key` no longer counts as reading an entry** whose value is a `Result` or a `Maybe`. Read `entry.value` too. The key is enough when `find` or `filter` chose the entry, since their function read the value.
+- **Reading the console waits for 1 minute**, no longer forever, so a program that nobody answers ends. When more than a minute can pass between two lines, like with `tail -f notes.txt | ./main`, write `within = Duration.forever()` in `Input.line` or in the `next` of an `InputReader`.
+- **`InputError` has one more error**, `TimeoutError`. A `match` with an arm for each error needs it.
 - **Building `vexc` needs OpenSSL 3**: `libssl-dev` on Debian and Ubuntu, `openssl@3` with Homebrew on a Mac. A program needs it too when it sends an `HttpRequest`, opens a `WebSocketRequest`, connects a `Tcp`, has a `PostgreSqlConnection` or calls `Tls.trusting`, also where it runs. A program that is only a server does not.
 - **Building `vexc` needs SQLite 3.39 or newer**: `libsqlite3-dev` on Debian and Ubuntu, and nothing to install on a Mac. A program needs it too when it opens a `Sqlite`, also where it runs. The SQLite of Ubuntu 22.04 is too old.
 - **`HttpError` and `WebSocketConnectError` have more errors**: `CertificateError`, `TlsProtocolError` and `ConnectionLostError`, and `RedirectError` for `HttpError`. A `match` with an arm for each error needs the new ones.
@@ -101,6 +104,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - On a Mac, a text of more than 2 GB can be written to a file. It failed with an `UnknownFileSystemError`.
 - With `vexc --run` and in the playground, sleeps and limits no longer follow the clock of the computer. When it was corrected, they could end too soon or too late. Compiled programs were already right.
 - A WebSocket no longer loses someone who still answers, after a computation longer than `ping_every` kept the program busy. The ping was sent late, and the connection cut without waiting for the answer. The other side now has `ping_every` to answer, counted from the ping.
+- In a compiled program, `next` on an `InputReader` that already has its line gives it at once. It waited for one more line to come. `--run` was already right.
+- In a compiled program, when several tasks read the console, none waits for a line that another task has already taken from the system. It went on only when more came, or at the end of the input. `--run` was already right.
 
 ## [0.3.0] - 2026-12-27
 

@@ -5801,7 +5801,8 @@ return match await "What is your name?".ask() {
 - **A line has no `\n`**: only `\n` ends a line, and it is not part of the text. A `\r` before it, as typed on Windows, stays in the text, like in [LineReader](#linereader). A last line without a `\n` is a line too.
 - **The end of the input is `Maybe.None`**, not an error: the user pressed Ctrl-D (Ctrl-Z then Enter on Windows), or everything piped in was read. Reading again after the end gives `Maybe.None` again.
 - **The question is written first**, with [Output.log](#log-output): reading writes nothing.
-- **In the playground**, each line is typed in the field that shows under the program's output while it waits, and Enter gives it. End input ends the input.
+- **Reading waits for 1 minute**, or up to the limit you give, then fails with a `TimeoutError`: see [line](#line-input).
+- **In the playground**, each line is typed in the field that shows under the program's output while it waits, and Enter gives it. End input ends the input. The field disappears once the limit is over, and keeps what was typed for the next read.
 
 To read every line, call [Input.line](#line-input) in a function that calls itself with `again`, or go through an [InputReader](#inputreader) from [Input.lines](#lines-input), like the lines of a file.
 
@@ -5810,12 +5811,37 @@ To read every line, call [Input.line](#line-input) in a function that calls itse
 
 ### line (Input)
 
-Reads the next line of the input: `Maybe.Some` with its text, or `Maybe.None` once the input ended. It fails with an [InputError](README.md#inputerror).
+Reads the next line of the input, waiting for it up to `within`: `Maybe.Some` with its text, or `Maybe.None` once the input ended. It fails with an [InputError](README.md#inputerror), which is a `TimeoutError` once no line came within that time.
 
 <!-- skip -->
 ```typescript
-async function Input.line(): Result<Maybe<String>, InputError>
+async function Input.line(within: Duration = Duration(value = 1, unit = DurationUnit.Minutes)): Result<Maybe<String>, InputError>
 ```
+
+```typescript
+from vex import Duration
+from vex import DurationUnit
+from vex import Input
+from vex import InputError
+from vex import Maybe
+from vex import Result
+from vex import String
+
+variable answer: Result<Maybe<String>, InputError> = await Input.line(within = Duration(value = 10, unit = DurationUnit.Seconds))
+
+// When nobody answers: No line was typed within 10000 milliseconds.
+variable shown: String = match answer {
+  Result.Ok(line: Maybe<String>) -> match line {
+    Maybe.Some(text: String) -> text
+    Maybe.None -> "the input ended"
+  }
+  Result.Error(error: InputError) -> error.message()
+}
+```
+
+- **1 minute when it is left out**: `within` has a [default value](README.md#default-values), so a program that nobody answers ends. A program that waits as long as it runs, like one that reads the lines another program writes from time to time, says so with `within = `[`Duration.forever()`](#forever-duration).
+- **Nothing typed is lost**: the start of a line that came before the limit stays for the next read. A line that comes at the same moment as the limit wins.
+- **A limit of 0** takes a line that is already there. Otherwise it lets the tasks ready to run go first, then gives up.
 
 [Back to Input](#input)
 
@@ -5889,12 +5915,14 @@ return match await Counting(reader = Input.lines()).count(total = 0) {
 
 ### next (InputReader)
 
-Reads the next line: `Maybe.Some` with the [InputLine](#inputline), or `Maybe.None` once the input ended. It fails with an [InputError](README.md#inputerror). On the same reader, it gives the same answer each time.
+Reads the next line, waiting for it up to `within`, like [Input.line](#line-input): `Maybe.Some` with the [InputLine](#inputline), or `Maybe.None` once the input ended. It fails with an [InputError](README.md#inputerror).
 
 <!-- skip -->
 ```typescript
-async function (reader: InputReader) next(): Result<Maybe<InputLine>, InputError>
+async function (reader: InputReader) next(within: Duration = Duration(value = 1, unit = DurationUnit.Minutes)): Result<Maybe<InputLine>, InputError>
 ```
+
+On the same reader, it gives the same answer each time, at once. Only a `TimeoutError` is not kept: the same reader can try again.
 
 [Back to InputReader](#inputreader)
 

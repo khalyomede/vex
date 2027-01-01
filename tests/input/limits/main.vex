@@ -1,0 +1,187 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Input
+from vex import InputError
+from vex import InputLine
+from vex import InputReader
+from vex import Integer
+from vex import Maybe
+from vex import NotUtf8TextError
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Stopwatch
+from vex import String
+from vex import Task
+from vex import TimeoutError
+from vex import UnknownInputError
+
+union StepError {
+    InputError
+    OutputError
+}
+
+type Limits {
+    none: Duration
+    minute: Duration
+}
+
+type Work {
+    watch: Stopwatch
+}
+
+// Works for 300 milliseconds, without letting any other task go on.
+function (work: Work) busy(): Boolean {
+    return match work.watch.elapsed().is_less_than(value = Duration(value = 300, unit = DurationUnit.Milliseconds)) {
+        Boolean.True -> {
+            return again work.busy()
+        }
+        Boolean.False -> Boolean.True
+    }
+}
+
+function (step: String) shown(read: Result<Maybe<String>, InputError>): String {
+    variable text: String = match read {
+        Result.Ok(line: Maybe<String>) -> match line {
+            Maybe.Some(value: String) -> value
+            Maybe.None -> "the end"
+        }
+        Result.Error(error: InputError) -> match error {
+            NotUtf8TextError -> "not a text"
+            UnknownInputError -> "failed"
+            TimeoutError -> error.message()
+        }
+    }
+
+    return "${step}: ${text}"
+}
+
+async function (step: String) told(read: Result<Maybe<String>, InputError>): Result<Nothing, OutputError> {
+    return await Output.log(message = step.shown(read = read))
+}
+
+// What a reader gives, and the reader after it, or itself when it gave no line.
+type Given {
+    text: String
+    reader: InputReader
+}
+
+async function (reader: Given) next(within: Duration): Given {
+    return match await reader.reader.next(within = within) {
+        Result.Ok(line: Maybe<InputLine>) -> match line {
+            Maybe.Some(value: InputLine) -> Given(text = value.text(), reader = value.next())
+            Maybe.None -> Given(text = "the end", reader = reader.reader)
+        }
+        Result.Error(error: InputError) -> Given(text = error.message(), reader = reader.reader)
+    }
+}
+
+async function (limits: Limits) lines(): Result<Nothing, OutputError> {
+    variable short: Duration = Duration(value = 1500, unit = DurationUnit.Microseconds)
+
+    try await "at once".told(read = await Input.line(within = limits.none))
+    try await "nothing came".told(read = await Input.line(within = short))
+    try await "half a line".told(read = await Input.line(within = Duration(value = 300, unit = DurationUnit.Milliseconds)))
+    try await "the rest".told(read = await Input.line(within = limits.minute))
+    try await "no limit written".told(read = await Input.line())
+    try await "the first of two".told(read = await Input.line(within = Duration.forever()))
+
+    return await "the second is there".told(read = await Input.line(within = limits.none))
+}
+
+async function (limits: Limits) readers(): Result<Nothing, OutputError> {
+    variable start: Given = Given(text = "", reader = Input.lines())
+    variable late: Given = await start.next(within = limits.none)
+
+    try await Output.log(message = "a reader: ${late.text}")
+
+    variable line: Given = await start.next(within = limits.minute)
+
+    try await Output.log(message = "the same reader: ${line.text}")
+
+    // Nothing else is there: the line it kept is given at once.
+    variable again_line: Given = await start.next(within = limits.none)
+
+    try await Output.log(message = "once more: ${again_line.text}")
+
+    variable after: Given = await again_line.next(within = limits.none)
+
+    return await Output.log(message = "the one after: ${after.text}")
+}
+
+// A task is cancelled while it waits for the input, and frees its reader.
+async function (limits: Limits) cancelled(): Result<Nothing, OutputError> {
+    variable short: Duration = Duration(value = 5, unit = DurationUnit.Milliseconds)
+    variable line: Task<Result<Maybe<String>, InputError>> = spawn Input.line(within = limits.minute)
+
+    variable line_shown: String = match await line(within = short) {
+        Result.Ok(read: Result<Maybe<String>, InputError>) -> "it ended".shown(read = read)
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    variable next: Task<Result<Maybe<InputLine>, InputError>> = spawn Input.lines().next(within = Duration.forever())
+
+    variable next_shown: String = match await next(within = short) {
+        Result.Ok(read: Result<Maybe<InputLine>, InputError>) -> match read {
+            Result.Ok(after: Maybe<InputLine>) -> match after {
+                Maybe.Some(value: InputLine) -> value.text()
+                Maybe.None -> "the end"
+            }
+            Result.Error(error: InputError) -> error.message()
+        }
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    try await Output.log(message = "a line: ${line_shown}")
+
+    return await Output.log(message = "a line of a reader: ${next_shown}")
+}
+
+// One reads both lines at once, and the other, which waited before, must not wait for more.
+// Which one gets the first line depends on how fast the computer is.
+async function (limits: Limits) two_tasks(): Result<Nothing, OutputError> {
+    variable other: Task<Result<Maybe<String>, InputError>> = spawn Input.line(within = limits.minute)
+
+    await Clock.sleep(duration = Duration(value = 5, unit = DurationUnit.Milliseconds))
+
+    variable said: Result<Nothing, OutputError> = await Output.log(message = "two tasks wait")
+    variable worked: Boolean = Work(watch = Clock.stopwatch()).busy()
+    variable mine: String = "mine".shown(read = await Input.line(within = limits.minute))
+
+    variable others: String = match await other(within = Duration(value = 5, unit = DurationUnit.Seconds)) {
+        Result.Ok(read: Result<Maybe<String>, InputError>) -> "other".shown(read = read)
+        Result.Error(error: TimeoutError) -> error.message()
+    }
+
+    variable mine_length: Integer = mine.length()
+    variable others_length: Integer = others.length()
+
+    try said
+
+    return await Output.log(message = "two tasks: ${mine_length} and ${others_length} letters, ${worked}")
+}
+
+async function (limits: Limits) run(): Result<Nothing, StepError> {
+    try await limits.lines()
+    try await limits.readers()
+    try await limits.cancelled()
+    try await limits.two_tasks()
+    try await "the input ends".told(read = await Input.line(within = limits.minute))
+
+    return await "it stays ended".told(read = await Input.line(within = limits.none))
+}
+
+variable limits: Limits = Limits(
+    none = Duration(value = 0, unit = DurationUnit.Seconds),
+    minute = Duration(value = 1, unit = DurationUnit.Minutes)
+)
+
+return match await limits.run() {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

@@ -1,0 +1,19 @@
+== check ==
+its C
+left: todos 0, errors 0, unused names 0
+== run ==
+-- the page asks for a line
+a line: No line was typed within 20 milliseconds.
+-- the page no longer does
+-- the page asks for a line
+a reader: No line was typed within 20 milliseconds.
+exit 0
+left: todos 0, errors 0, unused names 0
+== run again ==
+-- the page asks for a line
+a line: No line was typed within 20 milliseconds.
+-- the page no longer does
+-- the page asks for a line
+a reader: No line was typed within 20 milliseconds.
+exit 0
+left: todos 0, errors 0, unused names 0

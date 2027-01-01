@@ -40,14 +40,17 @@ static int vex_signal_taken = 0;
 static void (*vex_signal_drain)(void) = 0;
 /* Inside a step, F is the frame. VEX_AWAIT(n, call) starts call, gives its frame to the
    task to run, and resumes at n once it ended; VEX_TAKE(A) then takes its result out and
-   frees its frame. VEX_WAIT_FD and VEX_WAIT_INPUT resume at n once ready. */
+   frees its frame. VEX_WAIT_FD resumes at n once ready. */
 #define VEX_AWAIT(n, call) do { F->base.frame.state = n; vex_callee = (call); return VEX_CALL; case n:; } while (0)
 #define VEX_TAKE(A) ({ A *vex_done = (A *)vex_callee; __typeof__(vex_done->result) vex_r = vex_done->result; vex_free(vex_done); vex_r; })
 #define VEX_WAIT_FD(n, fd, events) do { F->base.frame.state = n; case n: if (!vex_fd_ready(fd, events)) return vex_wait_fd(fd, events); } while (0)
 /* VEX_WAIT_FD_UNTIL: the same, or until a time on vex_now(), whichever comes first; late
    is then 1 when the time came first, and fd is no longer waited on. */
 #define VEX_WAIT_FD_UNTIL(n, fd, events, until, late) do { F->base.frame.state = n; (late) = 0; case n: if (vex_took_too_long()) (late) = 1; else if (!vex_fd_ready(fd, events)) return vex_wait_fd_until(fd, events, until); } while (0)
-#define VEX_WAIT_INPUT(n) do { F->base.frame.state = n; case n: if (!vex_input_ready()) return vex_wait_fd(STDIN_FILENO, POLLIN); } while (0)
+/* Input.line and InputReader.next: resumes at n once the next line of the input, or its end,
+   is there, or what is read is known already; or once the limit is over, late being then 1.
+   until is the time it is over, read only if the task waits. */
+#define VEX_WAIT_INPUT(n, known, limit, until, late) do { F->base.frame.state = n; (until) = 0; case n: if (!vex_input_came(known, limit, &(until), &(late))) return VEX_WAIT; } while (0)
 /* Clock.sleep: the task waits until a time, on vex_now(), and resumes at n. It always goes
    through the loop, so even a sleep of 0 gives the other tasks a turn. */
 #define VEX_SLEEP(n, until) do { F->base.frame.state = n; return vex_wait_until(until); case n:; } while (0)
@@ -73,6 +76,6 @@ static int vex_fd_ready(int fd, short events);
 static int vex_wait_fd(int fd, short events);
 static int vex_wait_fd_until(int fd, short events, int64_t time);
 static int vex_took_too_long(void);
-static int vex_input_ready(void);
+static int vex_input_came(int known, int64_t limit, int64_t *until, int *late);
 static int vex_wait_until(int64_t time);
 static int64_t vex_sleep_until(int64_t microseconds);

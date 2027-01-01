@@ -193,6 +193,10 @@ function run() {
       inputForm.hidden = false;
       inputLine.focus();
     },
+    // What was typed without Enter stays in the field, for the next time it shows.
+    noInput: () => {
+      inputForm.hidden = true;
+    },
     finish: (end) => {
       if (end.stopped !== undefined) finished(end.stopped, true);
       else finished(`Exit code ${end.exit}` + (end.exit === 0 ? ": success" : ""), end.exit !== 0);

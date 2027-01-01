@@ -19,6 +19,12 @@ variable total: Integer = [1, 2].aggregate(|)
 == of a function of a type
 variable tls: Result<Tls, InvalidCertificateError> = Tls.trusting(|)
   certificates: String | certificates = $1
+== of the console's input, whose limit has a default
+variable line: Result<Maybe<String>, InputError> = await Input.line(|)
+  within: Duration = Duration(value = 1, unit = DurationUnit.Minutes) | within = ${1:Duration(value = 1, unit = DurationUnit.Minutes)} + 1: \nfrom vex import Duration\nfrom vex import DurationUnit\n
+== of a reader of the input
+variable line: Result<Maybe<InputLine>, InputError> = await Input.lines().next(|)
+  within: Duration = Duration(value = 1, unit = DurationUnit.Minutes) | within = ${1:Duration(value = 1, unit = DurationUnit.Minutes)} + 1: \nfrom vex import Duration\nfrom vex import DurationUnit\n
 == of a server, all with a default but one
 variable server: HttpServer = HttpServer(|)
   port: Port | port = $1

@@ -1,0 +1,13 @@
+== compiled ==
+nothing came: No line was typed within 2 milliseconds.
+one came: a line
+one never ends: No line was typed within 100 milliseconds.
+the steps are over
+exit 0
+values alive at the end: 0
+== run ==
+nothing came: No line was typed within 2 milliseconds.
+one came: a line
+one never ends: No line was typed within 100 milliseconds.
+the steps are over
+exit 0

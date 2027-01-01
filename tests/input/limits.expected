@@ -1,0 +1,39 @@
+== compiled ==
+at once: No line was typed within 0 milliseconds.
+nothing came: No line was typed within 1500 microseconds.
+half a line: No line was typed within 300 milliseconds.
+the rest: half
+no limit written: in time
+the first of two: two
+the second is there: lines
+a reader: No line was typed within 0 milliseconds.
+the same reader: kept
+once more: kept
+the one after: No line was typed within 0 milliseconds.
+a line: The task did not end within 5 milliseconds, so it was cancelled.
+a line of a reader: The task did not end within 5 milliseconds, so it was cancelled.
+two tasks wait
+two tasks: 9 and 10 letters, true
+the input ends: the end
+it stays ended: the end
+exit 0
+values alive at the end: 0
+== run ==
+at once: No line was typed within 0 milliseconds.
+nothing came: No line was typed within 1500 microseconds.
+half a line: No line was typed within 300 milliseconds.
+the rest: half
+no limit written: in time
+the first of two: two
+the second is there: lines
+a reader: No line was typed within 0 milliseconds.
+the same reader: kept
+once more: kept
+the one after: No line was typed within 0 milliseconds.
+a line: The task did not end within 5 milliseconds, so it was cancelled.
+a line of a reader: The task did not end within 5 milliseconds, so it was cancelled.
+two tasks wait
+two tasks: 9 and 10 letters, true
+the input ends: the end
+it stays ended: the end
+exit 0

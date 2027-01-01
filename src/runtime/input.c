@@ -46,14 +46,33 @@ static int vex_input_line_ended(void) {
   return vex_stdin.end != 0;
 }
 static int vex_input_has_line(void) { return vex_input_line_ended() || vex_stdin.ended || vex_stdin.error; }
-/* Whether the next line, the end or an error is there, reading only what stdin already has. */
+/* Whether the next line, the end or an error is there, reading only what stdin already has:
+   VEX_INPUT_READS times at most, so a line that never ends stops neither the other tasks nor
+   a limit. */
+#define VEX_INPUT_READS 64
 static int vex_input_ready(void) {
-  while (!vex_input_has_line()) {
-    if (!vex_fd_ready(STDIN_FILENO, POLLIN)) return 0;
+  for (int reads = 0; !vex_input_has_line(); reads++) {
+    if (reads == VEX_INPUT_READS || !vex_fd_ready(STDIN_FILENO, POLLIN)) return 0;
     vex_input_fill();
   }
   return 1;
 }
+/* Whether the running task goes on: see VEX_WAIT_INPUT. A line there when the limit is over
+   wins. The start of one that came before the limit stays in vex_stdin, for the next read. */
+static int vex_input_came(int known, int64_t limit, int64_t *until, int *late) {
+  *late = vex_took_too_long();
+  if (known || vex_input_ready()) {
+    *late = 0;
+    return 1;
+  }
+  /* An input always ready, whose line never ends, wakes the task before its time does. */
+  if (*until && vex_now() >= *until) *late = 1;
+  if (*late) return 1;
+  if (!*until) *until = vex_sleep_until(limit);
+  vex_wait_fd_until(STDIN_FILENO, POLLIN, *until);
+  return 0;
+}
+__attribute__((cold)) static VexError vex_input_timeout(int64_t limit) { return vex_timeout_error("No line was typed within", limit, "."); }
 /* The next line of the input: 1 with its text, without its "\n", 0 once the input ended,
    or -1 with the error. */
 static int vex_input_read(const char **text, VexError *e) {
@@ -76,11 +95,14 @@ static int vex_input_read(const char **text, VexError *e) {
     vex_stdin.searched = 0;
     vex_stdin.end = 0;
   }
+  if (vex_input_has_line()) vex_fd_read_ahead(STDIN_FILENO);
   if (*text) return 1;
   *e = vex_error_of(VEX_KIND_NotUtf8TextError);
   return -1;
 }
-static Result_Maybe_String_Error vex_input_line(void) {
+/* Once VEX_WAIT_INPUT said whether the limit is over. */
+static Result_Maybe_String_Error vex_input_line(int late, int64_t limit) {
+  if (late) return (Result_Maybe_String_Error){ 0, { 0 }, vex_input_timeout(limit) };
   const char *text = NULL;
   VexError e = { 0, 0, 0 };
   int found = vex_input_read(&text, &e);
@@ -91,7 +113,8 @@ static Result_Maybe_String_Error vex_input_line(void) {
   return (Result_Maybe_String_Error){ 1, { box }, e };
 }
 /* A reader of the console's input is a node, read at its first next(), which keeps what
-   it read: the line's text and the node of the line after it, the end, or the error. */
+   it read: the line's text and the node of the line after it, the end, or the error. A limit
+   that is over read nothing, so it is not kept. */
 struct vex_InputNode {
   int state; /* 0: not read yet, 1: a line, 2: the end, 3: an error */
   const char *text;
@@ -114,8 +137,10 @@ static void vex_release_input(vex_InputNode *node) {
   }
 }
 static vex_InputReader vex_input_lines(void) { return (vex_InputReader){ vex_input_node() }; }
-static Result_Maybe_InputLine_Error vex_InputReader_next(vex_InputReader r) {
+static int vex_input_known(vex_InputReader r) { return r.node->state != 0; }
+static Result_Maybe_InputLine_Error vex_InputReader_next(vex_InputReader r, int late, int64_t limit) {
   vex_InputNode *node = r.node;
+  if (late) return (Result_Maybe_InputLine_Error){ 0, { 0 }, vex_input_timeout(limit) };
   if (node->state == 0) {
     int found = vex_input_read(&node->text, &node->error);
     node->state = found > 0 ? 1 : found == 0 ? 2 : 3;

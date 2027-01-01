@@ -43,6 +43,14 @@ variable total: Integer = [1, 2].aggregate(|)
 platform console
 
 variable tls: Result<Tls, InvalidCertificateError> = Tls.trusting(|)
+== of the console's input, whose limit has a default
+platform console
+
+variable line: Result<Maybe<String>, InputError> = await Input.line(|)
+== of a reader of the input
+platform console
+
+variable line: Result<Maybe<InputLine>, InputError> = await Input.lines().next(|)
 == of a server, all with a default but one
 platform console
 

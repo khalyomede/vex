@@ -1465,7 +1465,7 @@ match await Output.log(message = "Hello world") {
 
 ##### Console input
 
-`Input` reads the console a line at a time: what the user types, or what is piped into the program. `Input.line()` gives `Maybe.None` once the input ended. To go through every line, `Input.lines()` gives an [InputReader](STANDARD_LIBRARY.md#inputreader), whose lines are each an [InputLine](STANDARD_LIBRARY.md#inputline). See its functions in [Input](STANDARD_LIBRARY.md#input).
+`Input` reads the console a line at a time: what the user types, or what is piped into the program. `Input.line()` gives `Maybe.None` once the input ended. To go through every line, `Input.lines()` gives an [InputReader](STANDARD_LIBRARY.md#inputreader), whose lines are each an [InputLine](STANDARD_LIBRARY.md#inputline). Both wait for 1 minute, or up to the limit you give, like `Input.line(within = Duration(value = 10, unit = DurationUnit.Seconds))`: a program that nobody answers then ends. See its functions in [Input](STANDARD_LIBRARY.md#input).
 
 ```typescript
 from vex import Input
@@ -2425,7 +2425,7 @@ variable second: Result<Nothing, OutputError> = await bob.tell(line = "are you t
 - **Nothing is lost**: a `receive` that gave up leaves the channel as it was, and a value sent afterwards waits for the next `receive`. A `send` that gave up frees the value it did not send, and leaves the channel as it was. A value, or room, that comes at the same moment as the limit wins.
 - **A limit of 0** takes a value, or room, that is already there. Otherwise it lets the tasks ready to run go first, then gives up.
 - **The message says how long**, like "Nothing was received within 500 milliseconds."
-- Reading the console's [Input](STANDARD_LIBRARY.md#input) has no limit yet: `Input.line(within = ...)` comes in 0.4.
+- Reading the console's [Input](STANDARD_LIBRARY.md#input) has a limit too, of 1 minute when it is left out: `Input.line(within = ...)`.
 - A [task](#tasks) is awaited with a limit the same way, `await task(within = ...)`, and is cancelled once it is over.
 
 In the playground, timeouts work the same.
@@ -5275,6 +5275,7 @@ Reading a line of the console's input, with [Input.line](STANDARD_LIBRARY.md#lin
 | Error | When |
 |---|---|
 | `NotUtf8TextError` | The line is not a UTF-8 text, or holds a byte 0. The lines after it can still be read. |
+| `TimeoutError` | No line came within the limit, which is 1 minute when it is left out. |
 | `UnknownInputError` | Any other failure the system reports, like an input that is a folder. |
 
 The end of the input is not an error: it is `Maybe.None`.
@@ -6192,10 +6193,9 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 ### 0.4
 
-1. [ ] [A limit on reading the console](spec/0014-limit-on-console-input.md): `Input.line(within = ...)`
-2. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
-3. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-4. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+1. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
+2. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
+3. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 

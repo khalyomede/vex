@@ -89,8 +89,9 @@
    Input, the console's input a line at a time (stdin; a field under the output in the
    playground): Input.line() gives a Maybe<String>, None once the input ended, and
    Input.lines() an InputReader, read at its first next() and keeping what it read, so it
-   never changes; its next() gives an InputLine (text(), next()). Both fail with an
-   InputError (NotUtf8TextError or UnknownInputError).
+   never changes; its next() gives an InputLine (text(), next()). Both wait for 1 minute, or
+   up to their limit (within =), and fail with an InputError (NotUtf8TextError,
+   UnknownInputError or TimeoutError). A reader does not keep a TimeoutError.
    JSON: text.parse_json<Book>() reads a text into a type (Result<Book, JsonError>),
    request.json<Book>() and response.json<Book>() the body of an HttpRequest or an
    HttpResponse the same way, when its content type says it is JSON (Result<Book,
@@ -4349,7 +4350,7 @@ let builtin_unions =
     ("DurationError", [ "NegativeDurationError"; "OverflowError" ]);
     ("PeriodError", [ "MissingDayError"; "OverflowError" ]);
     ("LocalTimeError", [ "SkippedTimeError"; "RepeatedTimeError"; "OverflowError" ]);
-    ("FileSizeError", [ "NegativeFileSizeError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError" ]);
+    ("FileSizeError", [ "NegativeFileSizeError"; "OverflowError" ]); ("InputError", [ "NotUtf8TextError"; "UnknownInputError"; "TimeoutError" ]);
     ("JsonError", List.map fst json_errors);
     ("JsonBodyError", List.map fst (json_errors @ json_body_errors));
     ("ServeError", [ "PortInUseError"; "PortPermissionError"; "AddressError" ]);
@@ -5083,7 +5084,7 @@ let methods =
     (T_file_writer, "append_bytes", [ ("bytes", T_bytes) ], T_async (T_result (T_nothing, T_union "FileWriteError")));
     (* The console's input, from Input.lines(): a reader reads its line once, at its first
        next(), and keeps it, so each next() on the same reader gives the same line. *)
-    (T_input_reader, "next", [], T_async (T_result (T_maybe T_input_line, T_union "InputError")));
+    (T_input_reader, "next", [ ("within", T_duration) ], T_async (T_result (T_maybe T_input_line, T_union "InputError")));
     (T_input_line, "text", [], T_string);
     (T_input_line, "next", [], T_input_reader);
     (* HTTP: a server runs until it is stopped, giving each request to its handler, which
@@ -7817,6 +7818,8 @@ let built_in_defaults =
     | _ -> assert false
   in
   let seconds = "Duration(value = 30, unit = DurationUnit.Seconds)" in
+  (* Someone reads a question, then types the answer. *)
+  let minute = "Duration(value = 1, unit = DurationUnit.Minutes)" in
   lazy
     (List.map
        (fun (of_what, defaults) -> (of_what, List.map (fun (n, text) -> (n, read text)) defaults))
@@ -7836,6 +7839,8 @@ let built_in_defaults =
          ("Channel.receive", [ ("within", seconds) ]);
          ("Sender.send", [ ("within", seconds) ]);
          ("WebSocket.receive", [ ("within", "Duration(value = 1, unit = DurationUnit.Hours)") ]);
+         ("Input.line", [ ("within", minute) ]);
+         ("InputReader.next", [ ("within", minute) ]);
        ])
 
 (* The arguments of a call as they are written, from what each one is. They may be checked in
@@ -8516,9 +8521,9 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Static ("Output", m, _) ->
       fail e.pos Unknown_function ~about:(sections "Output") (did_you_mean m (static_functions "Output") (sprintf "Output has no function \"%s\". It has Output.log(message = <String>)." m))
   (* The console's input, a line at a time: Maybe.None once it ended. *)
-  | Static ("Input", "line", args) -> built_in ctx env e "Input" "line" [] args (T_async (T_result (T_maybe T_string, T_union "InputError")))
+  | Static ("Input", "line", args) -> built_in ctx env e "Input" "line" [ ("within", T_duration) ] args (T_async (T_result (T_maybe T_string, T_union "InputError")))
   | Static ("Input", "lines", args) -> built_in ctx env e "Input" "lines" [] args T_input_reader
-  | Static ("Input", m, _) -> fail e.pos Unknown_function ~about:(sections "Input") (did_you_mean m (static_functions "Input") (sprintf "Input has no function \"%s\". It has Input.line(), Input.lines()." m))
+  | Static ("Input", m, _) -> fail e.pos Unknown_function ~about:(sections "Input") (did_you_mean m (static_functions "Input") (sprintf "Input has no function \"%s\". It has Input.line(within = ...), Input.lines()." m))
   (* The longest one, which is a value like any other: nothing waits for it in another way. *)
   | Static ("Duration", "forever", args) ->
       let (_ : string -> expr) = named_args ~about:(sections ~f:"forever" "Duration") e.pos "Duration.forever" [] args in
@@ -9510,7 +9515,8 @@ and call_function ctx env (e : expr) (f : Typed.func) ?(known = []) callee args 
 
 (* A built-in function of the type n, its parameters and what it gives. *)
 and built_in ctx env (e : expr) n m params args ret : Typed.desc * ty =
-  (Typed.Static (n, m, check_args ~about:(sections ~f:m n) ctx env e (n ^ "." ^ m) params args), ret)
+  let name = n ^ "." ^ m in
+  (Typed.Static (n, m, check_args ~default:(built_in_defaults_for ctx e name params) ~about:(sections ~f:m n) ctx env e name params args), ret)
 
 (* The same with one parameter, whose value is checked once every name is right. *)
 and built_in1 ctx env (e : expr) n m (param, t) args ret : Typed.desc * ty =
@@ -10689,7 +10695,7 @@ and defaults_for ctx (e : expr) owner tparams sol (params : (string * ty) list) 
         (List.assoc_opt n params))
     written
 
-(* Those of something built in: an HttpServer, or a function like Channel.receive. *)
+(* Those of something built in: an HttpServer, or a function like Channel.receive or Input.line. *)
 and built_in_defaults_for ctx (e : expr) name params =
   match List.assoc_opt name (Lazy.force built_in_defaults) with
   | None -> []
@@ -16455,7 +16461,8 @@ let rec json_write (u : unions) ~(count : int -> unit) (b : Buffer.t) (t : ty) (
        is also "case n:", where the step resumes once the call ended; the statement then
        takes its result with VEX_TAKE. A return stores the result and gives VEX_DONE.
        Output.log, Input.line and InputReader.next resume at VEX_WAIT_FD or VEX_WAIT_INPUT,
-       which gives VEX_WAIT until the output or the input is ready. return again sets the
+       which gives VEX_WAIT until the output or the input is ready, or the limit of the input
+       is over. return again sets the
        parameters and jumps back to vex_again, in the same frame: a loop of any length.
    C cannot resume inside "({ ... })", so a match whose arms await is written as a C block
    storing its value in a field instead (see pause_point), and an awaited map, filter,
@@ -18759,8 +18766,8 @@ and gen_static fn e n m args =
       let passed = List.map tmp (if m = "decimal" then [ "minimum"; "maximum"; "scale" ] else [ "minimum"; "maximum" ]) in
       sprintf "({ %svex_random_%s(%s); })" (String.concat "" decls) m (String.concat ", " passed)
   | "Random", "boolean", [] -> "((int)(vex_random_u64() & 1))"
-  | "Input", "line", [] -> "vex_input_line()"
-  (* Clock.sleep waited at its statement's pause point (see pause_point). *)
+  (* Clock.sleep waited at its statement's pause point (see pause_point), which also writes
+     the whole of Input.line. *)
   | "Clock", "sleep", [ _ ] -> "0"
   | "Clock", "now", [] -> "vex_instant_now()"
   | "Clock", "stopwatch", [] -> "vex_now()"
@@ -19516,8 +19523,8 @@ and gives_block fn (call : expr) =
    - a call running as a frame: VEX_AWAIT starts it and resumes once it ended, then the
      statement takes its result with VEX_TAKE;
    - Output.log, Input.line and InputReader.next: VEX_WAIT_FD or VEX_WAIT_INPUT resumes
-     once the output or the input is ready, then the statement calls them; the other
-     built-ins, like those of files, never wait for the loop;
+     once the output or the input is ready, or the limit of the input is over, then the
+     statement calls them; the other built-ins, like those of files, never wait for the loop;
    - Clock.sleep: VEX_SLEEP waits for the time its duration ends, kept in the frame;
    - map, filter, find, aggregate and each given an async function: their loop (gen_list_loop).
    A statement holding a match whose arms await is written as a C block storing the
@@ -19535,13 +19542,23 @@ and pause_point fn s : writing * string =
   in
   match awaited with
   | Some (_, Async_call { desc = Static ("Output", "log", _); _ }) -> (fn, sprintf "VEX_WAIT_FD(%d, STDOUT_FILENO, POLLOUT);\n  " (point ()))
-  | Some (_, Async_call { desc = Static ("Input", "line", _); _ }) -> (fn, sprintf "VEX_WAIT_INPUT(%d);\n  " (point ()))
+  | Some (a, Async_call { desc = Static ("Input", "line", [ within ]); _ }) ->
+      let start, wait, over = input_wait fn within.value in
+      taken_from a (sprintf "vex_input_line(%s)" over) (start ^ wait (point ()) "0")
   | Some (_, Async_call { desc = Static ("Clock", "sleep", [ a ]); _ }) ->
       let until = frame_field fn "int64_t" (fresh fn) in
       let d = gen fn a.value in
       (fn, sprintf "%s = vex_sleep_until(vex_Duration_total(%s));\n  VEX_SLEEP(%d, %s);\n  " until d (point ()) until)
-  | Some (_, Async_call { desc = Method (r, "next", _); _ }) when ty_of fn r = T_input_reader ->
-      (fn, sprintf "VEX_WAIT_INPUT(%d);\n  " (point ()))
+  (* The reader is held while the task waits: what it read already is given at once. *)
+  | Some (a, Async_call { desc = Method (reader, "next", [ within ]); _ }) when ty_of fn reader = T_input_reader ->
+      let r = frame_field fn (c_type T_input_reader) (fresh fn) in
+      let held = sprintf "%s = %s;\n  " r (gen fn reader) and released = release fn T_input_reader r in
+      let start, wait, over = input_wait fn within.value in
+      let n = resume_point ~extra:released fn in
+      let rc = c_type (ty_of fn a) in
+      taken_from a
+        (sprintf "({ %s vex_r = vex_InputReader_next(%s, %s); %svex_r; })" rc r over released)
+        (held ^ start ^ wait n (sprintf "vex_input_known(%s)" r))
   | Some (a, Async_call ({ desc = Method (receiver, (("map" | "filter" | "find" | "aggregate" | "each") as m), args); _ } as call))
     when (match ty_of fn receiver with T_list _ -> true | _ -> false) ->
       let code, v = gen_list_loop fn call receiver m args in
@@ -19604,6 +19621,15 @@ and pause_point fn s : writing * string =
           let into = frame_field fn (c_type (ty_of fn value)) (fresh fn) in
           taken_from value into (gen_match fn ~into value scrutinee arms ^ "\n  ")
       | _ -> (fn, ""))
+
+(* A wait for the console's input, up to a limit: what computes the limit, what waits at a
+   point, unless what is read is known already, and whether the limit was over, then the
+   limit, for the call that comes after. *)
+and input_wait fn within =
+  let limit = frame_field fn "int64_t" (fresh fn) and until = frame_field fn "int64_t" (fresh fn) and late = frame_field fn "int" (fresh fn) in
+  ( sprintf "%s = vex_Duration_total(%s);\n  " limit (gen fn within),
+    (fun n known -> sprintf "VEX_WAIT_INPUT(%d, %s, %s, %s, %s);\n  " n known limit until late),
+    sprintf "%s, %s" late limit )
 
 (* spawn of a built-in call, like Clock.sleep or file.content(), which pauses inside its
    caller's frame rather than in one of its own: it gets a small async function,
@@ -20353,7 +20379,7 @@ let fs_delete_directory p =
    can go on. spawn starts a task with start_task, after computing the call's operands in
    the task spawning it. *)
 type wait =
-  | Input_line  (* a line of the console's input, or its end *)
+  | Input_line of float  (* a line of the console's input, or its end, or a time, whichever first *)
   | Output  (* the console's output can be written *)
   | Time of float  (* a time, in seconds on steady_time *)
   | Turn  (* the playground's page gets a turn: nothing else runs before this task goes on *)
@@ -20483,13 +20509,21 @@ let round_ended () =
       Effect.perform (Wait Others)
   end
 
-(* Several tasks may wait for the next line: once it came, the first takes it, and the
-   others wait for the next one. *)
-let rec wait_for_line () =
-  if not (!wait_ready Input_line) then begin
-    Effect.perform (Wait Input_line);
-    wait_for_line ()
-  end
+(* Waits for the next line of the input, or its end, up to a limit: whether it is there, like
+   vex_input_came in the C runtime. One there when the limit is over wins. Several tasks may
+   wait for it: once it came, the first takes it, and the others wait for the next one, or
+   go on when what they read is known meanwhile, like the line of the same reader. The clock
+   is only read if the task waits. *)
+let wait_for_line ?(known = fun () -> false) (within : int64) =
+  let there () = known () || !wait_ready (Input_line infinity) in
+  there ()
+  ||
+  let until = limit_end within in
+  let rec wait () =
+    Effect.perform (Wait (Input_line until));
+    there () || (now () < until && wait ())
+  in
+  wait ()
 
 (* The signal stopping vexc --run (2 for SIGINT, 15 for SIGTERM, 1 for SIGHUP), 0 until one
    came. Like a compiled program, each task then stops at its next await, or its next round
@@ -20530,7 +20564,7 @@ let leave w =
   if Option.is_some w.yields then yielding := By_order.remove w.since !yielding
   else if w.limit < infinity then times := Times.remove w !times;
   match w.what with
-  | Input_line | Output | Socket _ | Wired _ -> watched := By_order.remove w.since !watched
+  | Input_line _ | Output | Socket _ | Wired _ -> watched := By_order.remove w.since !watched
   | Parked p ->
       if p.receiving then p.on.receivers <- By_order.remove w.since p.on.receivers else p.on.senders <- By_order.remove w.since p.on.senders
   | Event (event, _) -> event := ignore
@@ -20545,9 +20579,9 @@ let wake w =
 let start_waiting task what rest =
   let limit =
     match what with
-    | Time t | Event (_, t) | Socket (_, _, t, _) | Wired (_, _, _, t) -> t
+    | Input_line t | Time t | Event (_, t) | Socket (_, _, t, _) | Wired (_, _, _, t) -> t
     | Parked p -> p.until
-    | Input_line | Output | Turn | Others -> infinity
+    | Output | Turn | Others -> infinity
   in
   let yields = if limit <= !clock then Some !looks else None in
   let w = { task; what; limit; yields; since = next_number (); rest } in
@@ -20555,7 +20589,7 @@ let start_waiting task what rest =
   if Option.is_some yields then yielding := By_order.add w.since w !yielding
   else if limit < infinity then times := Times.add w !times;
   match what with
-  | Input_line | Output | Socket _ | Wired _ -> watched := By_order.add w.since w !watched
+  | Input_line _ | Output | Socket _ | Wired _ -> watched := By_order.add w.since w !watched
   | Parked p ->
       task.parked_at <- Some p;
       p.go_on <- (fun () -> wake w);
@@ -20841,10 +20875,14 @@ let fd_ready ?(write = false) fd =
 
 let fired = function Some (s : stop) -> s.fired | None -> false
 
+(* stdin is read that many times at most before the other tasks, and the limits, have their
+   turn: its line may never end, like with VEX_INPUT_READS in the C runtime. *)
+let stdin_reads = 64
+
 let native_ready = function
-  | Input_line ->
-      let rec go () = stdin_has_line () || (fd_ready Unix.stdin && (stdin_fill (); go ())) in
-      go ()
+  | Input_line _ ->
+      let rec go reads = stdin_has_line () || (reads < stdin_reads && fd_ready Unix.stdin && (stdin_fill (); go (reads + 1))) in
+      go 0
   | Output -> fd_ready ~write:true Unix.stdout
   | Socket (fd, write, until, stop) -> fired stop || steady_time () >= until || fd_ready ~write fd
   | Time _ | Turn | Others | Event _ | Parked _ | Wired _ -> false
@@ -20857,7 +20895,7 @@ let native_came timeout (watched : waiter By_order.t) : waiter list =
   (* What the system has no part in. *)
   let already w =
     match w.what with
-    | Input_line -> stdin_has_line ()
+    | Input_line _ -> stdin_has_line ()
     | Socket (_, _, _, stop) -> fired stop
     | Wired (ws, _, _, _) -> ws.w_poked || (fired ws.w_stop && ws.w_why = None) || gone ws.w_taker || gone ws.w_turn
     | _ -> false
@@ -20865,7 +20903,7 @@ let native_came timeout (watched : waiter By_order.t) : waiter list =
   (* The descriptors a task waits to read, then to write. *)
   let descriptors w =
     match w.what with
-    | Input_line -> ([ Unix.stdin ], [])
+    | Input_line _ -> ([ Unix.stdin ], [])
     | Output -> ([], [ Unix.stdout ])
     | Socket (fd, write, _, _) -> if write then ([], [ fd ]) else ([ fd ], [])
     | Wired (({ w_fd = Some fd; _ } as ws), reading, writing, _) ->
@@ -20889,7 +20927,8 @@ let native_came timeout (watched : waiter By_order.t) : waiter list =
     (* One of them cannot be asked about: each is, on its own, and that one counts as ready. *)
     | exception Unix.Unix_error _ -> fun (reads, writes) -> List.exists (fd_ready ~write:false) reads || List.exists (fd_ready ~write:true) writes
   in
-  now @ List.filter_map (fun (w, d) -> if can d && (w.what <> Input_line || native_ready Input_line) then Some w else None) asked
+  let whole w = match w.what with Input_line _ -> native_ready w.what | _ -> true in
+  now @ List.filter_map (fun (w, d) -> if can d && whole w then Some w else None) asked
 
 let () = came := native_came
 
@@ -23363,6 +23402,9 @@ let read_input_line () =
   | None -> Ok None
   | exception Sys_error _ -> Error "UnknownInputError"
 
+(* No line came within its limit, like vex_input_timeout in the C runtime. *)
+let input_timeout (within : int64) = V_error (V_message_error ("TimeoutError", sprintf "No line was typed within %s." (limit_text within)))
+
 (* 64 random bits. *)
 let random_bits () = String.get_int64_le (!random_source 8) 0
 
@@ -24361,12 +24403,14 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         match eval env a.value with
         | V_string s -> ( match print s with () -> V_ok V_nothing | exception Unix.Unix_error (e, _, _) -> error (output_error e))
         | _ -> failwith "Output.log")
-    | "Input", "line", [] -> (
-        wait_for_line ();
-        match read_input_line () with
-        | Ok None -> V_ok V_none
-        | Ok (Some line) -> V_ok (V_some (V_string line))
-        | Error name -> error name)
+    | "Input", "line", [ a ] -> (
+        let within = total_of (eval env a.value) in
+        if not (wait_for_line within) then input_timeout within
+        else
+          match read_input_line () with
+          | Ok None -> V_ok V_none
+          | Ok (Some line) -> V_ok (V_some (V_string line))
+          | Error name -> error name)
     | "Input", "lines", [] -> V_input_reader { state = Unread }
     (* The time of the computer, in whole microseconds. *)
     | "UrlPath", "root", [] -> v_url_path []
@@ -24521,8 +24565,9 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_file_writer oc, "append_line" -> done_ (fs_writer_add oc (text "line" ^ "\n"))
     | V_file_writer oc, "append_bytes" -> done_ (fs_writer_add oc (bytes ()))
     | V_input_reader node, "next" -> (
-        if node.state = Unread then wait_for_line ();
-        if node.state = Unread then
+        let within = total_of (lookup av "within") and known () = node.state <> Unread in
+        let came = wait_for_line ~known within in
+        if came && not (known ()) then
           node.state <-
             (match read_input_line () with
              | Ok None -> Ended
@@ -24530,8 +24575,10 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
              | Error name -> Failed name);
         match node.state with
         | Read (line, next) -> V_ok (V_some (V_input_line (line, next)))
-        | Ended | Unread -> V_ok V_none
-        | Failed name -> error name)
+        | Ended -> V_ok V_none
+        | Failed name -> error name
+        (* Not kept: the same reader can try again. *)
+        | Unread -> input_timeout within)
     | _ -> failwith (sprintf "the built-in function %s" m)
   and list_method e recv items n m av =
     let arg name = lookup av name in
@@ -25011,7 +25058,7 @@ let run_start (name : string) (src : string) : (run_session, (pos * error) list)
       input_source := (fun () -> if Queue.is_empty session.lines then None else Some (Queue.pop session.lines));
       let has_line () = session.input_ended || not (Queue.is_empty session.lines) in
       (* The playground stops a program before it waits on the network. *)
-      wait_ready := (function Input_line -> has_line () | Output -> true | _ -> false);
+      wait_ready := (function Input_line _ -> has_line () | Output -> true | _ -> false);
       came := (fun _ watched -> if has_line () then List.map snd (By_order.bindings watched) else []);
       (* A task computing for long gives the page a turn too: it then goes on before any
          other, as if it had not stopped. *)

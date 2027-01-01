@@ -34,3 +34,6 @@ static void vex_release_text(const char *p);
 static void vex_apart_retain(const void *p);
 static const char *vex_apart_share(const char *p);
 static void vex_apart_release_text(const char *p);
+static int64_t vex_now(void);
+static VexError vex_timeout_error(const char *what, int64_t microseconds, const char *end);
+static void vex_fd_read_ahead(int fd);

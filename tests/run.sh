@@ -64,7 +64,9 @@
 #   tests/input/name/main.vex      a program whose input fails in the middle of a line, as
 #                                  tests/input/failing.c makes it: a socket, then a terminal,
 #                                  whose other side is closed. What it prints and its exit
-#                                  code, compiled then with vexc --run
+#                                  code, compiled then with vexc --run. With a given.sh in the
+#                                  folder, this script gives the input instead, as it reads what
+#                                  the program prints, so each part comes at a known moment
 #   tests/runtime/name/test.c      the C runtime itself: test.c includes the main.c vexc
 #                                  writes for the folder's main.vex, and prints what it
 #                                  checks; then its exit code, and the values left alive
@@ -547,11 +549,27 @@ failing_inputs() {
   done
 }
 
-# Programs whose input fails.
+# given_inputs <folder> <file>: the same for an input that the folder's given.sh gives, in
+# the named pipe called given, while it reads what the program prints, and prints it too.
+given_inputs() {
+  (cd "$1" && vexc "$2" 2>&1)
+  rm -f "$1/given" && mkfifo "$1/given"
+  for how in compiled run; do
+    if [ $how = compiled ]; then set -- "$1" "$2" "./${2%.vex}"; else set -- "$1" "$2" "vexc --run $2"; fi
+    echo "== $how =="
+    rm -f "$work/alive"
+    (cd "$1" && (VEX_LEAKS="$work/alive" timeout -k 1 20 $3 < given 2>&1; echo "exit $?") | sh given.sh)
+    [ $how = compiled ] && echo "values alive at the end: $(sed -n 1p "$work/alive" 2>/dev/null)"
+  done
+}
+
+# Programs whose input fails, or comes at a known moment.
 for dir in "$root"/tests/input/*/; do
   name=$(basename "$dir")
   copied "$dir" "$work/i_$name"
-  check "input $name" "$root/tests/input/$name.expected" "$work/i_$name" main.vex failing_inputs
+  how=failing_inputs
+  if [ -f "$dir/given.sh" ]; then how=given_inputs; fi
+  check "input $name" "$root/tests/input/$name.expected" "$work/i_$name" main.vex $how
 done
 
 # runtime <folder> <file>: test.c built with the runtime vexc wrote for main.vex, what it

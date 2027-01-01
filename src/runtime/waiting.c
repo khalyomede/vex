@@ -355,6 +355,13 @@ static void vex_woken_go(void) {
   for (size_t i = 0; i < vex_woken.length; i++) vex_ready_push(vex_woken.items[i].task);
   vex_woken.length = 0;
 }
+/* The running task read more from fd than it needed, and the rest is kept for the next: the
+   tasks waiting to read fd go on, since the system has nothing more to tell them. */
+static void vex_fd_read_ahead(int fd) {
+  if (fd >= vex_fds.size || !vex_fds.items[fd].in) return;
+  vex_fd_woke(fd, 1, 0);
+  vex_woken_go();
+}
 /* Once every task ended: what the loop kept is given back. */
 static void vex_io_end(void) {
   if (vex_io >= 0) close(vex_io);
