@@ -3,6 +3,8 @@ full disk: exit 2
 values alive at the end: 0
 closed pipe: exit 3
 values alive at the end: 0
+full pipe: exit 3
+values alive at the end: 0
 file too large: exit 4, 512 bytes written
 values alive at the end: 0
 closed output: exit 6
@@ -12,6 +14,7 @@ values alive at the end: 0
 == run ==
 full disk: exit 2
 closed pipe: exit 3
+full pipe: exit 3
 file too large: exit 4, 512 bytes written
 closed output: exit 6
 everything closed: exit 6

@@ -51,17 +51,18 @@ __attribute__((cold)) static VexError vex_timeout_error(const char *what, int64_
   const char *text = vex_concat(4, what, " ", limit.text, end);
   return (VexError){ VEX_KIND_TimeoutError, 0, (void *)text };
 }
-/* Whether fd is a named pipe (mkfifo), on macOS: once the last program writing to it closed
-   it, only select(2) says so there. Neither poll(2) nor kqueue(2) does, even asked later. Of
-   all a program waits for, only its input can be one, and it stays the same until the end. An
-   ordinary pipe, like in "a | b", is on no disk, and has no such problem. */
+/* Whether fd is a named pipe (mkfifo), on macOS: once the last program on its other side
+   closed it, only select(2) says so there, to read the end or to write in vain. Neither
+   poll(2) nor kqueue(2) does, even asked later. Of all a program waits for, only its input
+   and its output can be one, and each stays the same until the end. An ordinary pipe, like
+   in "a | b", is on no disk, and has no such problem. */
 static int vex_named_pipe(int fd) {
 #ifdef __APPLE__
-  static int named = -1;
+  static signed char named[2] = { -1, -1 }; /* of STDIN_FILENO and STDOUT_FILENO, 0 and 1 */
   struct stat st;
-  if (fd != STDIN_FILENO) return 0;
-  if (named < 0) named = fstat(fd, &st) == 0 && S_ISFIFO(st.st_mode) && st.st_dev != 0;
-  return named;
+  if (fd < STDIN_FILENO || fd > STDOUT_FILENO) return 0;
+  if (named[fd] < 0) named[fd] = fstat(fd, &st) == 0 && S_ISFIFO(st.st_mode) && st.st_dev != 0;
+  return named[fd];
 #else
   (void)fd;
   return 0;
@@ -96,7 +97,7 @@ __attribute__((cold, noinline)) static int vex_select(struct pollfd *p, nfds_t n
   return poll(p, n, timeout);
 #endif
 }
-/* poll(2), which also sees the end of a named pipe. */
+/* poll(2), which also sees that the other side of a named pipe left. */
 static int vex_poll(struct pollfd *p, nfds_t n, int timeout) {
   for (nfds_t i = 0; i < n; i++) if (vex_named_pipe(p[i].fd)) return vex_select(p, n, timeout);
   return poll(p, n, timeout);

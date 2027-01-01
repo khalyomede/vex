@@ -107,6 +107,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - In a compiled program, `next` on an `InputReader` that already has its line gives it at once. It waited for one more line to come. `--run` was already right.
 - In a compiled program, when several tasks read the console, none waits for a line that another task has already taken from the system. It went on only when more came, or at the end of the input. `--run` was already right.
 - On a Mac, a compiled program sees the end of its input when it is a named pipe, made with `mkfifo`. It waited forever, and never gave a last line with no line break. `--run` was already right.
+- On a Mac, a compiled program that writes to a full named pipe gets a `BrokenPipeError` when the program that reads it stops. It waited forever. `--run` was already right.
 
 ## [0.3.0] - 2026-12-27
 

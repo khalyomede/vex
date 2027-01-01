@@ -19,9 +19,9 @@
    the BSDs, both one-shot, so a descriptor stops being watched once it woke its tasks.
    Elsewhere, or with VEX_USE_POLL defined, poll(2) is given every descriptor with tasks
    waiting, at each round. A descriptor the back end refuses (a regular file or /dev/null
-   on Linux, /dev/null on macOS), or one whose end it does not see (see vex_named_pipe), is
-   given to poll(2) the same way, with the back end's own descriptor among them, while tasks
-   wait on it.
+   on Linux, /dev/null on macOS), or one whose other side it does not see leaving (see
+   vex_named_pipe), is given to poll(2) the same way, with the back end's own descriptor
+   among them, while tasks wait on it.
    Whichever comes first, the descriptor or the time, wakes the task, and the other is
    cleared: a task woken by its time has timed_out set and no longer waits on its
    descriptor, nor on its channel. Nothing is allocated for a wait, so nothing is freed

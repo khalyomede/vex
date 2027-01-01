@@ -1,0 +1,68 @@
+platform console
+
+from vex import Boolean
+from vex import BrokenPipeError
+from vex import ConnectionResetError
+from vex import DestinationUnavailableError
+from vex import DeviceError
+from vex import DeviceNotFoundError
+from vex import DiskFullError
+from vex import FileDescriptorUnavailableError
+from vex import FileNotDownloadedError
+from vex import FileTooLargeError
+from vex import InvalidOutputError
+from vex import NetworkDownError
+from vex import NetworkUnreachableError
+from vex import Output
+from vex import OutputError
+from vex import PermissionDeniedError
+from vex import QuotaExceededError
+from vex import Result
+from vex import String
+from vex import SystemBuffersFullError
+from vex import Task
+from vex import UnknownOutputError
+
+type Printer {
+    line: String
+}
+
+// Prints the line until it cannot be written, and gives why it stopped.
+async function (printer: Printer) print(): OutputError {
+    return match await Output.log(message = printer.line) {
+        Result.Ok -> {
+            return again await printer.print()
+        }
+        Result.Error(error: OutputError) -> error
+    }
+}
+
+// Two tasks wait for the same output: both must see that it failed, for the same reason.
+variable printer: Printer = Printer(line = "a line")
+variable first: Task<OutputError> = spawn printer.print()
+variable second: Task<OutputError> = spawn printer.print()
+variable first_error: OutputError = await first
+variable second_error: OutputError = await second
+variable first_message: String = first_error.message()
+
+return match first_message.equals(value = second_error.message()) {
+    Boolean.True -> match first_error {
+        DiskFullError -> 2
+        BrokenPipeError -> 3
+        FileTooLargeError -> 4
+        FileDescriptorUnavailableError -> 6
+        ConnectionResetError
+        DestinationUnavailableError
+        DeviceError
+        DeviceNotFoundError
+        FileNotDownloadedError
+        InvalidOutputError
+        NetworkDownError
+        NetworkUnreachableError
+        PermissionDeniedError
+        QuotaExceededError
+        SystemBuffersFullError
+        UnknownOutputError -> 1
+    }
+    Boolean.False -> 7
+}

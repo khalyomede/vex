@@ -58,7 +58,8 @@
 #                                  its exit code, or the compiler's message
 #   tests/output/name/main.vex     a program whose output fails: its exit code, compiled then
 #                                  with vexc --run, when the disk is full, when the pipe is
-#                                  closed, when a file grows too large, and when it starts
+#                                  closed, when it is full and then closed, when a file grows
+#                                  too large, and when it starts
 #                                  with its output, then its input and stderr too, closed;
 #                                  then its notes.txt, when it writes one
 #   tests/input/name/main.vex      a program whose input fails in the middle of a line, as
@@ -509,6 +510,12 @@ failing_outputs() {
       rm -f pipe && mkfifo pipe
       (exec 8<> pipe 9> pipe 8<&-; exec timeout 20 $3 2>&1 >&9 9>&-)
       echo "closed pipe: exit $?"
+      left
+      # A pipe already full, so the program waits to write, and whose only reader leaves then.
+      rm -f pipe && mkfifo pipe
+      (exec 8<> pipe 7< pipe; dd if=/dev/zero of=pipe bs=4096 oflag=nonblock 2>/dev/null
+       sleep 0.3 8<&- & exec timeout 20 $3 2>&1 > pipe 7<&- 8<&-)
+      echo "full pipe: exit $?"
       left
       # A file of 1 block at most, 512 bytes, without the signal that would end the program.
       (trap '' XFSZ; ulimit -f 1; exec timeout 20 $3 2>&1 > file)

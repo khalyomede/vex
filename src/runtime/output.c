@@ -27,7 +27,7 @@ static Result_Nothing_Error vex_output_log(const char *message) {
       continue;
     } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
       struct pollfd ready = { STDOUT_FILENO, POLLOUT, 0 };
-      poll(&ready, 1, -1);
+      vex_poll(&ready, 1, -1);
     } else {
       r.ok = 0;
       r.error = (VexError){ vex_output_error_kind(errno), errno };

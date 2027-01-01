@@ -72,6 +72,7 @@ static int vex_join_until(vex_Task *t, int64_t time);
 static void vex_task_free(vex_Task *t);
 static void *vex_frame_of(size_t size, const vex_FrameKind *kind);
 #define vex_frame_new(size, step, cancel) ({ static const vex_FrameKind vex_kind = { step, cancel, 0 }; vex_frame_of(size, &vex_kind); })
+static int vex_poll(struct pollfd *p, nfds_t n, int timeout);
 static int vex_fd_ready(int fd, short events);
 static int vex_wait_fd(int fd, short events);
 static int vex_wait_fd_until(int fd, short events, int64_t time);
