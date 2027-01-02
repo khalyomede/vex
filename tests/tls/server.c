@@ -176,6 +176,14 @@ static void save(const char *file, X509 *x) {
   must(f && PEM_write_X509(f, x) && fclose(f) == 0, file);
 }
 
+/* It looks at the clock instead of sleeping: in a virtual machine, like the one of OrbStack on a
+   Mac, usleep(20) can take 3 ms, and a byte at a time then lasts seconds. */
+static void pause_20_us(void) {
+  struct timespec from, t;
+  clock_gettime(CLOCK_MONOTONIC, &from);
+  do clock_gettime(CLOCK_MONOTONIC, &t);
+  while ((t.tv_sec - from.tv_sec) * 1000000000L + t.tv_nsec - from.tv_nsec < 20000);
+}
 /* A socket whose other end gives fd what is written there, a byte at a time. */
 static int trickling(int fd) {
   int ends[2], one = 1;
@@ -196,7 +204,7 @@ static int trickling(int fd) {
       ssize_t n = read(both[i].fd, in, i ? 1 : sizeof in);
       if (n <= 0) open = 0;
       else if (send(both[!i].fd, in, (size_t)n, MSG_NOSIGNAL) != n) open = 0;
-      if (i) usleep(20);
+      if (i) pause_20_us();
     }
   }
   exit(0);
