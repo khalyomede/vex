@@ -115,3 +115,52 @@ return Result.Ok(val|ue = book.pages)
   ```
 
   [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#result)
+== each, with the error of its function
+return await books.ea|ch(with = async function (book: Book): Result<Nothing, OutputError> {
+  ```vex
+  function (list: List<Book>) each(
+      with: async function (item: Book): Result<Nothing, OutputError>
+  ): Result<Nothing, OutputError>
+  ```
+
+  Does something for each item, like writing a line, and makes no value. It stops at the first error, and gives it back.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#each-list)
+== with the index of the item
+return await books.ea|ch(with = async function (book: Book, index: Integer): Result<Nothing, OutputError> {
+  ```vex
+  function (list: List<Book>) each(
+      with: async function (item: Book, index: Integer): Result<Nothing, OutputError>
+  ): Result<Nothing, OutputError>
+  ```
+
+  Does something for each item, like writing a line, and makes no value. It stops at the first error, and gives it back.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#each-list)
+== its argument
+return await books.each(wi|th = async function (book: Book): Result<Nothing, OutputError> {
+  ```vex
+  with: async function (item: Book): Result<Nothing, OutputError>
+  ```
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#each-list)
+== with no function yet: nothing says its error
+return await books.ea|ch()
+  ```vex
+  function (list: List<Book>) each(
+      with: function (item: Book): Result<Nothing, SomeError>
+  ): Result<Nothing, SomeError>
+  ```
+
+  Does something for each item, like writing a line, and makes no value. It stops at the first error, and gives it back.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#each-list)
+== map, with a function that waits
+variable lengths: List<Integer> = await books.ma|p(with = async function (book: Book): Integer { return book.title.length() })
+  ```vex
+  function (list: List<Book>) map(with: async function (item: Book): Integer): List<Integer>
+  ```
+
+  Gives a new list, made of what the function gives for each item.
+
+  [Read more](https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#map-list)

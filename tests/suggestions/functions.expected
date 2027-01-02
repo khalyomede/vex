@@ -61,7 +61,7 @@ variable total: Integer = books.aggregate(start = 0, with = function (one: Book,
   index: Integer | index: Integer + 1: \nfrom vex import Integer\n
 == given to each
 variable checked: Result<Nothing, OverflowError> = books.each(with = |)
-  function -> function (item: Book): Result<Nothing, ...> | function (book: Book): Result<Nothing, ${1:Type}> {\n    return $2\n\} + 1: \nfrom vex import Nothing\nfrom vex import Result\n
+  function -> function (item: Book): Result<Nothing, OverflowError> | function (book: Book): Result<Nothing, OverflowError> {\n    return $1\n\} + 1: \nfrom vex import Nothing\nfrom vex import OverflowError\nfrom vex import Result\n
   books -> List<Book> | books
   match | match
   await | await
@@ -69,6 +69,58 @@ variable checked: Result<Nothing, OverflowError> = books.each(with = |)
   Base64Format | Base64Format + 1: \nfrom vex import Base64Format\n
   Book(pages: Integer) | Book(pages = $1)
   Boolean | Boolean + 1: \nfrom vex import Boolean\n
+  ...
+== given to each, after try await: the error that the function around gives (1 shown)
+try await books.each(with = |)
+  function -> async function (item: Book): Result<Nothing, OutputError> | async function (book: Book): Result<Nothing, OutputError> {\n    return $1\n\} + 1: \nfrom vex import Nothing\nfrom vex import OutputError\nfrom vex import Result\n
+  ...
+== when this error is a union (1 shown)
+try await books.each(with = |)
+  function -> async function (item: Book): Result<Nothing, LibraryError> | async function (book: Book): Result<Nothing, LibraryError> {\n    return $1\n\} + 1: \nfrom vex import Nothing\nfrom vex import Result\n
+  ...
+== after return await (1 shown)
+return await books.each(with = |)
+  function -> async function (item: Book): Result<Nothing, OutputError> | async function (book: Book): Result<Nothing, OutputError> {\n    return $1\n\} + 1: \nfrom vex import Nothing\nfrom vex import OutputError\nfrom vex import Result\n
+  ...
+== after try, with nothing to wait for (1 shown)
+try books.each(with = |)
+  function -> function (item: Book): Result<Nothing, OutputError> | function (book: Book): Result<Nothing, OutputError> {\n    return $1\n\} + 1: \nfrom vex import Nothing\nfrom vex import OutputError\nfrom vex import Result\n
+  ...
+== after spawn (1 shown)
+variable printed: Task<Result<Nothing, OutputError>> = spawn books.each(with = |)
+  function -> async function (item: Book): Result<Nothing, OutputError> | async function (book: Book): Result<Nothing, OutputError> {\n    return $1\n\} + 1: \nfrom vex import Nothing\nfrom vex import OutputError\nfrom vex import Result\n
+  ...
+== when nothing says the error (1 shown)
+match await books.each(with = |) {
+  function -> async function (item: Book): Result<Nothing, SomeError> | async function (book: Book): Result<Nothing, ${1:SomeError}> {\n    return $2\n\} + 1: \nfrom vex import Nothing\nfrom vex import Result\n
+  ...
+== on a list made just before (1 shown)
+try await books.filter(with = function (book: Book): Boolean { return Boolean.True }).each(with = |)
+  function -> async function (item: Book): Result<Nothing, OutputError> | async function (book: Book): Result<Nothing, OutputError> {\n    return $1\n\} + 1: \nfrom vex import Nothing\nfrom vex import OutputError\nfrom vex import Result\n
+  ...
+== between the parentheses (1 shown)
+try await books.each(with = function (|))
+  function -> async function (item: Book): Result<Nothing, OutputError> | async function (book: Book): Result<Nothing, OutputError> {\n    return $1\n\} + 1: \nfrom vex import Nothing\nfrom vex import OutputError\nfrom vex import Result\n
+  ...
+== with the index (1 shown)
+try await books.each(with = async function (book: Book, |))
+  function -> async function (item: Book, index: Integer): Result<Nothing, OutputError> | async function (book: Book, index: Integer): Result<Nothing, OutputError> {\n    return $1\n\} + 1: \nfrom vex import Integer\nfrom vex import Nothing\nfrom vex import OutputError\nfrom vex import Result\n
+  ...
+== what it gives (2 shown)
+try await books.each(with = async function (book: Book): |)
+  Result<Nothing, OutputError> | Result<Nothing, OutputError> + 1: \nfrom vex import Nothing\nfrom vex import OutputError\nfrom vex import Result\n
+  AccessDeniedError | AccessDeniedError + 1: \nfrom vex import AccessDeniedError\n
+  ...
+== an async that is written stays (1 shown)
+books.each(with = async |)
+  function -> async function (item: Book): Result<Nothing, SomeError> | async function (book: Book): Result<Nothing, ${1:SomeError}> {\n    return $2\n\} + 1: \nfrom vex import Nothing\nfrom vex import Result\n
+== given to map, which is awaited (1 shown)
+variable titles: List<String> = await books.map(with = |)
+  function -> async function (item: Book): ... | async function (book: Book): ${1:Type} {\n    return $2\n\}
+  ...
+== given to map, which is not (1 shown)
+variable titles: List<String> = books.map(with = |)
+  function -> function (item: Book): ... | function (book: Book): ${1:Type} {\n    return $2\n\}
   ...
 == in a function that another one holds
 variable all: List<Integer> = books.map(with = function (book: Book): Integer { return [1].filter(with = function (|)).length() })

@@ -216,3 +216,91 @@ type Book {
 function (book: Book) length(): Result<Integer, OverflowError> {
     return Result.Ok(val|ue = book.pages)
 }
+== each, with the error of its function
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    return await books.ea|ch(with = async function (book: Book): Result<Nothing, OutputError> {
+        return await Output.log(message = book.title)
+    })
+}
+== with the index of the item
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    return await books.ea|ch(with = async function (book: Book, index: Integer): Result<Nothing, OutputError> {
+        return await Output.log(message = "${index}")
+    })
+}
+== its argument
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    return await books.each(wi|th = async function (book: Book): Result<Nothing, OutputError> {
+        return await Output.log(message = book.title)
+    })
+}
+== with no function yet: nothing says its error
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    return await books.ea|ch()
+}
+== map, with a function that waits
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    variable lengths: List<Integer> = await books.ma|p(with = async function (book: Book): Integer { return book.title.length() })
+
+    return Result.Ok
+}

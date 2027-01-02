@@ -563,6 +563,7 @@ Measured, and not worth it for now: short texts kept in the variable, writing `$
   - A name that is not imported is suggested too, and choosing it adds its import. The import is in the code, so nothing is hidden.
   - All the arms missing in a `match` are one suggestion. Each one is also suggested alone.
   - A function shows its signature only. Its text comes with hover.
+  - The function given to `each` has the error that goes there, like the one of the function around a `try`, and `async` after `await` or `spawn` (2027-01-02). When nothing says the error, it is `SomeError`, selected, to be replaced. Hover shows it too, until there is a function. Refused: `Type`, which does not say that an error goes there, and `Error`, a contract: left in the code, it asked for an import, then was no type.
 - **What a hover shows** (2026-12-30), in [its spec](spec/0060-language-server.md): the declaration, its `doc`, then each parameter or field that has one.
   - A function that is called shows the types of this call: `List<String>`, not `List<U>`.
   - A built-in shows the first paragraph of its section in the documentation, or its line in a table of errors, then a link to the section. The build puts these texts in `vexc`, so they are written once. A test refuses a built-in that has none.

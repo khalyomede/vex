@@ -270,6 +270,241 @@ type Book {
 
 variable books: List<Book> = [Book(pages = 1)]
 variable checked: Result<Nothing, OverflowError> = books.each(with = |)
+== given to each, after try await: the error that the function around gives (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    try await books.each(with = |)
+
+    return Result.Ok
+}
+== when this error is a union (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+union LibraryError {
+    OutputError
+    OverflowError
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, LibraryError> {
+    variable books: List<Book> = library.books
+
+    try await books.each(with = |)
+
+    return Result.Ok
+}
+== after return await (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    return await books.each(with = |)
+}
+== after try, with nothing to wait for (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    try books.each(with = |)
+
+    return Result.Ok
+}
+== after spawn (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    variable printed: Task<Result<Nothing, OutputError>> = spawn books.each(with = |)
+
+    return await printed
+}
+== when nothing says the error (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    match await books.each(with = |) {
+}
+== on a list made just before (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    try await books.filter(with = function (book: Book): Boolean { return Boolean.True }).each(with = |)
+
+    return Result.Ok
+}
+== between the parentheses (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    try await books.each(with = function (|))
+
+    return Result.Ok
+}
+== with the index (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    try await books.each(with = async function (book: Book, |))
+
+    return Result.Ok
+}
+== what it gives (2 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    try await books.each(with = async function (book: Book): |)
+
+    return Result.Ok
+}
+== an async that is written stays (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    books.each(with = async |)
+
+    return Result.Ok
+}
+== given to map, which is awaited (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    variable titles: List<String> = await books.map(with = |)
+
+    return Result.Ok
+}
+== given to map, which is not (1 shown)
+platform console
+
+type Book {
+    title: String
+}
+
+type Library {
+    books: List<Book>
+}
+
+async function (library: Library) print(): Result<Nothing, OutputError> {
+    variable books: List<Book> = library.books
+
+    variable titles: List<String> = books.map(with = |)
+
+    return Result.Ok
+}
 == in a function that another one holds
 platform console
 

@@ -2491,7 +2491,7 @@ variable greeted: Result<Nothing, OutputError> = await guests.each(with = async 
 
 - The Result is read like any other, with `match` or `try`, so an error is never lost.
 - The items after an error are left alone. To go on, handle the error inside the function, with a [match that stands alone](README.md#match-that-stands-alone), and return `Result.Ok`.
-- The function gives a `Result<Nothing, ...>`. Any other value would be lost, so it does not compile: [map](#map-list) makes a list of such values, and [aggregate](#aggregate-list) makes one value of them.
+- The function gives a `Result<Nothing, E>`, where `E` is the error it can fail with. Any other value would be lost, so it does not compile: [map](#map-list) makes a list of such values, and [aggregate](#aggregate-list) makes one value of them.
 - An empty list gives `Result.Ok`.
 
 [Back to List](#list)

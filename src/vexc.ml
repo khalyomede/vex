@@ -6905,6 +6905,15 @@ let any_wanted : (string * ty) list ref = ref []
 (* A type that nothing says yet, like what a function given to map returns. *)
 let not_known = T_param "..."
 
+(* The same for an error, like the one of a function given to each. It is no type, so a program that
+   keeps it does not compile. *)
+let some_error = T_param "SomeError"
+
+(* What is before a call, for what an editor writes in it: whether await or spawn waits for it, and the
+   error that the try before it can pass on. *)
+let waited_for : unit Exprs.t = Exprs.create 8
+let tried : ty Exprs.t = Exprs.create 8
+
 (* No name can be given where a value must be written in the code, as in Symbol(value = "a"). *)
 let only_written (e : expr) = match e.desc with Var n when is_cursor n -> raise (Cursor_on New_name) | _ -> ()
 
@@ -6913,9 +6922,11 @@ let named_inputs (inputs : ty list) = List.mapi (fun i t -> ((if i = 0 then "ite
 
 (* After them comes the index of the item, which the function can leave out. An editor suggests the
    function without it, and it alone where a parameter more is written: [index_at_cursor] says
-   whether the function at the cursor can take it. *)
+   whether the function at the cursor can take it. [async_at_cursor] says whether it can be async, or
+   not, as its author wants. *)
 let index_input = ("index", T_integer)
 let index_at_cursor = ref false
+let async_at_cursor = ref false
 
 let note_any (e : expr) t =
   match e.desc with Var n -> any_wanted := (String.sub n 4 (String.length n - 4), t) :: !any_wanted | _ -> ()
@@ -9131,6 +9142,10 @@ and infer_desc ctx env e : Typed.desc * ty =
           | _ -> assert false)
       | _ -> (
           place_call e inner Option.some;
+          if !cursor_name <> "" then begin
+            Exprs.replace waited_for inner ();
+            Option.iter (Exprs.replace tried inner) (Exprs.find_opt tried e)
+          end;
           let call = infer ctx env inner in
           match call.ty with
           | T_async t -> (Typed.Await (Async_call call), t)
@@ -9141,6 +9156,7 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Spawn inner -> (
       (* Where no task goes, the call is still told what it would give without spawn. *)
       place_call e inner (function T_task t | t -> Some t);
+      if !cursor_name <> "" then Exprs.replace waited_for inner ();
       let call = infer ctx env inner in
       match call.ty with
       | T_async _ when (match inner.desc with Match _ -> true | _ -> false) ->
@@ -9200,6 +9216,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       in
       (* A Result of that value. Its error, not known here, has no type parameter to find. *)
       place_call e inner (fun t -> Some (T_result (t, T_nothing)));
+      if !cursor_name <> "" then Exprs.replace tried inner caller_err;
       let tried = infer ctx env inner in
       match tried.ty with
       | T_result (v, err) ->
@@ -10448,7 +10465,7 @@ and named_args ?(about = []) pos callee names (args : arg list) : string -> expr
    arguments and the type of the call, like map_method and set_method. *)
 and list_method ?(chosen = false) ctx env e callee item m args : Typed.arg list * ty =
   let u = ctx.unions in
-  let callback ?gives = callback ?gives ~chosen ~indexed:true in
+  let callback ?gives = callback ?gives ~chosen ~indexed:true ~waited:(Exprs.mem waited_for e) in
   let arg = named_args ~about:(sections ~f:m "List") e.pos callee in
   let async_if is_async t = if is_async then T_async t else t in
   let none t = let (_ : string -> expr) = arg [] args in ([], t) in
@@ -10535,7 +10552,14 @@ and list_method ?(chosen = false) ctx env e callee item m args : Typed.arg list 
      lost. Any other value that its function gives would be. *)
   | "each" -> (
       let f = arg [ "with" ] args "with" in
-      let given, r, is_async = callback ~gives:(T_result (T_nothing, not_known)) ctx env f [ item ] in
+      (* For an editor, the error that goes where this call is. *)
+      let error =
+        match (Exprs.find_opt tried e, !place) with
+        | Some error, _ -> error
+        | None, Some { placed; wants = T_result (_, error); _ } when placed == e && error <> T_nothing -> error
+        | _ -> some_error
+      in
+      let given, r, is_async = callback ~gives:(T_result (T_nothing, error)) ctx env f [ item ] in
       let returned = match f.desc with Lambda l -> l.l_ret.tpos | _ -> f.pos in
       match r with
       | T_result (T_nothing, _) -> (as_written args [ ("with", given) ], async_if is_async r)
@@ -10643,7 +10667,7 @@ and unread_params ctx env ?asked_by ?(named = false) ~remove params body =
    It receives [inputs] in order, then, when [indexed], the index of the item, if it has a parameter
    more to take it. Gives it, what it returns, and whether it is async. [gives] is what it must
    return, for who asks at the cursor. [chosen]: filter or find chose the first value it receives. *)
-and callback ?(gives = not_known) ?(indexed = false) ?(chosen = false) ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
+and callback ?(gives = not_known) ?(indexed = false) ?(chosen = false) ?(waited = false) ctx env (f : expr) (inputs : ty list) : Typed.expr * ty * bool =
   let u = ctx.unions in
   let count = List.length inputs in
   let plural = if count = 1 then "1 value" else sprintf "%d values" count in
@@ -10663,7 +10687,8 @@ and callback ?(gives = not_known) ?(indexed = false) ?(chosen = false) ctx env (
       (typed f.pos t Typed.Nothing_value, gives, false)
   | Var n when is_cursor n ->
       index_at_cursor := indexed;
-      raise (Reached (ctx, env, !type_params, A_value (Some (T_func (false, named_inputs inputs, gives)))))
+      async_at_cursor := true;
+      raise (Reached (ctx, env, !type_params, A_value (Some (T_func (waited, named_inputs inputs, gives)))))
   | Lambda l ->
       let taken = List.length l.l_params in
       if taken <> count && not (indexed && taken = count + 1) then
@@ -12335,7 +12360,10 @@ module Suggest = struct
     let others = List.filter (fun (n, _) -> not (List.exists (fun s -> s.name = n) known)) declared in
     List.map (fun n -> simple ~rank:0 kind_type n) tparams @ known @ List.map (fun (n, count) -> { (simple kind_type n) with written = written n count }) others
 
-  let forget () = place := None
+  let forget () =
+    place := None;
+    Exprs.reset waited_for;
+    Exprs.reset tried
 end
 
 (* ---------- Modules: a program and the files it imports ----------
@@ -13589,7 +13617,9 @@ module At_cursor = struct
   (* What the function of this line must take and give, with what is around it. *)
   let wanted_function path tokens (line : first_line) =
     let there = snd tokens.(line.from_token) and before = !cursor_pos in
+    let starts_async = fst tokens.(line.from_token) = Ident "async" in
     index_at_cursor := false;
+    async_at_cursor := false;
     let tokens =
       Array.concat
         [ Array.sub tokens 0 line.from_token; [| (Ident !cursor_name, there) |]; Array.sub tokens line.to_token (Array.length tokens - line.to_token) ]
@@ -13603,7 +13633,8 @@ module At_cursor = struct
         match reach around.program 20 with
         | exception Reached (_, env, tparams, A_value (Some (T_func (is_async, params, ret)))) ->
             let params = if !index_at_cursor && List.length line.written_ones > List.length params then params @ [ index_input ] else params in
-            Some (around, env, tparams, (is_async, params, ret))
+            (* An async that is written stays, where the function can be one. *)
+            Some (around, env, tparams, (is_async || (!async_at_cursor && starts_async), params, ret))
         | () | (exception (Reached _ | Reached_argument _ | Not_reached _ | Cursor_on _)) -> None)
 
   (* What to write there, each with what it replaces when it is not only the word at the cursor. *)
@@ -13926,7 +13957,7 @@ module Hover = struct
   let of_declaration (pos, d) = { code = written_declaration d; at = Some (pos, d); titles = []; is_part = false }
 
   (* The type parameters left in a type: nothing in the call says what they stand for. *)
-  let rec open_in t = match t with T_param "..." -> [] | T_param p -> if List.mem p !type_params then [] else [ p ] | t -> List.concat_map open_in (types_inside t)
+  let rec open_in t = match t with t when t = not_known || t = some_error -> [] | T_param p -> if List.mem p !type_params then [] else [ p ] | t -> List.concat_map open_in (types_inside t)
 
   (* A function that is called, with the types of this call. *)
   let called_function ?receiver ?owner name (s : signature_there) =
@@ -13952,6 +13983,12 @@ module Hover = struct
      List<String>. The names of what a function takes stay the declared ones. *)
   let rec filled t given =
     let shape t = match map_inside (fun _ -> T_nothing) t with T_func (a, ps, r) -> T_func (a, List.map (fun (_, t) -> ("", t)) ps, r) | t -> t in
+    (* The one given to a list says whether it is async, and whether it takes the index of the item. *)
+    let t =
+      match (t, given) with
+      | T_func (_, params, ret), T_func (is_async, taken, _) -> T_func (is_async, (if List.compare_lengths taken params > 0 then params @ [ index_input ] else params), ret)
+      | _ -> t
+    in
     match t with
     | T_param p -> if List.mem p !type_params then t else given
     | t when types_inside t <> [] && shape t = shape given ->

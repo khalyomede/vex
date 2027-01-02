@@ -43,3 +43,18 @@ return button.on_cl|ick(clicks = 1)
 == what Result.Ok holds
 return Result.Ok(val|ue = book.pages)
   (nowhere)
+== each, with the error of its function
+return await books.ea|ch(with = async function (book: Book): Result<Nothing, OutputError> {
+  (nowhere)
+== with the index of the item
+return await books.ea|ch(with = async function (book: Book, index: Integer): Result<Nothing, OutputError> {
+  (nowhere)
+== its argument
+return await books.each(wi|th = async function (book: Book): Result<Nothing, OutputError> {
+  (nowhere)
+== with no function yet: nothing says its error
+return await books.ea|ch()
+  (nowhere)
+== map, with a function that waits
+variable lengths: List<Integer> = await books.ma|p(with = async function (book: Book): Integer { return book.title.length() })
+  (nowhere)
