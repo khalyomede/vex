@@ -1,6 +1,6 @@
 enumerable_empty.vex:3:19
 error: too_few_members
-message: The enumerable "Light" has no variants. Write them one per line, like
+message: The enumerable "Light" has no variants, so no value of it could exist. Write at least one, each on its own line, like
     enumerable Light {
         First
         Second

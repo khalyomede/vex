@@ -1,6 +1,6 @@
 platform console
 
-// An enumerable needs two variants too, so the one suggested has room for more.
+// One variant is enough, so the enumerable suggested compiles as it is.
 union Color {
     Red
 }

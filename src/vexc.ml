@@ -2524,13 +2524,13 @@ let read_program ~go_on (tokens : (token * pos) array) : program * (pos * error)
     if peek () = Sym "}" then
       fail (here ()) Too_few_members ~about:[ (if keyword = "union" then "README.md#unions" else "README.md#enumerables") ]
         (if keyword = "union" then
-           sprintf "The union \"%s\" has no members. Write them one per line, like\n\
+           sprintf "The union \"%s\" has no members, so no value of it could exist. Write at least one, each on its own line, like\n\
                     \    union %s {\n\
                     \        FirstType\n\
                     \        SecondType\n\
                     \    }" uname uname
          else
-           sprintf "The enumerable \"%s\" has no variants. Write them one per line, like\n\
+           sprintf "The enumerable \"%s\" has no variants, so no value of it could exist. Write at least one, each on its own line, like\n\
                     \    enumerable %s {\n\
                     \        First\n\
                     \        Second\n\
@@ -5836,9 +5836,8 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
                    (sprintf "%s is not a type. A union joins existing types.\n\
                              To declare your own variants, write\n\
                              \    enumerable %s {\n\
-                             %s%s    }"
-                      m.tname d.uname (listed_once (List.map (fun (m : type_expr) -> m.tname) d.members))
-                      (if List.for_all (fun (o : type_expr) -> o.tname = m.tname) d.members then "        ...\n" else "")));
+                             %s    }"
+                      m.tname d.uname (listed_once (List.map (fun (m : type_expr) -> m.tname) d.members))));
             if Name_set.mem m.tname !seen then
               fail m.tpos Wrong_member
                 (if m.targs = [] || List.exists (fun (o : type_expr) -> o != m && same_type_expr o m) d.members then
@@ -5875,10 +5874,6 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
               l)
           d.members;
         let l = List.rev !acc in
-        if List.length d.members < 2 then
-          fail d.upos Too_few_members ~about:[ "README.md#unions" ]
-            (sprintf "A union needs at least two members. With one, use %s directly."
-               (List.hd d.members).tname);
         (match !kinds with (false, _) :: _ -> Hashtbl.replace u.oneof name () | _ -> ());
         Hashtbl.replace u.leaves_of name l;
         l
@@ -5947,7 +5942,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
                 (Hashtbl.find u.leaves_of d.uname))
             promises)
     decls;
-  (* Variants: capitalized, each once, at least two. *)
+  (* Variants: capitalized, each once. *)
   List.iter
     (fun d ->
       let seen = ref Name_set.empty in
@@ -5968,7 +5963,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
             let others = List.filter (fun v -> not (is_type v || Hashtbl.mem u.enums v)) names in
             fail vpos Wrong_member
               (sprintf "%s is a type, so it cannot be a variant here. %s" v
-                 (if List.length names < 2 || not (List.for_all (fun v -> joins v || List.mem v others) names) then "Choose another name for this variant."
+                 (if not (List.for_all (fun v -> joins v || List.mem v others) names) then "Choose another name for this variant."
                   else
                     sprintf "To join existing types, write\n\
                              \    union %s {\n\
@@ -5978,10 +5973,7 @@ let check_unions (decls : union_decl list) (types : type_decl list) (contracts :
                        | first :: _ ->
                            sprintf "\nEach one must be a type, so declare %s too, like type %s { ... }" (and_list others) first)))
           end)
-        d.variants;
-      if List.length d.variants < 2 then
-        fail d.upos Too_few_members
-          (sprintf "An enumerable needs at least two variants. With one, declare type %s { ... }" d.uname))
+        d.variants)
     enum_decls;
   (* Rounding is a built-in enumerable: Rounding.HalfEven, given to Decimal.divided_by. *)
   Hashtbl.add u.enums "Rounding"
@@ -6572,14 +6564,14 @@ let field_type u pos t f =
   | T_enum n ->
       fail pos Unknown_field ~about:[ "README.md#enumerables" ] (sprintf "%s is an enumerable. Its variants are only names, so it has no field \"%s\"." n f)
   | T_oneof (n, _) ->
-      let first = List.hd (Hashtbl.find u.leaves_of n) in
+      let leaves = Hashtbl.find u.leaves_of n in
       fail pos Unknown_field ~about:[ "README.md#unions" ]
         (sprintf "%s can be any of its types, so its fields are read by matching it first, like\n\
                   \    match value {\n\
                   \        %s -> value.%s\n\
-                  \        ...\n\
-                  \    }"
-           (show_full u t) first f)
+                  %s    }"
+           (show_full u t) (List.hd leaves) f
+           (if List.length leaves > 1 then "        ...\n" else ""))
   | T_contract n ->
       fail pos Unknown_field ~about:[ "README.md#contracts" ]
         (sprintf "%s is a contract. It promises functions, not fields, since its values can be of any type that implements it." n)
@@ -10336,7 +10328,10 @@ and no_variant u pos n v =
           sprintf "'Timezone.%s' does not exist. A timezone is a place of the IANA database, without / _ and -, like Timezone.EuropeParis, or Timezone.Utc." v
         else if n = "Domain" then
           sprintf "'Domain.%s' does not exist. A domain is what a host ends with, from the list of IANA, with a capital and without \"-\", like Domain.Com." v
-        else sprintf "'%s.%s' does not exist. The variants of %s are %s." n v n (String.concat ", " (variants_of u n))))
+        else
+          match variants_of u n with
+          | [ only ] -> sprintf "'%s.%s' does not exist. The only variant of %s is %s." n v n only
+          | all -> sprintf "'%s.%s' does not exist. The variants of %s are %s." n v n (String.concat ", " all)))
 
 (* The arguments of a call must be exactly [names]; gives each name its value. *)
 and named_args ?(about = []) pos callee names (args : arg list) : string -> expr =

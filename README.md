@@ -4210,6 +4210,22 @@ function (status: InvoiceStatus) is_open(): Boolean {
 }
 ```
 
+One variant is enough, so a program can start with one and get the others later. Its signatures then stay the same, and the compiler shows each `match` that needs a new arm.
+
+```typescript
+from vex import String
+
+enumerable PaymentMethod {
+  Card
+}
+
+function (method: PaymentMethod) label(): String {
+  return match method {
+    PaymentMethod.Card -> "Paid by card"
+  }
+}
+```
+
 The built-in [`Boolean`](STANDARD_LIBRARY.md#boolean) is an enumerable with two possibilities: `True` or `False`.
 
 > [!NOTE]
@@ -4232,6 +4248,16 @@ union NumberError {
 ```
 
 A union of errors is an error itself: see [Custom errors](#custom-errors).
+
+One type is enough here too. The functions that name the union keep their signature when it gets a second one:
+
+```typescript
+from vex import OutputError
+
+union SaveError {
+  OutputError
+}
+```
 
 A union is matched like an enumerable, by naming its types. Inside an arm, the variable matched has the arm's type: in `Rgb -> ...`, `yellow` is an `Rgb`, so its fields can be read.
 

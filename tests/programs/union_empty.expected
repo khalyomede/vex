@@ -1,0 +1,9 @@
+union_empty.vex:3:17
+error: too_few_members
+message: The union "AppError" has no members, so no value of it could exist. Write at least one, each on its own line, like
+    union AppError {
+        FirstType
+        SecondType
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
+(does not compile)

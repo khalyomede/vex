@@ -4,7 +4,6 @@ message: Red is not a type. A union joins existing types.
 To declare your own variants, write
     enumerable Color {
         Red
-        ...
     }
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
 (does not compile)

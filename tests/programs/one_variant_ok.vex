@@ -1,0 +1,129 @@
+platform console
+
+from vex import Assert
+from vex import AssertionError
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import JsonError
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import Set
+from vex import String
+
+// An enumerable can start with one variant, and get the others later.
+enumerable Format {
+    Json
+}
+
+enumerable Driver {
+    Memory
+}
+
+union RunError {
+    AssertionError
+    JsonError
+    OutputError
+}
+
+type Answer {
+    format: Format = Format.Json
+    others: List<Format>
+    last: Maybe<Driver>
+    size: Integer
+}
+
+function (format: Format) to_text(): String {
+    return match format {
+        Format.Json -> "json"
+    }
+}
+
+type EmptyError implements Error {}
+
+function (error: EmptyError) message(): String {
+    return "An answer holds something."
+}
+
+// The compiler runs this function when what it is given is written in the code.
+function Answer.new(format: Format, size: Integer): Result<Answer, EmptyError> {
+    return match format {
+        Format.Json -> match size.is_greater_than(value = 0) {
+            Boolean.True -> Result.Ok(value = Answer { format = format, others = [format, format], last = Maybe.Some(value = Driver.Memory), size = size })
+            Boolean.False -> Result.Error(value = EmptyError {})
+        }
+    }
+}
+
+// What the match gives can wait.
+async function (format: Format) log(): Result<Nothing, OutputError> {
+    return match format {
+        Format.Json -> {
+            try await Output.log(message = "logging")
+
+            yield await Output.log(message = format.to_text())
+        }
+    }
+}
+
+async function (answer: Answer) run(): Result<Nothing, RunError> {
+    variable same: Boolean = answer.format.equals(value = Format.Json)
+    variable texts: String = answer.others.map(with = function (format: Format): String { return format.to_text() }).join(separator = ", ")
+    variable drivers: Map<Driver, Integer> = [Driver.Memory: answer.size]
+
+    variable size: Integer = match drivers.get(key = Driver.Memory) {
+        Maybe.Some(size: Integer) -> size
+        Maybe.None -> 0
+    }
+
+    variable formats: Set<Format> = Set<Format>().with(value = Format.Json).with(value = answer.format)
+    variable held: Boolean = formats.has(value = answer.format)
+    variable count: Integer = formats.length()
+
+    try await Output.log(message = "${same} ${texts} ${size} ${held} ${count}")
+    try await answer.format.log()
+
+    variable text: String = answer.to_json()
+
+    try await Output.log(message = text)
+
+    variable read: Answer = try text.parse_json<Answer>()
+    variable equal: Boolean = read.equals(value = answer)
+
+    try await Output.log(message = "${equal}")
+    try Assert.equal(actual = read, expected = answer)
+
+    variable wrong: String = match """
+        {"format": "Xml"}
+        """.parse_json<Map<String, Format>>() {
+        Result.Ok -> "read"
+        Result.Error(error: JsonError) -> error.message()
+    }
+
+    try await Output.log(message = wrong)
+
+    return Assert.equal(actual = answer.others, expected = [answer.format])
+}
+
+variable answer: Answer = Answer(format = Format.Json, size = 3)
+
+match await answer.run() {
+    Result.Ok -> Nothing
+    Result.Error(error: RunError) -> {
+        match await Output.log(message = error.message()) {
+            Result.Ok
+            Result.Error -> Nothing
+        }
+
+        yield Nothing
+    }
+}
+
+return match answer.format {
+    Format.Json -> 4
+}

@@ -1,0 +1,8 @@
+one_variant_type.vex:7:5
+error: wrong_member
+message: OutputError is a type, so it cannot be a variant here. To join existing types, write
+    union AppError {
+        OutputError
+    }
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#unions
+(does not compile)

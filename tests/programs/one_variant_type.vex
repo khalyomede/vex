@@ -1,0 +1,10 @@
+platform console
+
+from vex import OutputError
+
+// A union holds one type too, so it is suggested.
+enumerable AppError {
+    OutputError
+}
+
+return 0

@@ -35,3 +35,9 @@ Color.|
   all arms -> Maybe.Some, Maybe.None | Maybe.Some(value: String) -> $1\nMaybe.None -> $2 + 1: \nfrom vex import Maybe\nfrom vex import String\n
   Maybe.Some(value: String) | Maybe.Some(value: String) -> $1 + 1: \nfrom vex import Maybe\nfrom vex import String\n
   Maybe.None | Maybe.None -> $1 + 1: \nfrom vex import Maybe\n
+== the only variant of an enumerable
+variable text: String = match format {|}
+  Format.Json | Format.Json -> $1
+== the only type of a union
+|
+  Circle | Circle -> $1

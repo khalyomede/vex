@@ -1,0 +1,93 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type EmptyError implements Error {
+    name: String
+}
+
+function (error: EmptyError) message(): String {
+    return "${error.name} is empty."
+}
+
+// Each union can get other errors later, and the signatures that name it stay the same.
+union NameError {
+    EmptyError
+}
+
+union CountError {
+    OverflowError
+}
+
+union RunError {
+    NameError
+    CountError
+    OutputError
+}
+
+type Program {
+    limit: Integer
+}
+
+function (program: Program) checked(name: String): Result<String, EmptyError> {
+    return match name.length().is_greater_than(value = program.limit) {
+        Boolean.True -> Result.Ok(value = name)
+        Boolean.False -> Result.Error(value = EmptyError(name = "'${name}'"))
+    }
+}
+
+// The error of checked becomes a NameError.
+function (program: Program) named(name: String): Result<String, NameError> {
+    variable checked: String = try program.checked(name = name)
+
+    return Result.Ok(value = "named ${checked}")
+}
+
+function (program: Program) counted(count: Integer): Result<Integer, CountError> {
+    return count.plus(value = 1)
+}
+
+async function (program: Program) run(name: String, count: Integer): Result<Nothing, RunError> {
+    variable text: String = try program.named(name = name)
+    variable next: Integer = try program.counted(count = count)
+
+    return await Output.log(message = "${text} ${next}")
+}
+
+async function (program: Program) say(name: String, count: Integer): String {
+    return match await program.run(name = name, count = count) {
+        Result.Ok -> "done"
+        Result.Error(error: RunError) -> match error {
+            NameError -> match error {
+                EmptyError -> "name: ${error.name}"
+            }
+            CountError -> error.message()
+            OutputError -> "output"
+        }
+    }
+}
+
+variable program: Program = Program(limit = 0)
+variable first: String = await program.say(name = "Ada", count = 1)
+variable second: String = await program.say(name = "", count = 1)
+variable third: String = await program.say(name = "Bob", count = 9223372036854775807)
+
+variable fourth: String = match program.named(name = "") {
+    Result.Ok(name: String) -> name
+    Result.Error(error: NameError) -> match error {
+        EmptyError -> error.message()
+    }
+}
+
+return match await Output.log(message = "${first} | ${second} | ${third} | ${fourth}") {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

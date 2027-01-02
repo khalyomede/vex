@@ -1,0 +1,121 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Map
+from vex import Maybe
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+
+contract Describable {
+    describe(): String
+}
+
+type Circle implements Describable {
+    radius: Integer
+    name: String
+}
+
+function (circle: Circle) describe(): String {
+    return "circle ${circle.name}"
+}
+
+enumerable Color {
+    Red
+}
+
+// Each union can get other types later.
+union Shape implements Describable {
+    Circle
+}
+
+// The types of Shape, whatever they are.
+union Drawing {
+    Shape
+}
+
+union Paint {
+    Color
+}
+
+type Painter {
+    paint: Paint
+    shapes: List<Shape>
+}
+
+function (painter: Painter) radius(shape: Shape): Integer {
+    return match shape {
+        Circle -> shape.radius
+    }
+}
+
+function (painter: Painter) color(): String {
+    variable paint: Paint = painter.paint
+
+    return match paint {
+        Color -> match paint {
+            Color.Red -> "red"
+        }
+    }
+}
+
+function (painter: Painter) show(drawing: Drawing): String {
+    return match drawing {
+        Shape -> {
+            variable text: String = drawing.describe()
+            variable radius: Integer = painter.radius(shape = drawing)
+
+            yield "${text}, ${radius}"
+        }
+    }
+}
+
+async function (painter: Painter) log(shape: Shape): Result<Integer, OutputError> {
+    return match shape {
+        Circle -> {
+            try await Output.log(message = shape.name)
+
+            yield Result.Ok(value = shape.radius)
+        }
+    }
+}
+
+variable name: String = ["o", "n", "e"].join(separator = "")
+variable shape: Shape = Circle(radius = 2, name = name)
+variable drawing: Drawing = shape
+variable painter: Painter = Painter(paint = Color.Red, shapes = [shape, Circle(radius = 5, name = "two")])
+variable same: Boolean = shape.equals(value = Circle(radius = 2, name = "one"))
+variable different: Boolean = painter.shapes.equals(value = [shape, shape])
+variable radii: List<Integer> = painter.shapes.map(with = function (item: Shape): Integer { return painter.radius(shape = item) })
+variable both: Boolean = radii.equals(value = [2, 5])
+variable by_name: Map<String, Shape> = ["first": shape]
+
+variable found: String = match by_name.get(key = "first") {
+    Maybe.Some(one: Shape) -> one.describe()
+    Maybe.None -> "none"
+}
+
+variable color: String = painter.color()
+variable shown: String = painter.show(drawing = drawing)
+
+// The first one, read after it is matched.
+variable direct: Integer = match painter.shapes.first() {
+    Maybe.Some(one: Shape) -> match one {
+        Circle -> one.radius
+    }
+    Maybe.None -> 0
+}
+
+match await Output.log(message = "${same} ${different} ${both} ${found} | ${color} | ${shown} | ${direct}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return match await painter.log(shape = shape) {
+    Result.Ok -> 0
+    Result.Error -> 1
+}

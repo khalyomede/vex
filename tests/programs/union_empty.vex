@@ -1,0 +1,5 @@
+platform console
+
+union AppError {}
+
+return 0

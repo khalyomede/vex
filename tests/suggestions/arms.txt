@@ -116,3 +116,27 @@ platform console
 variable found: Maybe<String> = ["Ada"].first()
 match found {
     |
+== the only variant of an enumerable
+platform console
+
+enumerable Format {
+    Json
+}
+
+variable format: Format = Format.Json
+variable text: String = match format {|}
+== the only type of a union
+platform console
+
+type Circle {
+    radius: Integer
+}
+
+union Shape {
+    Circle
+}
+
+variable shape: Shape = Circle(radius = 2)
+variable radius: Integer = match shape {
+    |
+}

@@ -1,0 +1,8 @@
+true json, json 3 true 1
+logging
+json
+{"format":"Json","others":["Json","Json"],"last":"Memory","size":3}
+true
+The text "Xml" at $.format is not a variant of Format: Json.
+Expected [Format.Json], but got [Format.Json, Format.Json].
+exit 4

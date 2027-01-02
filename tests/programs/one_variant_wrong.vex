@@ -1,0 +1,23 @@
+platform console
+
+from vex import Integer
+
+enumerable Format {
+    Json
+}
+
+type Circle {
+    radius: Integer
+}
+
+union Shape {
+    Circle
+}
+
+variable format: Format = Format.Xml
+variable shape: Shape = Circle(radius = 2)
+variable radius: Integer = shape.radius
+variable size: Integer = match format {}
+variable other: Integer = match shape {}
+
+return 0

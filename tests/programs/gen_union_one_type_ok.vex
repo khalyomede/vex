@@ -1,0 +1,52 @@
+platform console
+
+from vex import Boolean
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import String
+
+type Accepted<Kept> {
+    value: Kept
+}
+
+// Other cases can come later, like a Refused<Kept>.
+union Answer<Kept> {
+    Accepted<Kept>
+}
+
+type Desk {
+    name: String
+}
+
+function (desk: Desk) kept<Kept>(answer: Answer<Kept>): Kept {
+    return match answer {
+        Accepted -> answer.value
+    }
+}
+
+function (desk: Desk) all<Kept>(answers: List<Answer<Kept>>): List<Kept> {
+    return answers.map(with = function (answer: Answer<Kept>): Kept { return desk.kept(answer = answer) })
+}
+
+variable desk: Desk = Desk(name = ["re", "turns"].join(separator = ""))
+variable number: Answer<Integer> = Accepted(value = 3)
+variable text: Answer<String> = Accepted(value = desk.name)
+variable done: Answer<Nothing> = Accepted()
+variable texts: String = desk.all(answers = [text, Accepted(value = "b")]).join(separator = "-")
+variable kept: Integer = desk.kept(answer = number)
+variable same: Boolean = text.equals(value = Accepted(value = "returns"))
+variable different: Boolean = number.equals(value = Accepted(value = 4))
+
+variable empty: String = match done {
+    Accepted -> "nothing"
+}
+
+match await Output.log(message = "${texts} ${kept} ${same} ${different} ${empty}") {
+    Result.Ok -> Nothing
+    Result.Error -> Nothing
+}
+
+return 0
