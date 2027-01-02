@@ -1,0 +1,9 @@
+{
+    "tab_size": 4,
+    "translate_tabs_to_spaces": true,
+    "lsp_format_on_save": true,
+
+    // The language server, read by the LSP package
+    "command": ["vexc", "--lsp"],
+    "selector": "source.vex"
+}

@@ -1,0 +1,6 @@
+{
+    "command": [
+        "docker", "compose", "-f", "/path/to/vex/docker-compose.yml",
+        "run", "--rm", "-T", "-v", "$folder:$folder", "ocaml", "--lsp"
+    ]
+}

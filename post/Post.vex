@@ -1,0 +1,11 @@
+module post
+
+from vex import Integer
+from vex import String
+
+type Post doc "Represents an article." {
+    id: Integer doc "The unique id of the post."
+    user_id: Integer json "userId" doc "The author identifier."
+    title: String
+    body: String doc "The content of the article."
+}

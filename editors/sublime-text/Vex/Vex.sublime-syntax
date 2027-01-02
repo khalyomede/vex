@@ -1,0 +1,203 @@
+%YAML 1.2
+---
+# https://www.sublimetext.com/docs/syntax.html
+name: Vex
+file_extensions:
+  - vex
+scope: source.vex
+version: 2
+
+variables:
+  name: '[a-z_][A-Za-z0-9_]*'
+  type: '[A-Z][A-Za-z0-9_]*'
+  path: '{{name}}(?:\.{{name}})*'
+  # What can sit between the name of a function and its "(", like parse_json<Book>()
+  call_ahead: '(?=\s*(?:<[^()"]*>)?\s*\()'
+
+contexts:
+  main:
+    - include: comments
+    - include: strings
+    - include: headers
+    - include: declarations
+    # Before the keywords: a function can have the name of a keyword, like tags.union()
+    - include: members
+    - include: keywords
+    - include: types
+    - include: names
+    - include: numbers
+    - include: operators
+
+  comments:
+    - match: '^\s*(//)\s*(@todo)(?= \s*\S)'
+      captures:
+        1: comment.line.double-slash.vex punctuation.definition.comment.vex
+        2: comment.line.double-slash.vex keyword.other.todo.vex
+      push: comment_body
+    - match: '//'
+      scope: comment.line.double-slash.vex punctuation.definition.comment.vex
+      push: comment_body
+
+  comment_body:
+    - meta_content_scope: comment.line.double-slash.vex
+    - match: '$'
+      pop: 1
+
+  # Vex texts have no escape: a "\" is a "\".
+  strings:
+    - match: '"""(?=$)'
+      scope: punctuation.definition.string.begin.vex
+      push: multiline_string
+    - match: '"'
+      scope: punctuation.definition.string.begin.vex
+      push: line_string
+
+  line_string:
+    - meta_scope: string.quoted.double.vex
+    - match: '"'
+      scope: punctuation.definition.string.end.vex
+      pop: 1
+    - include: interpolation
+    - match: '\n'
+      scope: invalid.illegal.unclosed-string.vex
+      pop: 1
+
+  # Only a """ that starts its line closes the text.
+  multiline_string:
+    - meta_scope: string.quoted.triple.vex
+    - match: '^ *(""")'
+      captures:
+        1: punctuation.definition.string.end.vex
+      pop: 1
+    - include: interpolation
+
+  # ${name} or ${error.value}, nothing else
+  interpolation:
+    - match: '(\$\{)({{path}})(\})'
+      scope: meta.interpolation.vex
+      captures:
+        1: punctuation.section.interpolation.begin.vex
+        2: variable.other.readwrite.vex
+        3: punctuation.section.interpolation.end.vex
+    - match: '\$\{'
+      scope: invalid.illegal.interpolation.vex
+
+  headers:
+    - match: '^\s*(platform)\s+({{name}})'
+      captures:
+        1: keyword.declaration.platform.vex
+        2: constant.language.platform.vex
+    - match: '^\s*(module)\s+({{path}})'
+      captures:
+        1: keyword.declaration.module.vex
+        2: entity.name.namespace.vex
+    - match: '^\s*(from)\s+({{path}})\s+(import)\b'
+      captures:
+        1: keyword.control.import.vex
+        2: meta.path.vex
+        3: keyword.control.import.vex
+      push: imported_name
+
+  imported_name:
+    - match: '\bas\b'
+      scope: keyword.control.import.vex
+    - include: types
+    - match: '$'
+      pop: 1
+
+  declarations:
+    - match: '\b(type|enumerable|union|contract)\s+({{type}})'
+      captures:
+        1: keyword.declaration.type.vex
+        2: entity.name.type.vex
+    # function Longitude.new() or function Page<T>.empty()
+    - match: '\b(function)\s+({{type}})(?:(<)([^>]*)(>))?(\.)({{name}})'
+      captures:
+        1: keyword.declaration.function.vex
+        2: support.class.vex
+        3: punctuation.definition.generic.begin.vex
+        4: support.class.vex
+        5: punctuation.definition.generic.end.vex
+        6: punctuation.accessor.vex
+        7: entity.name.function.vex
+    - match: '\b(function)\s+({{name}}){{call_ahead}}'
+      captures:
+        1: keyword.declaration.function.vex
+        2: entity.name.function.vex
+    # The name after a receiver: function (book: Book) title()
+    - match: '(\))\s+({{name}}){{call_ahead}}'
+      captures:
+        1: punctuation.section.parens.end.vex
+        2: entity.name.function.vex
+    - match: '\b(variable)\s+({{name}})'
+      captures:
+        1: keyword.declaration.variable.vex
+        2: variable.other.readwrite.vex
+
+  members:
+    - match: '(\.)\s*({{name}}){{call_ahead}}'
+      captures:
+        1: punctuation.accessor.vex
+        2: variable.function.vex
+    - match: '(\.)\s*({{name}})'
+      captures:
+        1: punctuation.accessor.vex
+        2: variable.other.member.vex
+
+  keywords:
+    - match: '\basync\b'
+      scope: storage.modifier.async.vex
+    - match: '\bfunction\b'
+      scope: keyword.declaration.function.vex
+    - match: '\bimplements\b'
+      scope: storage.modifier.implements.vex
+    - match: '\b(?:return|again|yield|try|match|await|spawn)\b'
+      scope: keyword.control.vex
+    # Left over when a declaration is still being typed
+    - match: '\b(?:platform|module|from|import|variable|type|enumerable|union|contract)\b'
+      scope: keyword.other.vex
+    # Only before a text: title: String json "bookTitle"
+    - match: '\b(?:json|sql|form|doc)(?=\s+")'
+      scope: storage.modifier.annotation.vex
+
+  types:
+    - match: '\b({{type}})(\.)({{type}})\b'
+      captures:
+        1: support.class.vex
+        2: punctuation.accessor.vex
+        3: constant.other.variant.vex
+    - match: '\b(?:Boolean|Integer|Float|String|List|Maybe|Result|Nothing|Error|Output|Assert|Test)\b'
+      scope: support.type.vex
+    - match: '\b{{type}}\b'
+      scope: support.class.vex
+
+  names:
+    - match: '\b{{name}}{{call_ahead}}'
+      scope: variable.function.vex
+    # Named arguments and fields: name = value
+    - match: '\b({{name}})\s*(=)(?!=)'
+      captures:
+        1: variable.parameter.vex
+        2: keyword.operator.assignment.vex
+    - match: '\b{{name}}\b'
+      scope: variable.other.readwrite.vex
+
+  numbers:
+    - match: '-?\b\d+(?:_\d+)*\.\d+(?:_\d+)*\b'
+      scope: constant.numeric.float.vex
+    - match: '-?\b\d+(?:_\d+)*\b'
+      scope: constant.numeric.integer.vex
+
+  operators:
+    - match: '->'
+      scope: keyword.operator.arrow.vex
+    - match: '\|'
+      scope: keyword.operator.union.vex
+    - match: '='
+      scope: keyword.operator.assignment.vex
+    - match: ':'
+      scope: punctuation.separator.colon.vex
+    - match: ','
+      scope: punctuation.separator.comma.vex
+    - match: '\.'
+      scope: punctuation.accessor.vex

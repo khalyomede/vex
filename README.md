@@ -354,6 +354,7 @@ While you work on it, `vexc --quick main.vex` [compiles it sooner](#compile-a-pr
 
 - [Visual Studio Code](#visual-studio-code)
 - [Zed](#zed)
+- [Sublime Text](#sublime-text)
 - [Autocomplete](#autocomplete)
 - [Hover](#hover)
 - [Going to a declaration](#going-to-a-declaration)
@@ -438,6 +439,45 @@ The extension starts the `vexc` of your `PATH`. The rest goes in the settings of
 
 When `vexc` is not on your `PATH`, or runs with Docker, [say how to start it](editors/zed/README.md#where-vexc-is).
 
+#### Sublime Text
+
+The package in [editors/sublime-text/Vex](editors/sublime-text/Vex) is for Sublime Text 4. It brings highlighting, comments with `Cmd+/` or `Ctrl+/`, and indentation. With the [LSP](https://lsp.sublimetext.io) package, it also brings every error as you type, [autocomplete](#autocomplete), [hover](#hover), [going to a declaration](#going-to-a-declaration), the [default values](#default-values) that a call leaves out, and formatting each file when it is saved with `Cmd+S` or `Ctrl+S`.
+
+First, install LSP, 2.11.0 or newer: open the command palette (`Cmd+Shift+P` on macOS, `Ctrl+Shift+P` elsewhere), run "Package Control: Install Package", then choose "LSP". When this command is missing, choose "Install Package Control..." in the Tools menu before.
+
+Then link the package, from this folder. The link must be named `Vex`. If there is already a `Vex` folder there, delete it first. On macOS:
+
+```bash
+ln -sfn "$PWD/editors/sublime-text/Vex" "$HOME/Library/Application Support/Sublime Text/Packages/Vex"
+```
+
+On Linux:
+
+```bash
+ln -sfn "$PWD/editors/sublime-text/Vex" "$HOME/.config/sublime-text/Packages/Vex"
+```
+
+Start Sublime Text again, open the folder of your project with "File > Open Folder...", then a `.vex` file: it is highlighted, and checked as you type. Sublime Text runs the package from the folder of the repository, so keep it there. To update it, pull the newer Vex, then start Sublime Text again.
+
+The package starts the `vexc` of your `PATH`. Otherwise, say how to start it, for all your projects: open a `.vex` file, choose "Settings - Syntax Specific" in the Preferences menu, and write the command on the right. It is a list, with each word apart. With Docker Compose, it is this one, with the path of your copy of the repository:
+
+```json
+{
+  "command": [
+    "docker", "compose", "-f", "/path/to/vex/docker-compose.yml",
+    "run", "--rm", "-T", "-v", "$folder:$folder", "ocaml", "--lsp"
+  ]
+}
+```
+
+When `vexc` is installed, but not on your `PATH`, it is `["/path/to/vexc", "--lsp"]`. Save the file, then start Sublime Text again. This writes `Vex.sublime-settings`, in the `Packages/User` folder: in `Preferences.sublime-settings`, the command would be ignored. `$folder` stands for the first folder open in the window, so keep it as it is. After pulling a newer Vex, build the image again, then run "LSP: Restart Server" from the command palette.
+
+These commands are in the command palette too:
+
+- "LSP: Goto Definition" goes to a declaration. LSP gives it no key: `F12` is the search of Sublime Text itself, until you choose another one in "Preferences: LSP Key Bindings".
+- "LSP: Toggle Inlay Hints" shows the default values that calls leave out, or hides them.
+- "LSP: Troubleshoot Server" shows the command that is run, and what it answers, when no error is ever shown.
+
 #### Autocomplete
 
 Suggestions come as you type, and after `.`, `(`, `,` and `{`. `Ctrl+Space` asks for them anywhere. The compiler knows the type of each value, so it only suggests what can be written there:
@@ -467,7 +507,7 @@ Words like `match` and `try`, and type parameters like `T`, show nothing. As for
 
 #### Going to a declaration
 
-`Cmd+click` on a name, or `Ctrl+click` outside of macOS, opens the line that declares it, in any file of the project. So does `F12`, for the name at the cursor. In VS Code and in Zed, this is called "Go to Definition". It works on types, functions, fields, variants, arguments and variables:
+`Cmd+click` on a name, or `Ctrl+click` outside of macOS, opens the line that declares it, in any file of the project. So does `F12`, for the name at the cursor. In VS Code and in Zed, this is called "Go to Definition". In [Sublime Text](#sublime-text), run "LSP: Goto Definition". It works on types, functions, fields, variants, arguments and variables:
 
 - **For a type that is made**, like `Longitude(degrees = 2.35)`: its `new`, when it has one. Anywhere else, the name of a type goes to the type.
 - **For an argument**: the parameter of the function, or the field that it fills.

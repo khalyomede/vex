@@ -1,0 +1,70 @@
+platform console
+
+from vex import Boolean
+from vex import Bytes
+from vex import Domain
+from vex import Duration
+from vex import DurationUnit
+from vex import FileSize
+from vex import FileSizeUnit
+from vex import HttpError
+from vex import HttpMethod
+from vex import HttpRequest
+from vex import HttpResponse
+from vex import JsonBodyError
+from vex import List
+from vex import Maybe
+from vex import Output
+from vex import Result
+from vex import String
+from vex import Url
+from vex import UrlPath
+from vex import UrlScheme
+
+from post import Post
+
+variable books: List<Post> = match await HttpRequest(
+    method = HttpMethod.Get,
+    url = Url(
+        scheme = UrlScheme.Https,
+        base = "jsonplaceholder.typicode",
+        domain = Maybe.Some(value = Domain.Com),
+        path = UrlPath(segments = ["posts"])
+    ),
+    body = Bytes(value = [])
+)
+    .send(
+        within = Duration(value = 10, unit = DurationUnit.Seconds),
+        max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes)
+    ) {
+        Result.Ok(value: HttpResponse) -> match value.text() {
+            Result.Ok(text_value: String) -> match await Output.log(message = "JSON is ${text_value}") {
+                Result.Ok -> match value.json<List<Post>>() {
+                    Result.Ok(posts: List<Post>) -> posts
+                    Result.Error(error: JsonBodyError) -> match await Output.log(message = error.message()) {
+                        Result.Ok
+                        Result.Error -> List<Post>()
+                    }
+                }
+                Result.Error -> List<Post>()
+            }
+            Result.Error -> List<Post>()
+        }
+        Result.Error(http_error: HttpError) -> match await Output.log(message = http_error.message()) {
+            Result.Ok
+            Result.Error -> List<Post>()
+        }
+    }
+
+return match await books.aggregate(start = Boolean.True, with = async function (post: Post, total: Boolean): Boolean {
+    return match total {
+        Boolean.True -> match await Output.log(message = "${post.title} (#${post.id})") {
+            Result.Ok -> Boolean.True
+            Result.Error -> Boolean.False
+        }
+        Boolean.False -> Boolean.False
+    }
+}) {
+    Boolean.True -> 0
+    Boolean.False -> 1
+}
