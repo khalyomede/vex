@@ -43,7 +43,7 @@ documentation: https://github.com/khalyomede/vex/blob/main/README.md#absent-valu
 
 unread.vex:67:10
 error: unread_result
-message: "done" is never read, so its error would be lost. Handle it with 'match'.
+message: "done" is never read, so its error would be lost. Use 'try' to end the program when it is an error, or 'match' to handle it.
 An arm with nothing to do gives Nothing, like Result.Error -> Nothing
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 

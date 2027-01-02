@@ -65,10 +65,10 @@ variable checked: Result<Nothing, OverflowError> = books.each(with = |)
   books -> List<Book> | books
   match | match
   await | await
+  try | try
   Assert | Assert + 1: \nfrom vex import Assert\n
   Base64Format | Base64Format + 1: \nfrom vex import Base64Format\n
   Book(pages: Integer) | Book(pages = $1)
-  Boolean | Boolean + 1: \nfrom vex import Boolean\n
   ...
 == given to each, after try await: the error that the function around gives (1 shown)
 try await books.each(with = |)

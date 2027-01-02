@@ -9,8 +9,9 @@
    and gives { ok: true, send(line), end(), stop() }. As it runs, page.output(text) gets
    what it prints, page.input() is called when it waits for a line of input, given with
    send(line) or ended with end(), page.noInput() when it no longer does, since its limit is
-   over, and page.finish(result) once it ended, with { exit } or { stopped }, the reason it
-   was stopped. stop() stops it, and so does the next vexRun.
+   over, and page.finish(result) once it ended, with { exit, error } or { stopped }, the reason
+   it was stopped. error is what the program writes on its error output, when a try at the top
+   level ended it, or null. stop() stops it, and so does the next vexRun.
    Files and folders a program makes are kept in memory, and gone at the next run.
    Built with js_of_ocaml: see docs/playground/build.sh. *)
 
@@ -76,9 +77,10 @@ let run (code : Js.js_string Js.t) page =
           let text = Vexc.run_output session in
           if text <> "" then call "output" [| Js.Unsafe.inject (Js.string text) |];
           match result with
-          | Vexc.Finished n ->
+          | Vexc.Finished { code; error } ->
               incr current_run;
-              call "finish" [| Js.Unsafe.inject (Js.Unsafe.obj [| field "exit" n |]) |]
+              let error = Js.Opt.map (Js.Opt.option error) Js.string in
+              call "finish" [| Js.Unsafe.inject (Js.Unsafe.obj [| field "exit" code; field "error" error |]) |]
           | Vexc.Stopped reason ->
               incr current_run;
               call "finish" [| Js.Unsafe.inject (Js.Unsafe.obj [| field "stopped" (Js.string reason) |]) |]

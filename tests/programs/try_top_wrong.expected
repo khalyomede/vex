@@ -1,0 +1,44 @@
+try_top_wrong.vex:11:25
+error: invalid_default
+message: A default is a value written in the code, like 20, Boolean.False or Duration(value = 5, unit = DurationUnit.Seconds), so it cannot be what a function gives. A call that leaves it out would not show that it runs one.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#default-values
+
+try_top_wrong.vex:15:30
+error: wrong_try
+message: Only a Result can be tried, but this is Maybe<String>.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
+
+try_top_wrong.vex:16:1
+error: not_formatted
+message: This file is not formatted. Run vexc --format try_top_wrong.vex to rewrite it.
+A blank line would come before this one.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#formatting
+
+try_top_wrong.vex:17:12
+error: wrong_try
+message: 'try' can only be used in a function that returns a Result, but this anonymous function returns Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
+
+try_top_wrong.vex:19:10
+error: unread_result
+message: "unread" is never read, so its error would be lost. Use 'try' to end the program when it is an error, or 'match' to handle it.
+An arm with nothing to do gives Nothing, like Result.Error -> Nothing
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
+
+try_top_wrong.vex:21:1
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
+
+try_top_wrong.vex:22:1
+error: unread_result
+message: This Result is never handled. Use 'try' to end the program when it is an error, or 'match' to handle it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
+
+try_top_wrong.vex:24:8
+error: type_mismatch
+message: The console platform requires the program to return an exit code, a number from 0 to 255, written directly.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#platforms
+
+8 errors.
+(does not compile)

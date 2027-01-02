@@ -33,7 +33,8 @@
        return Result.Ok
      }
 
-     // top level: variables, await, match; no try; ends with an exit code.
+     // top level: variables, await, match, and try, which ends the program on an error, with its
+     // message on the error output and the exit code 1; otherwise, it ends with an exit code.
      // An error is matched on its types, and the match must cover all of them. A value
      // a pattern holds is named with its type.
      return match await "Anwar".greet(year = 2026) {
@@ -6775,6 +6776,14 @@ type ctx = {
   has_output : bool;
 }
 
+(* What to do with a Result nobody reads: try is there in a function that returns one, and at the top
+   level, where it ends the program. *)
+let handle_result ctx ~its =
+  match ctx.ret_ty with
+  | T_exit_code -> "Use 'try' to end the program when it is an error, or 'match' to handle it."
+  | T_result _ -> sprintf "Use 'try' to pass %s error on, or 'match' to handle it." its
+  | _ -> "Handle it with 'match'."
+
 (* A list, a map or an entry used only where nothing looks at what it holds: see names_in. *)
 let rec used_unread name = function
   | T_secret t -> used_unread name t
@@ -6801,7 +6810,7 @@ let never_read ctx ?(remove = ", or remove this variable") ~used name t =
   | T_result _ ->
       sprintf "\"%s\" is never read, so its error would be lost. %s\n\
                An arm with nothing to do gives Nothing, like Result.Error -> Nothing" name
-        (if is_result ctx.ret_ty then "Use 'try' to pass the error on, or 'match' to handle it." else "Handle it with 'match'.")
+        (handle_result ctx ~its:"the")
   | T_maybe _ -> sprintf "\"%s\" is never read, so nothing handles its absence. Handle it with 'match'%s." name remove
   | t when fails t -> sprintf "\"%s\" is never read, so the errors it holds would be lost. Look for one, for example with find, and match it." name
   | _ -> sprintf "\"%s\" is never read. Use it%s." name remove
@@ -9199,54 +9208,54 @@ and infer_desc ctx env e : Typed.desc * ty =
              (if f.tparams <> [] || f.owner_params <> [] then " and with the same types" else ""));
       (Typed.Again next, next.ty)
   | Try inner -> (
-      let f =
-        match ctx.current with
-        | None ->
-            fail e.pos Wrong_try
-              "'try' cannot be used at the top level. Handle the Result with 'match' and return an exit code."
-        | Some f -> f
-      in
-      let caller_err =
-        match ctx.ret_ty with
-        | T_result (_, err) -> err
-        | t ->
+      (* The function that gives the error back, with the errors it can fail with. None at the top
+         level: any error ends the program there. *)
+      let caller =
+        match (ctx.current, ctx.ret_ty) with
+        | None, T_exit_code -> None
+        | None, _ -> fail e.pos Wrong_try "'try' cannot be used here, since nothing takes the error that it would pass on."
+        | Some f, T_result (_, err) -> Some (f, err)
+        | Some f, t ->
             fail e.pos Wrong_try
               (sprintf "'try' can only be used in a function that returns a Result, but %s returns %s."
                  (fn_label f) (show_ty t))
       in
       (* A Result of that value. Its error, not known here, has no type parameter to find. *)
       place_call e inner (fun t -> Some (T_result (t, T_nothing)));
-      if !cursor_name <> "" then Exprs.replace tried inner caller_err;
+      if !cursor_name <> "" then Option.iter (fun (_, err) -> Exprs.replace tried inner err) caller;
       let tried = infer ctx env inner in
       match tried.ty with
       | T_result (v, err) ->
           let u = ctx.unions in
-          let missing = minus (leaves u err) (leaves u caller_err) in
-          if missing <> [] then begin
-            let missing =
-              match err with
-              | T_union n when List.length missing > 3 -> [ n ]
-              | _ -> name_errors u err missing
-            in
-            let together = List.sort_uniq compare (leaves u err @ leaves u caller_err) in
-            let builtin_fit =
-              List.find_opt (fun (_, l) -> List.sort_uniq compare l = together) builtin_unions
-            in
-            let fix =
-              match (caller_err, builtin_fit) with
-              | _, Some (n, _) -> sprintf "Return Result<..., %s>, the built-in union of both, or handle this error with 'match'." n
-              | T_union n, _ when not (List.mem_assoc n builtin_unions) ->
-                  sprintf "Add %s to the union %s, or handle this error with 'match'." (and_list missing) n
-              | _, _ ->
-                  let name = union_name_for u f in
-                  sprintf "Handle this error with 'match', or declare a union that holds both and return Result<..., %s>, like\n    union %s {\n%s    }"
-                    name name
-                    (String.concat "" (List.map (fun m -> "        " ^ m ^ "\n") (show_ty caller_err :: missing)))
-            in
-            fail e.pos Wrong_try
-              (sprintf "This 'try' can pass on %s, but %s can only fail with %s.\n%s"
-                 (and_list missing) (fn_label f) (show_full u caller_err) fix)
-          end;
+          Option.iter
+            (fun (f, caller_err) ->
+              let missing = minus (leaves u err) (leaves u caller_err) in
+              if missing <> [] then begin
+                let missing =
+                  match err with
+                  | T_union n when List.length missing > 3 -> [ n ]
+                  | _ -> name_errors u err missing
+                in
+                let together = List.sort_uniq compare (leaves u err @ leaves u caller_err) in
+                let builtin_fit =
+                  List.find_opt (fun (_, l) -> List.sort_uniq compare l = together) builtin_unions
+                in
+                let fix =
+                  match (caller_err, builtin_fit) with
+                  | _, Some (n, _) -> sprintf "Return Result<..., %s>, the built-in union of both, or handle this error with 'match'." n
+                  | T_union n, _ when not (List.mem_assoc n builtin_unions) ->
+                      sprintf "Add %s to the union %s, or handle this error with 'match'." (and_list missing) n
+                  | _, _ ->
+                      let name = union_name_for u f in
+                      sprintf "Handle this error with 'match', or declare a union that holds both and return Result<..., %s>, like\n    union %s {\n%s    }"
+                        name name
+                        (String.concat "" (List.map (fun m -> "        " ^ m ^ "\n") (show_ty caller_err :: missing)))
+                in
+                fail e.pos Wrong_try
+                  (sprintf "This 'try' can pass on %s, but %s can only fail with %s.\n%s"
+                     (and_list missing) (fn_label f) (show_full u caller_err) fix)
+              end)
+            caller;
           (Typed.Try tried, v)
       | T_async _ ->
           fail inner.pos Missing_await "This call is async and is never awaited, so it never runs. Write try await ..."
@@ -10200,9 +10209,7 @@ and never_used : 'a. ?arm:bool -> ctx -> pos -> ty -> 'a =
  fun ?(arm = false) ctx pos t ->
   match t with
   | T_result _ ->
-      fail pos Unread_result
-        (if is_result ctx.ret_ty then "This Result is never handled. Use 'try' to pass its error on, or 'match' to handle it."
-         else "This Result is never handled. Handle it with 'match'.")
+      fail pos Unread_result ("This Result is never handled. " ^ handle_result ctx ~its:"its")
   | T_maybe _ -> fail pos Unread_maybe "This Maybe is never handled. Handle it with 'match', or remove it."
   | T_async _ -> never_awaited pos
   | T_task _ ->
@@ -11062,12 +11069,13 @@ and check_block ctx env ~unused (stmts : stmt list) (close : pos) (expected : ty
    The body is walked in the order it runs, with the tasks not awaited yet: those a list has
    started, while its next items are worked out, have no name yet, "". Anonymous functions
    are their own functions, walked apart. *)
-let rec check_tasks (body : Typed.stmt list) =
+let rec check_tasks ?(top_level = false) (body : Typed.stmt list) =
   let task_ty (e : Typed.expr) = match e.ty with T_task _ | T_list (T_task _) -> true | _ -> false in
   let awaited = ref [] in
   let quoted names = String.concat ", " (List.map (fun (n, _) -> "\"" ^ n ^ "\"") names) in
   let plural l one many = if List.length l = 1 then one else many in
   let named = List.filter (fun (n, _) -> n <> "") in
+  let left_by_try = if top_level then "end the program" else "leave the function" in
   let started l =
     sprintf "once the %s, and %s would be lost"
       (plural l "task before it in this list has started" "tasks before it in this list have started")
@@ -11137,14 +11145,14 @@ let rec check_tasks (body : Typed.stmt list) =
         let p = named all in
         if all <> [] && p = [] then
           fail e.pos Unawaited_task
-            (sprintf "This try could leave the function %s.\n\
+            (sprintf "This try could %s %s.\n\
                       Put what it gives in a variable above the list, or match the error by hand here instead."
-               (started all));
+               left_by_try (started all));
         if p <> [] then
           fail e.pos Unawaited_task
-            (sprintf "This try could leave the function before the %s %s %s awaited, and %s result would be lost.\n\
+            (sprintf "This try could %s before the %s %s %s awaited, and %s result would be lost.\n\
                       Match the error by hand here instead, or await %s before."
-               (plural p "task" "tasks") (quoted p) (plural p "is" "are") (plural p "its" "their") (plural p "it" "them"));
+               left_by_try (plural p "task" "tasks") (quoted p) (plural p "is" "are") (plural p "its" "their") (plural p "it" "them"));
         all
     | Typed.Match (s, arms) -> (
         let p = expr pending s in
@@ -11945,7 +11953,7 @@ and check_program (prog : program) : checked =
     let before = List.length !errors and unknown = !unknown_names in
     let checked = check_stmts ctx env steps close in
     if List.length !errors = before then begin
-      check_tasks checked;
+      check_tasks ~top_level:(f = None) checked;
       if !unknown_names == unknown then unread_params ctx env ?asked_by ~named:true ~remove:(if asked_by = None then ", or remove this parameter" else "") params steps
     end;
     checked
@@ -12296,7 +12304,7 @@ module Suggest = struct
   let value_keywords ?wanted ctx =
     let rec has_task = function T_task _ -> true | T_list t -> has_task t | _ -> false in
     let spawns = (not ctx.no_spawn) && Option.fold ~none:ctx.async_ok ~some:has_task wanted in
-    ("match" :: (if ctx.async_ok then [ "await" ] else [])) @ (if spawns then [ "spawn" ] else []) @ if is_result ctx.ret_ty then [ "try" ] else []
+    ("match" :: (if ctx.async_ok then [ "await" ] else [])) @ (if spawns then [ "spawn" ] else []) @ if is_result ctx.ret_ty || ctx.ret_ty = T_exit_code then [ "try" ] else []
 
   let declaration_keywords = [ "async"; "contract"; "enumerable"; "from"; "function"; "type"; "union" ]
 
@@ -19928,7 +19936,11 @@ and async_function around ?(prelude = "") name params inputs owned body =
     if not frame.fails then ("", "")
     else
       ( "  VexError vex_error;\n  int vex_place;\n",
-        sprintf "vex_failed:\n  F->base.result = (%s){ .ok = 0, .error = vex_error };\n%s  return VEX_DONE;\n" (c_type ret)
+        sprintf "vex_failed:\n%s%s  return VEX_DONE;\n"
+          (match ret with
+           (* A try at the top level: the program says why, and ends with 1. *)
+           | T_exit_code -> "  vex_end_with_error(vex_error);\n  F->base.result = 1;\n"
+           | _ -> sprintf "  F->base.result = (%s){ .ok = 0, .error = vex_error };\n" (c_type ret))
           (if frame.values = [] then "  (void)vex_place;\n" else releases "vex_place") )
   in
   bprintf out.bodies "\nstatic int %s_step(vex_Frame *vex_frame) {\n  %s *F = (%s *)vex_frame;\n%s  switch (F->base.frame.state) {\n  case 0:;\n%s%s  }\n  abort();\n%s}\n"
@@ -21065,19 +21077,25 @@ let () = came := native_came
    runtime's vex_output_log, not through stdout's buffer: a failure is then the result of
    the Output.log it happened in. An interrupted write is retried, and a full non-blocking
    output is waited for; any other failure raises its Unix_error. *)
-let write_output line =
+let write_line fd line =
   let text = line ^ "\n" in
   let length = String.length text in
   let rec go at =
     if at < length then
-      match Unix.single_write_substring Unix.stdout text at (length - at) with
+      match Unix.single_write_substring fd text at (length - at) with
       | n -> go (at + n)
       | exception Unix.Unix_error (Unix.EINTR, _, _) -> go at
       | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK), _, _) ->
-          (try ignore (Unix.select [] [ Unix.stdout ] [] (-1.)) with Unix.Unix_error (Unix.EINTR, _, _) -> ());
+          (try ignore (Unix.select [] [ fd ] [] (-1.)) with Unix.Unix_error (Unix.EINTR, _, _) -> ());
           go at
   in
   go 0
+
+let write_output = write_line Unix.stdout
+
+(* The message of the error that ends a program, on its error output. When this fails too, nothing else
+   can be said. *)
+let write_error line = try write_line Unix.stderr line with Unix.Unix_error _ -> ()
 
 (* The standard descriptors closed when vexc started are taken by /dev/null, like by the C
    runtime's vex_standard_files_start, so nothing the program opens takes their place. *)
@@ -24845,13 +24863,21 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     body = (fun stmts -> run_body stmts []);
   }
 
-(* Starts a program as the first task; the exit code is there once its tasks ended. *)
-let start_program (c : checked) ~(print : string -> unit) : int option ref =
+(* Starts a program as the first task; the exit code is there once its tasks ended. [print_error] gets
+   the message of the error that a try at the top level met, which ends the program with 1. *)
+let start_program (c : checked) ~(print : string -> unit) ~(print_error : string -> unit) : int option ref =
   let program = interpreter c ~print in
   let code = ref None in
   clear_tasks ();
   start_task (fun () ->
-      code := Some (match program.body c.main with V_int n -> Int64.to_int n | _ -> failwith "the program gave no exit code"));
+      code :=
+        Some
+          (match program.body c.main with
+           | V_int n -> Int64.to_int n
+           | V_error er ->
+               print_error (program.message_of er);
+               1
+           | _ -> failwith "the program gave no exit code"));
   code
 
 (* ---------- Constructors checked while compiling ----------
@@ -24939,7 +24965,7 @@ let interpret (c : checked) ~(print : string -> unit) : int =
   (* Writing to a closed pipe is an error the program sees, instead of a signal ending it. *)
   Sys.set_signal Sys.sigpipe Sys.Signal_ignore;
   hold_standard_files ();
-  let code = start_program c ~print in
+  let code = start_program c ~print ~print_error:write_error in
   ignore (run_tasks ~blocking:true);
   Hashtbl.iter (fun _ lookup -> http_lookup_end lookup) http_lookups;
   tcp_close_all ();
@@ -25179,10 +25205,11 @@ type run_session = {
   lines : string Queue.t;  (* lines of input the page gave, not read yet *)
   mutable input_ended : bool;
   mutable code : int option ref;
+  mutable error : string option;  (* what ended the program, when a try at the top level met an error *)
 }
 
 type run_step =
-  | Finished of int  (* the exit code *)
+  | Finished of { code : int; error : string option }  (* error: what its error output says, when an error ended it *)
   | Stopped of string  (* why it stopped *)
   (* It goes on with run_step, after that many seconds, or, for infinity, once a line of
      input or its end is given; input: a task waits for that. *)
@@ -25198,7 +25225,7 @@ let run_start (name : string) (src : string) : (run_session, (pos * error) list)
   match checked with
   | Error e -> Error e
   | Ok c ->
-      let session = { out = Buffer.create 256; lines = Queue.create (); input_ended = false; code = ref None } in
+      let session = { out = Buffer.create 256; lines = Queue.create (); input_ended = false; code = ref None; error = None } in
       let print line = Buffer.add_string session.out line; Buffer.add_char session.out '\n' in
       input_source := (fun () -> if Queue.is_empty session.lines then None else Some (Queue.pop session.lines));
       let has_line () = session.input_ended || not (Queue.is_empty session.lines) in
@@ -25208,7 +25235,7 @@ let run_start (name : string) (src : string) : (run_session, (pos * error) list)
       (* A task computing for long gives the page a turn too: it then goes on before any
          other, as if it had not stopped. *)
       on_steps := (fun () -> if steady_time () >= !turn_ends then Effect.perform (Wait Turn));
-      session.code <- start_program c ~print;
+      session.code <- start_program c ~print ~print_error:(fun message -> session.error <- Some message);
       Ok session
 
 (* What the program printed since the last call. *)
@@ -25225,7 +25252,7 @@ let run_step session : run_step =
   turn_ends := steady_time () +. 0.03;
   let goes_on after = Goes_on { input = not (By_order.is_empty !watched); after } in
   match run_tasks ~blocking:false with
-  | Over -> ( match !(session.code) with Some n -> Finished n
+  | Over -> ( match !(session.code) with Some code -> Finished { code; error = session.error }
       | None -> Stopped "Every task waits, and none can go on.")
   | Page_turn -> goes_on 0.0
   | Until limit -> goes_on (max 0.0 (limit -. steady_time ()))

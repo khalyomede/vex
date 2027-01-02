@@ -1,0 +1,30 @@
+== compiled ==
+The disk is full.
+full disk: exit 1
+values alive at the end: 0
+The output was closed before everything was written.
+closed pipe: exit 1
+values alive at the end: 0
+The output was closed before everything was written.
+full pipe: exit 1
+values alive at the end: 0
+The file is too large.
+file too large: exit 1, 512 bytes written
+values alive at the end: 0
+The output is not open.
+closed output: exit 1
+values alive at the end: 0
+everything closed: exit 1
+values alive at the end: 0
+== run ==
+The disk is full.
+full disk: exit 1
+The output was closed before everything was written.
+closed pipe: exit 1
+The output was closed before everything was written.
+full pipe: exit 1
+The file is too large.
+file too large: exit 1, 512 bytes written
+The output is not open.
+closed output: exit 1
+everything closed: exit 1

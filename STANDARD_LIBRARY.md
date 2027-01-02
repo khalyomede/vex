@@ -3747,10 +3747,9 @@ async function (seconds: Integer) countdown(): Result<Nothing, OutputError> {
   }
 }
 
-return match await 3.countdown() {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await 3.countdown()
+
+return 0
 ```
 
 A task sleeping 500 milliseconds goes on after 500 milliseconds or a little more, never sooner, once the tasks running then have waited, or given the others [a turn](README.md#tasks).
@@ -4989,23 +4988,17 @@ Each function reading or changing the disk is async: it is called with `await`, 
 platform console
 
 from vex import File
-from vex import FileContentError
 from vex import Output
 from vex import Path
-from vex import Result
 from vex import String
 
 variable notes: File = File(path = Path(segments = ["notes.txt"]))
 
-variable text: String = match await notes.content() {
-  Result.Ok(content: String) -> content
-  Result.Error(error: FileContentError) -> error.message()
-}
+variable text: String = try await notes.content()
 
-return match await Output.log(message = text) {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await Output.log(message = text)
+
+return 0
 ```
 
 Writing has three functions, and none does what another does: [create](#create-file) makes a new file, [overwrite](#overwrite-file) replaces the text of one that exists, and [append](#append-file) adds to the end of one that exists. Each has one for [Bytes](#bytes), which writes them as they are: [create_from_bytes](#create_from_bytes-file), [overwrite_from_bytes](#overwrite_from_bytes-file) and [append_bytes](#append_bytes-file). [copy](#copy-file) and [move](#move-file) never replace a file either.
@@ -5611,13 +5604,11 @@ async function (counting: Counting) count(total: Integer): Result<Integer, Count
   }
 }
 
-return match await Counting(reader = File(path = Path(segments = ["access.log"])).lines()).count(total = 0) {
-  Result.Ok(total: Integer) -> match await Output.log(message = "${total} lines") {
-    Result.Ok -> 0
-    Result.Error -> 1
-  }
-  Result.Error -> 1
-}
+variable total: Integer = try await Counting(reader = File(path = Path(segments = ["access.log"])).lines()).count(total = 0)
+
+try await Output.log(message = "${total} lines")
+
+return 0
 ```
 
 Only `\n` ends a line, and it is not part of the line's text. A `\r` before it, as in files written on Windows, stays in the text. A last line without a `\n` is a line too, and an empty file has no lines.
@@ -5705,10 +5696,9 @@ async function (name: String) log(): Result<Nothing, LogError> {
   return await writer.append_line(line = "Ready.")
 }
 
-return match await "app".log() {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await "app".log()
+
+return 0
 ```
 
 [Back to FileWriter](#filewriter)
@@ -5812,10 +5802,9 @@ async function (question: String) ask(): Result<Nothing, GreetError> {
   return await Output.log(message = "Hello ${name}")
 }
 
-return match await "What is your name?".ask() {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await "What is your name?".ask()
+
+return 0
 ```
 
 - **A line has no `\n`**: only `\n` ends a line, and it is not part of the text. A `\r` before it, as typed on Windows, stays in the text, like in [LineReader](#linereader). A last line without a `\n` is a line too.
@@ -5920,13 +5909,11 @@ async function (counting: Counting) count(total: Integer): Result<Integer, Count
   }
 }
 
-return match await Counting(reader = Input.lines()).count(total = 0) {
-  Result.Ok(total: Integer) -> match await Output.log(message = "${total} lines") {
-    Result.Ok -> 0
-    Result.Error -> 1
-  }
-  Result.Error -> 1
-}
+variable total: Integer = try await Counting(reader = Input.lines()).count(total = 0)
+
+try await Output.log(message = "${total} lines")
+
+return 0
 ```
 
 [Input.line](#line-input) and readers read from the same input: a reader not read yet reads the next line not read by anything else.

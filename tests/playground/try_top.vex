@@ -1,0 +1,15 @@
+platform console
+
+from vex import Integer
+from vex import Output
+from vex import String
+
+variable typed: String = "twelve"
+
+try await Output.log(message = "Reading ${typed}")
+
+variable quantity: Integer = try typed.to_integer()
+
+try await Output.log(message = "${quantity}")
+
+return 0

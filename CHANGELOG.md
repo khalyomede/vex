@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **`try` at the top level of a program**: `variable text: String = try await notes.content()`. On an error, the program writes its message on the error output, and ends with the exit code 1. A short program no longer needs a `match` inside another for each call that can fail.
 - **An `HttpServer` refuses what the pages of other sites send**, with the cookies of their visitors. This attack is called CSRF. A `POST`, a `PUT`, a `PATCH`, a `DELETE` or a WebSocket from the page of a site that is not in its `origins` gets a 403, before your handler. `open_to_every_site = [UrlPath(segments = ["payments", "return"])]` opens some paths to every site, like the page where a bank sends a customer back.
 - **Default values**, for a field or a parameter: `size: Integer = 20`. `Page(number = 1)` then has a size of 20. A default is written in the code, so the compiler checks it once, where it is declared. A field missing in JSON, in a form or in a row stays an error.
 - **An `HttpServer` made with few settings**: `HttpServer(port = ..., origins = ...)`. It then holds up to 1000 connections, reads bodies of up to 1 MB, and gives 30 seconds to `header_timeout` and to `stop_timeout`.

@@ -6,12 +6,10 @@ The programming language for humans who like to sleep at night.
 platform console
 
 from vex import Output
-from vex import Result
 
-return match await Output.log(message = "Hello world") {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await Output.log(message = "Hello world")
+
+return 0
 ```
 
 ## Summary
@@ -92,19 +90,17 @@ await Output.log("Hello world")
 return 0
 ```
 
-Writing can also fail, for example when the disk is full, or when the program reading the output stopped. Vex makes you handle that, here by returning a different exit code.
+Writing can also fail, for example when the disk is full, or when the program reading the output stopped. Vex makes you handle that, here with `try`: on an error, the program says why, and ends with the exit code 1.
 
 <!-- skip -->
 ```typescript
 platform console
 
 from vex import Output
-from vex import Result
 
-return match await Output.log("Hello world") {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await Output.log("Hello world")
+
+return 0
 ```
 
 Lastly, every argument is named, so a call reads on its own, without looking up the function.
@@ -113,12 +109,10 @@ Lastly, every argument is named, so a call reads on its own, without looking up 
 platform console
 
 from vex import Output
-from vex import Result
 
-return match await Output.log(message = "Hello world") {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await Output.log(message = "Hello world")
+
+return 0
 ```
 
 [Back to About](#about)
@@ -561,12 +555,10 @@ Here is how to print "Hello world" in the console.
 platform console
 
 from vex import Output
-from vex import Result
 
-return match await Output.log(message = "Hello world") {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await Output.log(message = "Hello world")
+
+return 0
 ```
 
 [Back to Documentation](#documentation)
@@ -759,7 +751,7 @@ trim_trailing_whitespace = true
 
 Every program starts by saying where it runs, with its platform. The platform decides what the program can use: a console program can print to the output with `Output`, and gives an exit code when it ends.
 
-- `platform console` starts a **program**: a file you compile and run. It ends with `return` and an exit code between `0` and `255`, where `0` means success.
+- `platform console` starts a **program**: a file you compile and run. It ends with `return` and an exit code between `0` and `255`, where `0` means success. A [`try`](#error-bubbling-try) that meets an error ends it too, with the exit code `1`.
 - `module` starts a file that a program imports instead, like `module geography` for a file of the folder `geography`. See [Modules and imports](#modules-and-imports).
 
 The smallest program does nothing, and succeeds.
@@ -2065,7 +2057,6 @@ from vex import SqlTable
 from vex import Sqlite
 from vex import SqliteConnection
 from vex import SqliteExecuteError
-from vex import SqliteOpenError
 from vex import SqliteQueryError
 from vex import String
 
@@ -2094,23 +2085,19 @@ async function (notebook: Notebook) all(): Result<List<Note>, SqliteQueryError> 
 }
 
 variable database: Sqlite = Sqlite(path = Path(segments = ["notes.db"]))
-variable created: Result<SqliteConnection, SqliteOpenError> = await database.create()
+variable connection: SqliteConnection = try await database.create()
 
-return match created {
-  Result.Ok(connection: SqliteConnection) -> {
-    variable notebook: Notebook = Notebook(
-      connection = connection,
-      notes = SqlTable(name = "notes"),
-      limit = Duration(value = 1, unit = DurationUnit.Seconds)
-    )
-    variable prepared: Result<Integer, SqliteExecuteError> = await notebook.prepare()
-    variable added: Result<Integer, SqliteExecuteError> = await notebook.add(note = Note(text = "Buy bread"))
-    variable all: Result<List<Note>, SqliteQueryError> = await notebook.all()
+variable notebook: Notebook = Notebook(
+  connection = connection,
+  notes = SqlTable(name = "notes"),
+  limit = Duration(value = 1, unit = DurationUnit.Seconds)
+)
 
-    yield 0
-  }
-  Result.Error -> 1
-}
+variable prepared: Integer = try await notebook.prepare()
+variable added: Integer = try await notebook.add(note = Note(text = "Buy bread"))
+variable all: List<Note> = try await notebook.all()
+
+return 0
 ```
 
 - **`create` makes a new file, and fails when it exists. `open` fails when it does not.** SQLite alone makes an empty database when a name is misspelled. `Sqlite.in_memory()` writes nothing on the disk, and disappears after its last use.
@@ -2248,13 +2235,10 @@ variable second: Task<Result<Nothing, OutputError>> = spawn soup.boil(minutes = 
 variable tea_done: Result<Nothing, OutputError> = await first
 variable soup_done: Result<Nothing, OutputError> = await second
 
-return match tea_done {
-  Result.Ok -> match soup_done {
-    Result.Ok -> 0
-    Result.Error -> 1
-  }
-  Result.Error -> 1
-}
+try tea_done
+try soup_done
+
+return 0
 ```
 
 A list of tasks is written `[spawn ..., spawn ...]`, or made by [`map`](STANDARD_LIBRARY.md#map-list) with a function that spawns a task for each item. `await tasks.all()` gives what each task gave, in the list's order, whether it failed or not, so no error is lost.
@@ -2293,7 +2277,7 @@ No task can be forgotten, and so no error can be lost either. The compiler check
 
 - **a task is awaited where it was spawned**: it lives only in the variables of the function that spawned it, so it cannot be returned, put in a field or in another list, given to a function, or used in an anonymous function;
 - **it is awaited once, on every path**: a task left unawaited when a `return` leaves, or awaited in only some arms of a `match`, does not compile, and neither does a second `await` of it;
-- **no `try` runs between a `spawn` and its `await`**, since leaving early would lose the task's result: match the error by hand there, or await the task first. The limit of the `await` itself, `await task(within = ...)`, is no exception, nor is a list of `spawn`, from its second item on;
+- **no `try` runs between a `spawn` and its `await`**, at the top level too, since leaving early would lose the task's result: match the error by hand there, or await the task first. The limit of the `await` itself, `await task(within = ...)`, is no exception, nor is a list of `spawn`, from its second item on;
 - **a list of tasks is awaited all at once**, with `await tasks.all()`, never one item at a time.
 
 Any async call can be spawned, your own functions and the built-in ones like [`Clock.sleep`](STANDARD_LIBRARY.md#sleep-clock) or [`File.content`](STANDARD_LIBRARY.md#content-file), but not a `match`: put it in an async function, and spawn that one. A task never runs on another core: tasks spread over the CPU's cores are planned for a later version.
@@ -2362,10 +2346,9 @@ async function (metronome: Metronome) tick(): Result<Nothing, OutputError> {
 
 variable metronome: Metronome = Metronome(sound = "tick")
 
-return match await metronome.tick() {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await metronome.tick()
+
+return 0
 ```
 
 Ctrl-C (SIGINT), SIGTERM or SIGHUP stops a program the same way, whatever it does:
@@ -2537,10 +2520,7 @@ from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
 from vex import Maybe
-from vex import Nothing
 from vex import Port
-from vex import Result
-from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import UrlPath
@@ -2569,16 +2549,12 @@ async function (library: Library) answer(request: HttpRequest): HttpResponse {
 variable library: Library = Library(name = "vex")
 variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = ["http://localhost:8080".to_url()])
 
-// Runs until Ctrl-C.
-variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+// Runs until Ctrl-C. When it cannot start, like when the port is taken, the program says why.
+try await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return await library.answer(request = request)
 })
 
-// It could not start, like when the port is taken.
-return match served {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+return 0
 ```
 
 From another terminal:
@@ -3037,7 +3013,6 @@ from vex import HttpServer
 from vex import Nothing
 from vex import Port
 from vex import Result
-from vex import ServeError
 from vex import Stop
 from vex import WebSocket
 from vex import WebSocketBytes
@@ -3067,7 +3042,7 @@ async function (echo: Echo) answer(socket: WebSocket): Result<Nothing, WebSocket
 variable echo: Echo = Echo(limit = Duration(value = 5, unit = DurationUnit.Seconds))
 variable server: HttpServer = HttpServer(port = Port(value = 8080), origins = ["https://example.com".to_url(), "http://localhost:3000".to_url()])
 
-variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+try await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.websocket(max_message_size = FileSize(value = 64, unit = FileSizeUnit.KiloBytes), ping_every = Duration(value = 30, unit = DurationUnit.Seconds), handler = async function (socket: WebSocket): WebSocketClose {
     return match await echo.answer(socket = socket) {
       Result.Ok -> WebSocketClose(code = 1000, reason = "bye")
@@ -3076,10 +3051,7 @@ variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.o
   })
 })
 
-return match served {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+return 0
 ```
 
 In a page of `http://localhost:3000`:
@@ -3872,10 +3844,9 @@ variable greeted: Result<Nothing, OutputError> = await match name.is_empty() {
   Boolean.False -> Output.log(message = "Hello ${name}")
 }
 
-return match greeted {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try greeted
+
+return 0
 ```
 
 To run several async calls at once, start each one as a [task](#tasks).
@@ -5148,6 +5119,37 @@ function (invoice: Invoice) total(): Result<Integer, OverflowError> {
 }
 ```
 
+At the top level of a program, there is no caller. On an error, `try` ends the program: it writes the `message()` of the error on its error output, and gives the exit code `1`.
+
+```typescript
+platform console
+
+from vex import File
+from vex import Integer
+from vex import Output
+from vex import Path
+from vex import String
+
+variable text: String = try await File(path = Path(segments = ["quantity.txt"])).content()
+variable quantity: Integer = try text.to_integer()
+variable total: Integer = try quantity.multiplied_by(value = 3)
+
+try await Output.log(message = "Total: ${total}")
+
+return 0
+```
+
+Without the file, this program only says:
+
+```text
+The file does not exist.
+```
+
+- **Any error can be tried there**, built-in or yours, with no union to declare. In a function, `try` only passes on the errors that its `Result` names.
+- **Nothing after it runs**, and the program frees what it holds.
+- **The message is not in the normal output**: after `./main > total.txt`, it shows in the terminal, not in the file.
+- **For another exit code, or to go on after an error**, use `match`. For example, `./main | head` can stop reading early, and a `try` on `Output.log` then says that the output was closed. See [OutputError](#outputerror).
+
 [Back to Error handling](#error-handling)
 
 #### Custom errors
@@ -5971,10 +5973,9 @@ variable receipt: Receipt = Receipt(items = [
   Item(name = "tea", price = 4.75)
 ])
 
-return match await receipt.print() {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await receipt.print()
+
+return 0
 ```
 
 ```text
@@ -6003,10 +6004,9 @@ variable message: String = match typed.to_integer() {
   Result.Error(error: ConversionError) -> error.message()
 }
 
-return match await Output.log(message = message) {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+try await Output.log(message = message)
+
+return 0
 ```
 
 [Back to Examples](#examples)
@@ -6083,16 +6083,11 @@ variable printer: Printer = Printer(prefix = "- ")
 variable shapes: List<Shape> = [Square(side = 3), Rectangle(width = 2, height = 5)]
 variable names: String = shapes.map(with = function (shape: Shape): String { return shape.name() }).join(separator = " and ")
 
-return match await Output.log(message = "Shapes: ${names}.") {
-  Result.Error -> 1
-  Result.Ok -> match await printer.print(shape = Square(side = 3)) {
-    Result.Error -> 1
-    Result.Ok -> match await printer.print(shape = Rectangle(width = 2, height = 5)) {
-      Result.Error -> 1
-      Result.Ok -> 0
-    }
-  }
-}
+try await Output.log(message = "Shapes: ${names}.")
+try await printer.print(shape = Square(side = 3))
+try await printer.print(shape = Rectangle(width = 2, height = 5))
+
+return 0
 ```
 
 [Back to Examples](#examples)
@@ -6108,22 +6103,16 @@ from vex import HttpRequest
 from vex import HttpResponse
 from vex import HttpServer
 from vex import HttpStatus
-from vex import Nothing
 from vex import Port
-from vex import Result
-from vex import ServeError
 from vex import Stop
 
 variable server: HttpServer = HttpServer(port = Port(value = 80), origins = ["http://localhost".to_url()])
 
-variable served: Result<Nothing, ServeError> = await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
+try await server.serve(until = Stop.on_signal(), handler = async function (request: HttpRequest): HttpResponse {
   return HttpResponse.html(content = "<h1>Hello world</h1>", status = HttpStatus.Ok)
 })
 
-return match served {
-  Result.Ok -> 0
-  Result.Error -> 1
-}
+return 0
 ```
 
 [Back to Examples](#examples)
@@ -6148,11 +6137,8 @@ from vex import HttpServer
 from vex import HttpStatus
 from vex import List
 from vex import Maybe
-from vex import Nothing
-from vex import Output
 from vex import Port
 from vex import Result
-from vex import ServeError
 from vex import Stop
 from vex import String
 from vex import UrlPath
@@ -6172,7 +6158,8 @@ variable server: HttpServer = HttpServer(
 
 variable general_room: WebSocketRoom = WebSocketRoom(capacity = 64)
 
-variable served: Result<Nothing, ServeError> = await server.serve(
+// When it cannot start, like when the port is taken, the program says why.
+try await server.serve(
   until = Stop.on_signal(),
   handler = async function (request: HttpRequest): HttpResponse {
     return match request.path().equals(value = UrlPath(segments = ["chat"])) {
@@ -6270,13 +6257,7 @@ variable served: Result<Nothing, ServeError> = await server.serve(
   }
 )
 
-return match served {
-  Result.Ok -> 0
-  Result.Error(value: ServeError) -> match await Output.log(message = value.message()) {
-    Result.Ok
-    Result.Error -> 1
-  }
-}
+return 0
 ```
 
 Save it as `main.vex` (it is also in [examples/real-time-chat/main.vex](examples/real-time-chat/main.vex)), run it, then open http://localhost in two tabs, and join as ada, then as bob:

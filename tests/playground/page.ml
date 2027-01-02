@@ -31,7 +31,9 @@ let run source =
             print_endline (if input then "-- the page asks for a line" else "-- the page no longer does")
         | _ -> ());
         match step with
-        | Finished code -> Printf.printf "exit %d\n" code
+        | Finished { code; error } ->
+            Option.iter (Printf.printf "error output: %s\n") error;
+            Printf.printf "exit %d\n" code
         | Stopped why -> print_endline why
         | Goes_on { input = true; _ } when !lines <> [] ->
             Vexc.run_input session (List.hd !lines);

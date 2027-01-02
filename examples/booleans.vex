@@ -43,12 +43,10 @@ async function (person: Person) describe(): Result<Nothing, OutputError> {
 
 variable anwar: Person = Person(name = "Anwar", age = 34)
 variable far_east: Longitude = Longitude(value = 200)
-variable described: Result<Nothing, OutputError> = await anwar.describe()
 
-return match described {
-    Result.Ok -> match far_east.is_valid() {
-        Boolean.True -> 0
-        Boolean.False -> 3
-    }
-    Result.Error -> 1
+try await anwar.describe()
+
+return match far_east.is_valid() {
+    Boolean.True -> 0
+    Boolean.False -> 3
 }

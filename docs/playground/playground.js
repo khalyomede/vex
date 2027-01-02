@@ -198,8 +198,13 @@ function run() {
       inputForm.hidden = true;
     },
     finish: (end) => {
-      if (end.stopped !== undefined) finished(end.stopped, true);
-      else finished(`Exit code ${end.exit}` + (end.exit === 0 ? ": success" : ""), end.exit !== 0);
+      if (end.stopped !== undefined) {
+        finished(end.stopped, true);
+        return;
+      }
+      // What the program writes on its error output, when an error ended it.
+      if (end.error !== null) printed(end.error + "\n", "failed");
+      finished(`Exit code ${end.exit}` + (end.exit === 0 ? ": success" : ""), end.exit !== 0);
     },
   });
   if (!result.ok) {

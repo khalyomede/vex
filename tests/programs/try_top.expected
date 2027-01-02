@@ -1,5 +1,5 @@
 try_top.vex:6:14
-error: wrong_try
-message: 'try' cannot be used at the top level. Handle the Result with 'match' and return an exit code.
-documentation: https://github.com/khalyomede/vex/blob/main/README.md#error-bubbling-try
+error: not_matchable
+message: Only a Result, a Maybe, a Boolean, an enumerable, a union or an error can be matched, but this is Nothing.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#conditions
 (does not compile)

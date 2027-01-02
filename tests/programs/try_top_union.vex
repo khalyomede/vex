@@ -1,0 +1,59 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import Output
+from vex import OverflowError
+from vex import Result
+from vex import String
+
+type OutOfStockError implements Error {
+    product: String
+}
+
+function (error: OutOfStockError) message(): String {
+    return "${error.product} is out of stock."
+}
+
+union OrderError {
+    OutOfStockError
+    OverflowError
+}
+
+type Order {
+    product: String
+    quantity: Integer
+}
+
+function (order: Order) take_from(stock: Integer): Result<Integer, OrderError> {
+    variable left: Integer = try stock.minus(value = order.quantity)
+
+    return match left.is_less_than(value = 0) {
+        Boolean.True -> Result.Error(value = OutOfStockError(product = order.product))
+        Boolean.False -> Result.Ok(value = left)
+    }
+}
+
+variable tea: Order = Order(product = "Tea", quantity = 3)
+variable left: Integer = try tea.take_from(stock = 5)
+
+try await Output.log(message = "${left} left")
+
+// In an arm, inside an argument, with the values of the arm held.
+variable message: String = match tea.take_from(stock = left) {
+    Result.Ok(rest: Integer) -> "${rest} left"
+    Result.Error(error: OrderError) -> {
+        variable why: String = error.message()
+
+        try await Output.log(message = why)
+
+        variable none: Integer = try tea.take_from(stock = 1)
+
+        yield "${none} left"
+    }
+}
+
+try await Output.log(message = message)
+
+return 0

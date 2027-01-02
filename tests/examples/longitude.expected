@@ -1,3 +1,4 @@
+Greenwich is at 0.0
 Paris is at 2.3522, east of Greenwich
 The value must be between -180 and 180 (200.0).
-exit 3
+exit 1

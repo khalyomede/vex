@@ -1,0 +1,44 @@
+platform console
+
+from vex import Boolean
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+type OutOfStockError implements Error {
+    product: String
+}
+
+function (error: OutOfStockError) message(): String {
+    variable end: String = String.line_break()
+
+    return "${error.product} is out of stock.${end}Come back tomorrow ✨"
+}
+
+type Shop {
+    products: List<String>
+}
+
+function (shop: Shop) buy(product: String): Result<String, OutOfStockError> {
+    return match shop.products.is_empty() {
+        Boolean.True -> Result.Error(value = OutOfStockError(product = product))
+        Boolean.False -> Result.Ok(value = "One ${product}")
+    }
+}
+
+// Both are still held when the program ends.
+variable shop: Shop = Shop(products = List<String>())
+variable count: Integer = shop.products.length()
+variable product: String = "Tea ${count}"
+
+try await Output.log(message = "Before")
+
+variable bought: String = try shop.buy(product = product)
+
+// None of this runs.
+try await Output.log(message = "After ${bought} ${count} ${product}")
+
+return 0

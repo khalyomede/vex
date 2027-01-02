@@ -1,0 +1,24 @@
+platform console
+
+from vex import ConversionError
+from vex import Integer
+from vex import List
+from vex import Output
+from vex import Result
+from vex import String
+
+type Order {
+    quantity: Integer = try "${1}2".to_integer()
+}
+
+variable names: List<String> = ["Ada"]
+variable first: String = try names.first()
+variable lengths: List<Integer> = names.map(with = function (name: String): Integer {
+    return try name.to_integer()
+})
+variable unread: Result<Integer, ConversionError> = first.to_integer()
+
+Output.log(message = "never awaited")
+await Output.log(message = "never read")
+
+return try first.to_integer()

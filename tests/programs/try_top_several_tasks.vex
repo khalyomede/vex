@@ -1,0 +1,36 @@
+platform console
+
+from vex import Channel
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Nothing
+from vex import Output
+from vex import Result
+from vex import Sender
+from vex import String
+from vex import Task
+from vex import TimeoutError
+
+type Ticker {
+    to: Sender<String>
+}
+
+async function (ticker: Ticker) tick(): Result<Nothing, TimeoutError> {
+    try await ticker.to.send(value = "one", within = Duration(value = 5, unit = DurationUnit.Milliseconds))
+
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return await ticker.to.send(value = "two", within = Duration(value = 5, unit = DurationUnit.Milliseconds))
+}
+
+variable inbox: Channel<String> = Channel<String>(capacity = 1)
+variable ticking: Task<Result<Nothing, TimeoutError>> = spawn Ticker(to = inbox.sender()).tick()
+variable ticked: Result<Nothing, TimeoutError> = await ticking
+
+try ticked
+
+// "one" is there, and "two" had no room: its limit is over.
+try await Output.log(message = "never")
+
+return 0

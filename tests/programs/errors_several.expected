@@ -25,7 +25,7 @@ documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
 errors_several.vex:38:10
 error: unread_result
-message: "shipped" is never read, so its error would be lost. Handle it with 'match'.
+message: "shipped" is never read, so its error would be lost. Use 'try' to end the program when it is an error, or 'match' to handle it.
 An arm with nothing to do gives Nothing, like Result.Error -> Nothing
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#errors-result
 

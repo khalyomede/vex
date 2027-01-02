@@ -283,16 +283,7 @@ match await listening(within = Duration(value = 0, unit = DurationUnit.Seconds))
     Result.Error -> Nothing
 }
 
-return match served {
-    Result.Ok -> 0
-    Result.Error(error: ServeError) -> {
-        variable why: String = error.message()
+// Says why it could not start.
+try served
 
-        match await Output.log(message = why) {
-            Result.Ok -> Nothing
-            Result.Error -> Nothing
-        }
-
-        yield 1
-    }
-}
+return 0

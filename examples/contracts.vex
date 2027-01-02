@@ -65,13 +65,8 @@ variable printer: Printer = Printer(prefix = "- ")
 variable shapes: List<Shape> = [Square(side = 3), Rectangle(width = 2, height = 5)]
 variable names: String = shapes.map(with = function (shape: Shape): String { return shape.name() }).join(separator = " and ")
 
-return match await Output.log(message = "Shapes: ${names}.") {
-    Result.Error -> 1
-    Result.Ok -> match await printer.print(shape = Square(side = 3)) {
-        Result.Error -> 1
-        Result.Ok -> match await printer.print(shape = Rectangle(width = 2, height = 5)) {
-            Result.Error -> 1
-            Result.Ok -> 0
-        }
-    }
-}
+try await Output.log(message = "Shapes: ${names}.")
+try await printer.print(shape = Square(side = 3))
+try await printer.print(shape = Rectangle(width = 2, height = 5))
+
+return 0

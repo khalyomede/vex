@@ -1,0 +1,2 @@
+The channel stayed full for 5 milliseconds, so the value was not sent.
+exit 1

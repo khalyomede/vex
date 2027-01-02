@@ -51,16 +51,8 @@ async function (person: Person) greet(): Result<Nothing, GreetError> {
 
 variable anwar: Person = Person(name = "Anwar", age = 34)
 variable sam: Person = Person(name = "Sam", age = 12)
-variable first: Result<Nothing, GreetError> = await anwar.greet()
-variable second: Result<Nothing, GreetError> = await sam.greet()
 
-return match first {
-    Result.Ok -> match second {
-        Result.Ok -> 0
-        Result.Error -> 1
-    }
-    Result.Error(error: GreetError) -> match error {
-        OutputError -> 1
-        OverflowError -> 3
-    }
-}
+try await anwar.greet()
+try await sam.greet()
+
+return 0

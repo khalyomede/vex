@@ -72,16 +72,12 @@ variable titles: List<String> = books.map(with = function (book: Book): String {
 
 // An async function given to each makes each async: a line is written after the previous one, and
 // the first error stops it.
-variable announced: Result<Nothing, OutputError> = await titles.each(with = async function (title: String): Result<Nothing, OutputError> {
+try await titles.each(with = async function (title: String): Result<Nothing, OutputError> {
     return await Output.log(message = "- ${title}")
 })
 
 variable shelf: Shelf = Shelf(books = books)
 
-return match await shelf.report(budget = 10.0) {
-    Result.Ok -> match announced {
-        Result.Ok -> 0
-        Result.Error -> 1
-    }
-    Result.Error -> 1
-}
+try await shelf.report(budget = 10.0)
+
+return 0

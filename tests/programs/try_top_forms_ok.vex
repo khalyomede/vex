@@ -1,0 +1,66 @@
+platform console
+
+from vex import Boolean
+from vex import Clock
+from vex import Duration
+from vex import DurationUnit
+from vex import Integer
+from vex import List
+from vex import Nothing
+from vex import Output
+from vex import OutputError
+from vex import Result
+from vex import String
+from vex import Task
+
+type Page {
+    title: String
+}
+
+async function (page: Page) load(): Result<String, OutputError> {
+    await Clock.sleep(duration = Duration(value = 1, unit = DurationUnit.Milliseconds))
+
+    return Result.Ok(value = "<h1>${page.title}</h1>")
+}
+
+variable typed: String = "12"
+variable names: List<String> = ["Ada", "Alan"]
+
+// In a variable, then in an argument.
+variable quantity: Integer = try typed.to_integer()
+variable left: Integer = try quantity.minus(value = try typed.to_integer())
+
+try await Output.log(message = "${quantity} items, ${left} left")
+
+// In the arms of a match.
+variable half: Integer = match quantity.is_greater_than(value = 10) {
+    Boolean.True -> try quantity.divided_by(value = 2)
+    Boolean.False -> {
+        try await Output.log(message = "Too few.")
+
+        yield 0
+    }
+}
+
+try await Output.log(message = "${half} items")
+
+// On a match.
+variable next: Integer = try match half.is_greater_than(value = 100) {
+    Boolean.True -> half.minus(value = 1)
+    Boolean.False -> half.plus(value = 1)
+}
+
+try await Output.log(message = "${next} items")
+
+// The error of each.
+try await names.each(with = async function (name: String): Result<Nothing, OutputError> {
+    return await Output.log(message = name)
+})
+
+// Once the task is awaited.
+variable home: Task<Result<String, OutputError>> = spawn Page(title = "Home").load()
+variable loaded: Result<String, OutputError> = await home
+
+try await Output.log(message = try loaded)
+
+return 0

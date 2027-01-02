@@ -1,0 +1,6 @@
+try_top_before_await.vex:12:1
+error: unawaited_task
+message: This try could end the program before the task "nap" is awaited, and its result would be lost.
+Match the error by hand here instead, or await it before.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#tasks
+(does not compile)
