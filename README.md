@@ -6275,50 +6275,55 @@ Where Vex is going. Nothing here is frozen: items can move as the design evolves
 
 1. [ ] [A limit on awaiting a list of tasks](spec/0015-limit-on-awaiting-tasks.md): `await tasks.all(within = ...)`
 2. [ ] [To fix: "1 error" with no error in the playground](spec/0065-playground-error-label.md), after running a program that is not formatted
-3. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
+3. [ ] [`variants()`](spec/0082-variants.md): every variant of an enumerable, in a list
+4. [ ] [Your own functions on any type](spec/0083-functions-on-any-type.md): on `HttpRequest` or `List` too
+5. [ ] [The name of a header, and of others, as a text](spec/0084-header-names.md): `HttpHeader.ContentType.to_string()`
+6. [ ] [`Mime` and `ContentType`](spec/0085-mime-type.md): the type of a content, like `Mime.ApplicationJson`, instead of a text
+7. [ ] [A type for the headers](spec/0086-headers.md): `request.headers().get(name = HttpHeader.ContentType)`, and custom ones, like `X-Request-Id`
+8. [ ] [What a client accepts](spec/0087-accepts.md): answering in JSON or in HTML
+9. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
+10. [ ] [Sending mail](spec/0064-mail.md): through a mail server, with TLS
 
 ### Later
 
-5. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
-6. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
-7. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
-8. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
-9. [ ] [The type of a file](spec/0022-mime.md): its `Mime`, from its first bytes
-10. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
-11. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
-12. [ ] [Custom headers](spec/0025-custom-headers.md): like `X-Request-Id`
-13. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
-14. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
-15. [ ] [Indented JSON](spec/0028-indented-json.md)
-16. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
-17. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
-18. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
-19. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
-20. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
-21. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line, then of the whole run
-22. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
-23. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
-24. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
-25. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
-26. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
-27. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
-28. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
-29. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
-30. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
-31. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
-32. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
-33. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
-34. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
-35. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
-36. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
-37. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
-38. [ ] [JSON Lines](spec/0055-json-lines.md)
-39. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
-40. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
-41. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
-42. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
-43. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
-44. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
-45. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
+11. [ ] [`Command`](spec/0017-command.md): command line tools, with options, flags, commands inside commands, checks and `--help`
+12. [ ] [HTTP bodies in pieces](spec/0019-http-streaming.md): a response of `HttpServer` sent in constant memory
+13. [ ] [Type-safe regular expressions](spec/0020-regular-expressions.md)
+14. [ ] [Finding files](spec/0021-finding-files.md): with these regular expressions
+15. [ ] [Capabilities](spec/0023-capabilities.md): a program says which files and addresses it may use
+16. [ ] [Constraints on type parameters](spec/0024-generic-constraints.md): what a `T` must allow
+17. [ ] [Unused variables in gray](spec/0026-unused-variables.md): in the editor
+18. [ ] [Headers on a WebSocket client](spec/0027-websocket-client-headers.md): `with_header` on a `WebSocketRequest`
+19. [ ] [Indented JSON](spec/0028-indented-json.md)
+20. [ ] [Unions in JSON](spec/0029-unions-in-json.md)
+21. [ ] [Typed messages in `WebSocketRoom`](spec/0030-websocket-room-unions.md): with unions in JSON
+22. [ ] [A `Json` value](spec/0031-json-value.md): for data whose shape is not known in advance
+23. [ ] [Fakes in tests](spec/0032-fakes-in-tests.md): replacing files, the clock and the other built-ins for one test
+24. [ ] [Generated tests](spec/0033-generated-tests.md): a rule, tried on many values made up by the compiler
+25. [ ] [`vexc --profile`](spec/0036-profiler.md): the time, the calls and the memory of each line, then of the whole run
+26. [ ] [Running a program step by step](spec/0037-debugger.md): a debugger
+27. [ ] [Deleting a folder and what it holds](spec/0038-deleting-folders.md): `Directory.delete(only_if_empty = Boolean.False)`
+28. [ ] [Running some tests](spec/0039-filtering-tests.md): `vexc --run --filter`
+29. [ ] [`vex`, ready to use on each system](spec/0040-one-binary-per-platform.md): one file to download
+30. [ ] [The commands of `vex`](spec/0041-vex-commands.md): `run`, `build`, `test`, `todos`, `format` and `watch`
+31. [ ] [`vex check breaking`](spec/0042-breaking-changes.md): finding what breaks the code that uses a new version
+32. [ ] [Parallelism](spec/0043-parallelism.md): tasks spread over the cores
+33. [ ] [Keeping the compiled runtime](spec/0044-runtime-cache.md): for faster builds
+34. [ ] [Mutation tests](spec/0045-mutation-tests.md): finding the code whose tests check too little
+35. [ ] [`vex check concurrency`](spec/0046-simulated-concurrency.md): tests that run the tasks in many orders
+36. [ ] [`platform javascript`](spec/0047-platform-javascript.md): running in browsers
+37. [ ] [`platform html`](spec/0048-platform-html.md): making static pages
+38. [ ] [`vex self check` and `vex self update`](spec/0049-self-check-and-update.md)
+39. [ ] [Packages](spec/0051-packages.md): the code of others in `vex_packages`, with `vex package install`, `remove`, `tree` and `why`
+40. [ ] [Loops between functions](spec/0052-mutual-loops.md): two functions calling each other in constant memory
+41. [ ] [Any comparable value as a key](spec/0053-own-types-as-keys.md): of a `Map`, or in a `Set`
+42. [ ] [JSON Lines](spec/0055-json-lines.md)
+43. [ ] [`file.aggregate_lines(...)`](spec/0056-aggregate-lines.md): a function run on each line of a file
+44. [ ] [A linter](spec/0058-linter.md): improvements to code that is correct
+45. [ ] [Less memory, and faster programs](spec/0061-less-memory-faster-programs.md): what was measured and is left to do
+46. [ ] [`parse_json` in functions that call each other, on a Mac](spec/0062-parse-json-on-a-mac.md)
+47. [ ] [`vexc --repl`, `vex repl` to test a code quickly](spec/0063-repl-code-tester.md)
+48. [ ] [Storing passwords](spec/0066-storing-passwords.md): with a function that is slow on purpose, like Argon2id
+49. [ ] [Encryption](spec/0067-encryption.md): hiding data with a key, and seeing whether it changed
 
 [Back to summary](#summary)

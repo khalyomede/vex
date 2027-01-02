@@ -2,7 +2,7 @@
 
 - **Version**: later
 - **Status**: outline
-- **Needs**: nothing
+- **Needs**: [0086](0086-headers.md)
 
 ## Why
 
@@ -14,4 +14,4 @@ Some servers ask for a token, a cookie or an origin before they open a WebSocket
 
 ## Questions
 
-None yet. It uses the names of [0025](0025-custom-headers.md) once they exist.
+None yet. It takes the names of [0086](0086-headers.md), `HttpHeader` and `HttpCustomHeader`.

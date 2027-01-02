@@ -1,8 +1,9 @@
 # 0025: Custom headers
 
-- **Version**: later
-- **Status**: outline
+- **Version**: 0.4, in [0086](0086-headers.md)
+- **Status**: deprecated
 - **Needs**: nothing
+- **Replaced by**: [0086](0086-headers.md), on 2027-01-02. Its `HttpCustomHeader` is for reading a header and for `with_header`
 
 ## Why
 

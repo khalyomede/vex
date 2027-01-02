@@ -3,6 +3,7 @@
 - **Version**: later
 - **Status**: outline
 - **Needs**: nothing
+- **Related**: [0083](0083-functions-on-any-type.md), your own functions on a `List<T>`
 
 ## Why
 

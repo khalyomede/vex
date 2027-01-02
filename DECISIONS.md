@@ -63,7 +63,8 @@ What was decided for Vex, and why. The [README](README.md) and the [standard lib
 - **A built-in only gets a default when it is what people expect without looking** (2026-12-30), or a limit that keeps a program safe. `rounding`, `timezone`, the order of bytes and the form of base64 have none.
 - **`T { ... }` is only allowed in the file of `T`** (2026-12-12), so no other file can go around `new`.
 - **`equals` is built in**, compares deeply, and a type cannot replace it (2026-12-12). Errors are the exception: their type may declare one.
-- **Functions on built-in types** (2026-12-15) can only add names, never replace a built-in one. `List`, `Map`, `Set`, `Maybe` and `Result` do not take any yet.
+- **Functions on built-in types** (2026-12-15) can only add names, never replace a built-in one. In 0.4, they will go on the types that refuse them today too, like `HttpRequest` and `List` (2027-01-02), in [their spec](spec/0083-functions-on-any-type.md). On `Secret` too: one can call `reveal()` and hide that it does, but any other function already can. Refused for now: `Task`, `Channel` and `Sender`, which follow rules of their own.
+- **`Maybe` and `Result` take no function of a program** (2027-01-02), also once the other types do. One could bring back `value_or`, which is [gone](#results-maybes-and-match), or `ignore`, which was refused: an error would then vanish behind a name. They are read with `match`.
 - **Functions in fields and parameters** (2026-12-15): only a function without a name can be given, so there is no "function stored in a variable". Contracts cover that need.
 - **What a program declares is never ignored** (2026-12-26): declaring `new`, or a function, that a built-in type already has is refused, instead of compiling and never being called.
 
@@ -91,6 +92,8 @@ Refused:
 
 - **Enumerable or union** (2026-12-18): the variants of an enumerable are only names, and a union joins types that already exist. Replaced: variants holding values.
 - **One variant or type per line**. `|` and `,` are refused (2026-12-18).
+- **`Mime.variants()` gives every variant, in the order they are declared** (2027-01-02, for 0.4), in [its spec](spec/0082-variants.md), for each enumerable, built-in ones too. A list written by hand can miss one, and nothing says so. A program that does not call it holds nothing more, and `Timezone.variants()` holds every timezone, 140 KB, like `to_timezone()`. Refused: a function that reads a text into any enumerable, like `text.parse_enumerable<Mime>()`. `Mime.variants().find(...)` is as fast, and shows which text is compared.
+- **Every enumerable keeps its `to_json()`** (2027-01-02), which gives the name of its variant, as in a field: `{"status":"Paid"}`. `HttpHeader` gets a `to_string()` next to it, for `content-type`, in [its spec](spec/0084-header-names.md), and so do `HttpMethod`, `UrlScheme`, `Domain` and `Timezone`, which have one official text. Not `Month`, whose text depends on the language. Refused: replacing one by the other for `HttpHeader` alone, which would be a hidden rule.
 - **A union joins errors or other types, never both** (2026-12-18). It has no functions of its own, but can keep a contract when each of its types does.
 - **A union always has a name, and is declared in one place** (2026-12-29). An error added later then changes one declaration, not each signature that repeats the list. Refused, since only a function that takes another one could need them, and transactions do [without](#postgresql). [Spec 0057](spec/0057-unnamed-unions.md), which asked for them, is aborted:
   - `A | B` in a `Result`: each function that calls it repeats the list, in its arms and often in its own result;
@@ -302,6 +305,14 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 
 - `HttpStatus`, `HttpMethod` and `HttpHeader` are enumerables. `with_header` refuses the headers that the server writes itself (2026-12-22).
 - Every response takes `content =`: `HttpResponse.text`, `html`, `json` and `bytes` (2026-12-22).
+- **`content_type` will only take a `Mime`** (2027-01-02, for 0.4), in [its spec](spec/0085-mime-type.md), so `"aplication/json"` no longer compiles. Another type can still be sent with `with_header`. Opening it to a `String` can come later, if people need it.
+- **`Mime` is an enumerable of the most used types** (2027-01-02), to keep it small, and one more can be added when people need it. Refused: all those of IANA.
+- **A `Mime` is read with `text.to_mime()`** (2027-01-02). A text with parameters, like `text/html; charset=utf-8`, is an error, since nothing is left out in silence. `text.to_content_type()` reads the type and its parameters apart, in a `ContentType`. Refused: `Mime.parse(value = text)`, since [reading a text starts from the text](#bytes).
+- **`headers()` will give an `HttpHeaders`** (2027-01-02, for 0.4), in [its spec](spec/0086-headers.md). Today, it gives a `Map` with its names in lowercase, so `get(key = "Content-Type")` compiles and never finds anything. Its `get` takes a union, `HttpHeaderName`: an `HttpHeader`, or an `HttpCustomHeader(name = "x-request-id")`. `with_header` takes it too, so it sends custom headers. A header sent twice has its values apart in `values`, since joining those of `set-cookie` with a comma breaks them. Refused:
+  - a `String` in the union: it changes the language for every union, and a name of `HttpHeader` could be written in two ways;
+  - two functions, `get` and `get_custom`;
+  - the name `Headers`: every type of HTTP starts with `Http`.
+- **`request.accepts(mime = ...)`** (2027-01-02, for 0.4), in [its spec](spec/0087-accepts.md), says whether the header `accept` allows a type, and `*/*` and `application/*` count. The cost is known: browsers send `*/*`, so a server asks for `Mime.TextHtml` first, or it answers JSON to them. A header that cannot be read is as if it were not there, so everything is accepted. Refused: `request.preferred(among = ...)`, which reads the weights and chooses, since its name is further from the one of the header.
 - The client is built in, so a test can call the server it starts.
 - `send` requires `max_body_size` (2026-12-25), so that no server can fill the memory of its client.
 
