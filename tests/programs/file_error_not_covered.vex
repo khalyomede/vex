@@ -8,7 +8,7 @@ from vex import Path
 from vex import Result
 from vex import String
 
-variable file: File = File(path = Path(value = "notes.txt"))
+variable file: File = File(path = Path(segments = ["notes.txt"]))
 
 variable text: String = match await file.content() {
     Result.Ok(content: String) -> content

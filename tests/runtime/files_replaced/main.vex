@@ -87,7 +87,7 @@ async function (notes: Notes) create_twice(): String {
 }
 
 async function (notes: Notes) copy(): String {
-    return match await notes.file.copy(to = File(path = Path(value = "other/copy.txt"))) {
+    return match await notes.file.copy(to = File(path = Path(segments = ["other", "copy.txt"]))) {
         Result.Ok -> "ok"
         Result.Error(error: FileCopyError) -> error.message()
     }
@@ -177,7 +177,7 @@ variable how: String = match await Input.line() {
 
 variable long: String = [1, 2, 3, 4, 5, 6].aggregate(start = "0123456789abcde ", with = function (time: Integer, total: String): String { return "${total}${total}" })
 variable long_bytes: Bytes = Bytes(value = [0]).append(value = long.to_bytes())
-variable notes: Notes = Notes(file = File(path = Path(value = "folder/notes.txt")), long = long, long_bytes = long_bytes, short_bytes = Bytes(value = [0, 115, 0]))
+variable notes: Notes = Notes(file = File(path = Path(segments = ["folder", "notes.txt"])), long = long, long_bytes = long_bytes, short_bytes = Bytes(value = [0, 115, 0]))
 
 variable changed: String = match how.ends_with(value = "bytes") {
     Boolean.True -> await notes.change_bytes(how = how)

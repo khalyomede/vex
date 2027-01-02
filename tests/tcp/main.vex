@@ -388,7 +388,7 @@ async function (client: Client) used_once(): Result<String, TalkError> {
 // Nothing uses it any more, so it is closed while the program goes on.
 async function (client: Client) closed(): Result<String, TalkError> {
     variable said: String = try await client.used_once()
-    variable seen: String = await client.waits_for(path = Path(value = "ended"), times = 250)
+    variable seen: String = await client.waits_for(path = Path(segments = ["ended"]), times = 250)
 
     return Result.Ok(value = "${said}, ${seen}")
 }
@@ -397,7 +397,7 @@ async function (client: Client) one_way(): Result<String, TalkError> {
     variable connection: TcpConnection = try await client.open(port = Port(value = 18309))
     variable end: String = await client.rest(connection = connection, before = Bytes(value = []))
     variable said: String = await client.say(connection = connection, text = "still")
-    variable heard: String = await client.waits_for(path = Path(value = "heard"), times = 250)
+    variable heard: String = await client.waits_for(path = Path(segments = ["heard"]), times = 250)
     variable after: String = await client.some(connection = connection)
 
     return Result.Ok(value = "${end}, ${said}, ${heard}, ${after}")

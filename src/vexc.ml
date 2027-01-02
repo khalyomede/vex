@@ -74,9 +74,9 @@
    equals reads both to the end (see same_fn), so a Map or a Set inside is not compared. In C,
    it points to a block of its own; making one hides every block it holds (hide_fn), and
    vex_free fills those with zeros after their last use (see vex_hide in memory.c).
-   Path, File and Directory: Path(value = "src/main.vex") (checked while compiling), or
-   text.to_path(), parts.to_path() and Path.from_parts (a Result, InvalidPathError), with
-   join, equals and to_string. File(path =) and Directory(path =) take a Path and never
+   Path, File and Directory: Path(segments = ["src", "main.vex"]), Path.absolute(segments = ...) and
+   Path.root(), or text.to_path(). Each gives a Path when it is written in the code, checked while
+   compiling, and otherwise a Result (InvalidPathError). With join, equals and to_string. File(path =) and Directory(path =) take a Path and never
    fail; their functions are async and give one union of errors each, like
    FileContentError: content, bytes, create, overwrite, append, the same three for Bytes
    (create_from_bytes, overwrite_from_bytes, append_bytes), exists, copy, move (never
@@ -3069,7 +3069,7 @@ type ty =
   | T_decimal  (* an exact number: 64-bit digits and a scale, Decimal(value = 2.50) *)
   | T_symbol  (* one character as people see it, held as its UTF-8 text: Symbol(value = "🇫🇷") *)
   | T_bytes  (* raw data, each byte from 0 to 255: Bytes(value = [104, 105]) *)
-  | T_path  (* where a file or folder is, held as its text: Path(value = "src/main.vex") *)
+  | T_path  (* where a file or folder is, held as its text: Path(segments = ["src", "main.vex"]) *)
   | T_file  (* a file, named by its path, held as the path's text: File(path = ...) *)
   | T_directory  (* a folder, named by its path, held as the path's text: Directory(path = ...) *)
   | T_file_size  (* a number of a FileSizeUnit, never negative *)
@@ -3418,7 +3418,7 @@ let file_errors =
     ("DirectoryNotEmptyError", "The folder is not empty.");
     ("AccessDeniedError", "Access was denied: the program is not allowed to do this, or the disk is read-only.");
     ("NotUtf8TextError", "The text read is not UTF-8.");
-    ("InvalidPathError", "The path is not valid: it is empty, one of its parts is empty (like in \"a//b\", or a \"/\" at its end), or a part holds a \"/\".");
+    ("InvalidPathError", "The path is not valid: it is empty, one of its segments is empty (like in \"a//b\", or a \"/\" at its end), or a value given as a segment holds a \"/\", or is \".\" or \"..\".");
     ("UnknownFileSystemError", "The file system failed.");
     ("NotADatabaseError", "The file is not a SQLite database.");
   ]
@@ -3990,25 +3990,30 @@ let file_unions =
       [ "FileNotFoundError"; "FileAlreadyExistsError"; "ParentDirectoryNotFoundError"; "NotAFileError"; "NotADatabaseError"; "AccessDeniedError"; "DiskFullError"; "UnknownFileSystemError" ] );
   ]
 
-(* A path is not empty, and none of its parts is: no "//", and no "/" at its end, but
+(* A path is not empty, and none of its segments is: no "//", and no "/" at its end, but
    "/" alone is the root. A text in Vex never holds the byte 0. *)
 let path_valid p =
   let n = String.length p in
   n > 0
   && (p = "/" || p.[n - 1] <> '/')
   &&
-  let rec no_empty_part i = i >= n - 1 || ((p.[i] <> '/' || p.[i + 1] <> '/') && no_empty_part (i + 1)) in
-  no_empty_part 0
+  let rec no_empty_segment i = i >= n - 1 || ((p.[i] <> '/' || p.[i + 1] <> '/') && no_empty_segment (i + 1)) in
+  no_empty_segment 0
 
-let path_refusal = sprintf "\"%s\" is not a valid path. A path is not empty, and none of its parts is empty, so it has no \"//\" and does not end with \"/\"."
+let path_refusal = sprintf "\"%s\" is not a valid path. A path is not empty, and none of its segments is empty, so it has no \"//\" and does not end with \"/\"."
 
-(* A part added to a path: not empty, and without "/". *)
-let path_part_valid p = p <> "" && not (String.contains p '/')
+(* A segment is not empty, and has no "/". One that is not written in the code is the name of a file
+   or a folder, so it does not lead to the folder above either. *)
+let path_segment_valid ~written s = s <> "" && (not (String.contains s '/')) && (written || (s <> "." && s <> ".."))
 
-(* A path from parts, or None when one is not valid. *)
-let path_of_parts parts = if parts <> [] && List.for_all path_part_valid parts then Some (String.concat "/" parts) else None
+(* A path from its segments, or None when one is not valid. [written] has a '1' for each one that is
+   written in the code: see The segments of a Path. *)
+let path_of_segments ~absolute ~written segments =
+  let valid i s = path_segment_valid ~written:(i < String.length written && written.[i] = '1') s in
+  if segments = [] || List.mem false (List.mapi valid segments) then None else Some ((if absolute then "/" else "") ^ String.concat "/" segments)
 
-let path_join base part = if not (path_part_valid part) then None else Some (if base = "/" then "/" ^ part else base ^ "/" ^ part)
+let path_join ~written base segment =
+  if not (path_segment_valid ~written segment) then None else Some (if base = "/" then "/" ^ segment else base ^ "/" ^ segment)
 
 (* ---------- Dates and times ----------
 
@@ -4375,7 +4380,7 @@ let sql_types =
   [ "SqlTable"; "SqlColumn"; "SqlCondition"; "SqlFilter"; "SqlOrder"; "SqlLimit"; "SqlUpdate"; "SqlQuery"; "SqlChange"; "SqlDirection"; "SqlValue";
     "PostgreSqlConnection"; "PostgreSqlQueryError"; "PostgreSqlExecuteError"; "SqlLoginError"; "SqlQueryError"; "SqlUniqueError"; "SqlRowError";
     "PostgreSqlTransaction"; "PostgreSqlTransactionError"; "SqlTransactionEndedError"; "SqlTransactionOutcome"; "SqlCommit"; "SqlRollback";
-    "Sqlite"; "SqliteTransaction"; "SqliteQueryError"; "SqliteExecuteError"; "SqliteTransactionError"; "SqliteBusyError" ]
+    "Sqlite"; "SqliteConnection"; "SqliteTransaction"; "SqliteQueryError"; "SqliteExecuteError"; "SqliteTransactionError"; "SqliteBusyError" ]
 
 (* The same for forms: a file sent by one, and why one cannot be read. *)
 let form_types =
@@ -4970,11 +4975,11 @@ let methods =
     (* Read as UTF-8: a ConversionError when they are not, or when one byte is 0, which no
        text holds. Since it can fail, Bytes never go inside "${...}". *)
     (T_bytes, "to_string", [], T_result (T_string, T_error "ConversionError"));
-    (* A path built while the program runs: an InvalidPathError when it is empty, or a part
+    (* A path built while the program runs: an InvalidPathError when it is empty, or a segment
        is empty. Whether a file or folder is there is seen only when it is used. *)
     (T_string, "to_path", [], T_result (T_path, T_error "InvalidPathError"));
     (* One more part, which holds no "/". *)
-    (T_path, "join", [ ("part", T_string) ], T_result (T_path, T_error "InvalidPathError"));
+    (T_path, "join", [ ("segment", T_string) ], T_result (T_path, T_error "InvalidPathError"));
     (T_path, "equals", [ ("value", T_path) ], T_boolean);
     (T_path, "to_string", [], T_string);
     (* Files: each function reads or changes the disk, so it is awaited. *)
@@ -5212,7 +5217,7 @@ let static_functions = function
   | "Random" -> [ "integer"; "decimal"; "boolean"; "bytes"; "pick"; "shuffle" ]
   | "Test" -> [ "run" ]
   | "Assert" -> [ "true"; "false"; "equal"; "fail" ]
-  | "Path" -> [ "from_parts" ]
+  | "Path" -> [ "absolute"; "root" ]
   | "UrlPath" -> [ "root" ]
   | "Bytes" -> [ "from_integers" ]
   | "String" -> List.map fst string_constants
@@ -5224,7 +5229,7 @@ let static_functions = function
 
 (* The functions of the values of a built-in type, by its name. *)
 let value_functions_of = function
-  | "List" -> [ "length"; "is_empty"; "equals"; "get"; "first"; "last"; "append"; "map"; "filter"; "find"; "aggregate"; "each"; "sum"; "join"; "unique"; "to_map"; "to_set"; "to_path"; "to_json" ]
+  | "List" -> [ "length"; "is_empty"; "equals"; "get"; "first"; "last"; "append"; "map"; "filter"; "find"; "aggregate"; "each"; "sum"; "join"; "unique"; "to_map"; "to_set"; "to_json" ]
   | "Map" -> [ "length"; "is_empty"; "equals"; "get"; "has"; "with"; "without"; "keys"; "values"; "entries"; "to_json" ]
   | "Set" -> [ "length"; "is_empty"; "equals"; "has"; "with"; "without"; "union"; "intersection"; "difference"; "values"; "to_json" ]
   | "Channel" -> [ "receive"; "sender" ]
@@ -6646,8 +6651,9 @@ and computed ?(constants = false) ?(left_out = fun _ -> []) (e : expr) : expr op
   | List_lit items -> List.find_map computed items
   | Map_lit entries -> List.find_map computed (List.concat_map (fun (_, key, value) -> [ key; value ]) entries)
   | Variant (_, _, held) -> Option.bind held computed
-  (* The path "/", which has no other way to be written. *)
-  | Static ("UrlPath", "root", []) -> None
+  (* The path "/", and one that starts there, which have no other way to be written. *)
+  | Static (("UrlPath" | "Path"), "root", []) -> None
+  | Static ("Path", "absolute", args) -> List.find_map (fun a -> computed a.value) args
   (* A text read while compiling, like "1990-02-28".to_date(). *)
   | Method (({ desc = Text _; _ } as text), m, args) when List.mem m text_readers && computed text = None -> List.find_map (fun a -> computed a.value) args
   (* A value of a type, built from literals: Size(width = 1) or Size { width = 1 }. A Test
@@ -6899,7 +6905,7 @@ let any_wanted : (string * ty) list ref = ref []
 (* A type that nothing says yet, like what a function given to map returns. *)
 let not_known = T_param "..."
 
-(* No name can be given where a value must be written in the code, as in Path(value = "src"). *)
+(* No name can be given where a value must be written in the code, as in Symbol(value = "a"). *)
 let only_written (e : expr) = match e.desc with Var n when is_cursor n -> raise (Cursor_on New_name) | _ -> ()
 
 (* What a list gives to a function: an item, then the total so far. *)
@@ -6928,7 +6934,7 @@ let how_made u n =
   | "String" -> "A String is written directly, like \"Ada\"."
   | "Symbol" -> "A Symbol is built with Symbol(value = \"é\")."
   | "Bytes" -> "Bytes are built with Bytes(value = [104, 105])."
-  | "Path" -> "A Path is built with Path(value = \"src/main.vex\")."
+  | "Path" -> "Build one with its segments, Path(segments = [\"src\", \"main.vex\"]), or Path.absolute(segments = [\"etc\", \"hosts\"]) to start from \"/\". A text gives one too, with text.to_path()."
   | "Boolean" -> "Write Boolean.True or Boolean.False."
   | "Instant" -> "The clock gives one, with Clock.now(). A text too, with \"2026-12-28T09:30:00Z\".to_instant()."
   | "Stopwatch" -> "The clock starts one, with Clock.stopwatch()."
@@ -6961,8 +6967,9 @@ let how_made u n =
   | "SqlQuery" -> "A table gives one, like books.where(condition = ...).select(). To write it as a text, use SqlQuery.from_text(sql = \"...\", values = [...])."
   | "PostgreSqlConnection" ->
       "Build one with PostgreSqlConnection(url = \"postgresql://localhost:5432\".to_url(), database = ..., user = ..., password = ..., tls = Maybe.None, max_connections = 10)."
-  | "Sqlite" -> "Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory()."
-  | "SqliteTransaction" -> "A database gives one to the function of its transaction, with database.transaction(within = ..., with = ...)."
+  | "Sqlite" -> "Say where its file is, with Sqlite(path = Path(segments = [\"notes.db\"])). Then open() opens it, and create() makes a new one. Sqlite.in_memory() gives a connection that keeps everything in memory."
+  | "SqliteConnection" -> "Open a file with Sqlite(path = ...).open(), make a new one with Sqlite(path = ...).create(), or keep everything in memory with Sqlite.in_memory()."
+  | "SqliteTransaction" -> "A connection gives one to the function of its transaction, with connection.transaction(within = ..., with = ...)."
   | "PostgreSqlTransaction" -> "A connection gives one to the function of its transaction, with connection.transaction(within = ..., with = ...)."
   | "SqlChange" -> "A table gives one, like books.insert(row = ...). To write it as a text, use SqlChange.from_text(sql = \"...\", values = [...])."
   | "WebSocket" -> "It is given to the handler of HttpResponse.websocket(...) or of WebSocketRequest(...).open(...)."
@@ -7643,36 +7650,42 @@ let cut_at_slashes (parts : text_part list) : text_part list list =
 (* "/books/new" as a UrlPath to write, from its segments. *)
 let written_path segments = if segments = [] then "UrlPath.root()" else sprintf "UrlPath(segments = [%s])" (String.concat ", " segments)
 
-(* The UrlPath that these segments were meant to be, as it is written: each one cut at its "/", and
-   without %XX. None when that is not sure. [is_text] tells the values that are a String. *)
-let meant_path ~is_text (items : expr list) : string option =
-  let exception Unsure in
+exception Unsure
+
+(* What these segments were meant to be, as they are written: each one cut at its "/", and None where
+   there is nothing between two. [plain] gives the text meant by one of the code. Raises Unsure when this is not
+   sure. [is_text] tells the values that are a String. *)
+let cut_segments ~is_text ~plain (items : expr list) : string option list =
   let plain text =
-    let text = if has_percent_code text then match url_decode text false with Some text -> text | None -> raise Unsure else text in
+    let text = plain text in
     if quoted text = None || String.contains text '/' then raise Unsure else text
   in
   let value (it : interp) = String.concat "." (it.var :: it.fields) in
   let segment = function
-    | [ Interp it ] when is_text it -> value it
-    | parts -> (
-        match String.concat "" (List.map (function Lit text -> plain text | Interp it -> sprintf "${%s}" (value it)) parts) with
-        | "." | ".." -> raise Unsure
-        | text -> sprintf "\"%s\"" text)
+    | [] -> None
+    | [ Interp it ] when is_text it -> Some (value it)
+    | parts -> Some (sprintf "\"%s\"" (String.concat "" (List.map (function Lit text -> plain text | Interp it -> sprintf "${%s}" (value it)) parts)))
   in
-  let last = List.length items - 1 in
-  let of_item i (item : expr) =
+  let of_item (item : expr) =
     match item.desc with
-    | Text parts ->
-        let pieces = cut_at_slashes parts in
-        let ends j = i = last && j = List.length pieces - 1 in
-        List.concat (List.mapi (fun j piece -> if piece <> [] then [ segment piece ] else if ends j then [ "\"\"" ] else []) pieces)
-    | Var _ | Field _ | Method (_, _, []) -> [ written_value item ]
+    | Text parts -> List.map segment (cut_at_slashes parts)
+    | Var _ | Field _ | Method (_, _, []) -> [ Some (written_value item) ]
     | _ -> raise Unsure
   in
-  match List.concat (List.mapi of_item items) with
-  | [ "\"\"" ] -> Some (written_path [])
-  | segments -> Some (written_path segments)
+  List.concat_map of_item items
+
+(* The UrlPath that these segments were meant to be, without %XX. None when that is not sure. *)
+let meant_path ~is_text (items : expr list) : string option =
+  let plain text = if has_percent_code text then match url_decode text false with Some text -> text | None -> raise Unsure else text in
+  match cut_segments ~is_text ~plain items with
   | exception Unsure -> None
+  | segments when List.exists (fun s -> s = Some "\".\"" || s = Some "\"..\"") segments -> None
+  | segments -> (
+      (* An empty text stays at the end, for a path that ends with "/". *)
+      let last = List.length segments - 1 in
+      match List.concat (List.mapi (fun i s -> match s with Some s -> [ s ] | None -> if i = last then [ "\"\"" ] else []) segments) with
+      | [ "\"\"" ] -> Some (written_path [])
+      | segments -> Some (written_path segments))
 
 let no_segment = "The path \"/\" has no segment. Write UrlPath.root()"
 
@@ -7775,6 +7788,61 @@ let path_of_text ?(is_start = false) ~is_text (e : expr) =
        | Some path -> sprintf "%s What comes after a \"?\" or a \"#\" is not in the path of a URL. Without it, write %s" start path
        | None -> sprintf "%s %s" start like)
   | _ -> sprintf "%s %s" start like
+
+(* ---------- The segments of a Path ----------
+
+   Path(segments = ...) is made like a UrlPath, but the name of a file cannot hold a "/", so it can
+   fail. What is written in the code is checked here. A value only known while the program runs is the
+   name of a file or a folder, so it is not ".." either, and never leads out of the folder that the code
+   says: segments_written tells them apart. *)
+
+(* The Path that these segments were meant to be, as it is written. None when that is not sure. *)
+let meant_file_path ?(absolute = false) ~is_text (items : expr list) : string option =
+  match cut_segments ~is_text ~plain:Fun.id items with
+  | exception Unsure -> None
+  | segments -> (
+      let absolute = absolute || match segments with None :: _ :: _ -> true | _ -> false in
+      match List.filter_map Fun.id segments with
+      | [] -> if absolute then Some "Path.root()" else None
+      | segments -> Some (sprintf "Path%s(segments = [%s])" (if absolute then ".absolute" else "") (String.concat ", " segments)))
+
+(* How to write the Path that a text was meant to be. *)
+let path_to_write ~is_text (e : expr) =
+  match e.desc with
+  | Text parts -> (
+      let whole = List.for_all (function Lit _ -> true | Interp _ -> false) parts in
+      match meant_file_path ~is_text [ e ] with
+      | Some path -> path ^ if whole then "" else ", which gives a Result."
+      | None -> "one with its segments, like Path(segments = [\"src\", \"main.vex\"])")
+  | _ -> sprintf "%s.to_path(), which gives a Result." (written_value e)
+
+(* A segment written in the code, also around a value. *)
+let check_file_segment ~slash ~empty (item : expr) =
+  match item.desc with
+  | Text parts ->
+      let pieces = cut_at_slashes parts in
+      if List.length pieces > 1 then fail item.pos Invalid_value ~about:(sections "Path") ("A segment is what is between two \"/\", so it has none. " ^ slash);
+      if pieces = [ [] ] then fail item.pos Invalid_value ~about:(sections "Path") empty
+  | _ -> ()
+
+let check_file_segments ~absolute ~is_text (e : expr) =
+  match e.desc with
+  | Empty_set _ | List_lit [] ->
+      fail e.pos Invalid_value ~about:(sections "Path")
+        (if absolute then "This path has no segment. Write the path \"/\" as Path.root()"
+         else "This path has no segment. Write where the file or the folder is, like Path(segments = [\"src\", \"main.vex\"])")
+  | List_lit items ->
+      let meant start = match meant_file_path ~absolute ~is_text items with Some path -> sprintf "%s, as %s" start path | None -> start ^ "." in
+      List.iter (check_file_segment ~slash:(meant "Write each one apart") ~empty:(meant "This path has nothing between two \"/\". Write it without the empty text")) items
+  | _ -> ()
+
+(* The text of each segment that is written in the code, and None for the others. *)
+let texts_written (segments : Typed.expr) =
+  match segments.desc with
+  | Typed.List_lit items -> List.map (fun (item : Typed.expr) -> match item.desc with Typed.Text parts -> written_text parts | _ -> None) items
+  | _ -> []
+
+let segments_written segments = String.concat "" (List.map (function Some _ -> "1" | None -> "0") (texts_written segments))
 
 (* What the number of a port can be. *)
 let port_wrong n = sprintf "%Ld is not a port. A port is from 1 to 65535." n
@@ -8101,24 +8169,22 @@ and infer_desc ctx env e : Typed.desc * ty =
                 | T_string -> sprintf "To get the UTF-8 bytes of a text, write %s.to_bytes()" shown
                 | T_bytes -> sprintf "%s is already Bytes, so use it directly." shown
                 | t -> sprintf "This is %s." (a_ty t))))
-  (* A path written in the code, checked now, so it cannot fail: Path(value = "src/main.vex"). *)
-  | Call ("Path", args) -> (
-      let v = (named_args ~about:(sections "Path") e.pos "Path" [ "value" ] args) "value" in
+  (* How 0.3 made one, from a whole text. *)
+  | Call ("Path", [ { arg_name = "value"; value = v; _ } ]) ->
       only_written v;
-      match v.desc with
-      | Text ([] | [ Lit _ ]) ->
-          let text = match v.desc with Text [ Lit t ] -> t | _ -> "" in
-          if not (path_valid text) then fail v.pos Invalid_value ~about:(sections "Path") (path_refusal text);
-          (Typed.Make ("Path", as_written args [ ("value", typed v.pos T_string (Typed.Text [ Typed.Lit text ])) ]), T_path)
-      | _ ->
-          let shown = match v.desc with Var x -> x | _ -> "value" in
-          fail v.pos Not_written_in_code ~about:(sections "Path")
-            (sprintf "Path(value = ...) takes a text written in the code, like Path(value = \"src/main.vex\").\n%s"
-               (match (infer ctx env v).ty with
-                | T_string -> sprintf "For a text known only when the program runs, write %s.to_path(), which gives a Result." shown
-                | T_list T_string -> sprintf "For parts known only when the program runs, write %s.to_path(), which gives a Result." shown
-                | T_path -> sprintf "%s is already a Path, so use it directly." shown
-                | t -> sprintf "This is %s." (a_ty t))))
+      let shown = written_value v in
+      fail e.pos Wrong_construction ~about:(sections "Path")
+        (match (infer ctx env v).ty with
+         | T_list T_string -> sprintf "A Path is made from its segments, so write Path(segments = %s)" shown
+         | T_path -> sprintf "%s is already a Path, so use it directly." shown
+         | T_string -> (
+             let write = path_to_write ~is_text:(shows_text ctx env) v in
+             match v.desc with
+             | Text _ -> "A Path is made from its segments, so write " ^ write
+             | _ -> sprintf "A Path is made from its segments. For a whole path that is known only when the program runs, write %s" write)
+         | t -> sprintf "%s This is %s." (how_made ctx.unions "Path") (a_ty t))
+  | Call ("Path", args) -> path_made ctx env e ~absolute:false args
+  | Construct ("Path", _) -> fail e.pos Wrong_construction ~about:(sections "Path") ("A Path checks its segments, so it is not built with { }. " ^ how_made ctx.unions "Path")
   (* A file or a folder, named by its path. Nothing is read: making one never fails. *)
   | Call ((("File" | "Directory") as n), args) -> (
       let v = (named_args ~about:(sections n) e.pos n [ "path" ] args) "path" in
@@ -8127,8 +8193,7 @@ and infer_desc ctx env e : Typed.desc * ty =
       | T_path -> (Typed.Make (n, as_written args [ ("path", path) ]), if n = "File" then T_file else T_directory)
       | T_string ->
           fail v.pos Type_mismatch ~about:(sections "Path")
-            (sprintf "%s(path = ...) takes a Path, not a String. Write the path in the code with Path(value = \"...\"),\n\
-                      or make one from a text with .to_path(), which gives a Result." n)
+            (sprintf "%s(path = ...) takes a Path, not a String. Texts are never converted, so write %s" n (path_to_write ~is_text:(shows_text ctx env) v))
       | T_async _ -> never_awaited v.pos
       | t -> fail v.pos Type_mismatch ~about:(sections "Path") (sprintf "%s(path = ...) takes a Path, but this is %s." n (a_ty t)))
   (* A number and its unit. Like a constructor's new, one written in the code is checked here
@@ -8484,6 +8549,8 @@ and infer_desc ctx env e : Typed.desc * ty =
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.types n ->
       fail e.pos Called_on_value (through_its_type n)
   | Static ("UrlPath", "root", args) -> built_in ctx env e "UrlPath" "root" [] args t_url_path
+  | Static ("Sqlite", (("open" | "create") as m), [ { arg_name = "path"; value; _ } ]) when Hashtbl.mem ctx.unions.types "Sqlite" ->
+      fail e.pos Called_on_type ~about:(sections ~f:m "Sqlite") (sprintf "%s is a function of Sqlite values. Say where the file is first, as Sqlite(path = %s).%s()" m (written_value value) m)
   | Static (n, "new", _) when Hashtbl.mem ctx.unions.enums n -> fail e.pos Wrong_construction ~about:(sections n) (Option.get (no_new ctx.unions n))
   | Static (n, m, _) when (Hashtbl.mem ctx.unions.types n || Hashtbl.mem ctx.unions.enums n) && not (is_upper m.[0]) ->
       unless_broken n m;
@@ -8669,9 +8736,11 @@ and infer_desc ctx env e : Typed.desc * ty =
      from 0 to 255. *)
   | Static ("Bytes", "from_integers", args) ->
       built_in1 ctx env e "Bytes" "from_integers" ("integers", T_list T_integer) args (T_result (T_bytes, T_error "ConversionError"))
-  (* A path from its parts: ["tests", "a.txt"] is tests/a.txt. *)
-  | Static ("Path", "from_parts", args) ->
-      built_in1 ctx env e "Path" "from_parts" ("parts", T_list T_string) args (T_result (T_path, T_error "InvalidPathError"))
+  | Static ("Path", "absolute", args) -> path_made ctx env e ~absolute:true args
+  | Static ("Path", "root", args) -> built_in ctx env e "Path" "root" [] args T_path
+  (* How 0.3 made one from a list. *)
+  | Static ("Path", "from_parts", [ { value = parts; _ } ]) ->
+      fail e.pos Unknown_function ~about:(sections "Path") (sprintf "Path has no function \"from_parts\". A Path is made from its segments, so write Path(segments = %s)" (written_value parts))
   | Static ((("Path" | "File" | "Directory" | "LineReader" | "Line" | "FileWriter" | "InputReader" | "InputLine") as n), m, _) ->
       let t =
         List.assoc n
@@ -8682,7 +8751,7 @@ and infer_desc ctx env e : Typed.desc * ty =
            (sprintf "%s is a function of %s values, so it is called on a value, like %s.%s(...)." m n (snake_of n) m)
          else fail e.pos Unknown_function ~about:(sections n)
            (match n with
-           | "Path" -> did_you_mean m (static_functions "Path") (sprintf "Path has no function \"%s\". It has Path.from_parts(parts = <List<String>>), or Path(value = \"src/main.vex\")." m)
+           | "Path" -> did_you_mean m (static_functions "Path") (sprintf "Path has no function \"%s\". It has Path.absolute(segments = <List<String>>), Path.root(), or Path(segments = [\"src\", \"main.vex\"])." m)
            | "LineReader" -> sprintf "LineReader has no function \"%s\". A LineReader comes from file.lines()." m
            | "Line" -> sprintf "Line has no function \"%s\". A Line comes from reader.next()." m
            | "FileWriter" -> sprintf "FileWriter has no function \"%s\". A FileWriter comes from file.writer()." m
@@ -8932,6 +9001,11 @@ and infer_desc ctx env e : Typed.desc * ty =
           if t = T_web_socket && m = "close" then check_close_args args;
           if t = T_http_request && m = "with_redirects" then check_redirects args;
           if t = T_tcp_connection then check_received args;
+          if t = T_path && m = "join" then
+            List.iter
+              (fun a ->
+                check_file_segment ~slash:"To add several, join each one." ~empty:"This segment is empty, so it adds nothing to the path. Write the name of a file or a folder." a.value)
+              args;
           let read =
             match value.desc with
             | Typed.Text parts when t = T_string && List.mem m text_readers -> (
@@ -9179,13 +9253,25 @@ and from_fields ctx env (e : expr) name args : Typed.desc * ty =
       let args, _, t = generic_call ctx env e None name ps [] fields (T_user (name, List.map (fun p -> T_param p) ps)) args in
       (Typed.Record (name, args), t)
 
-(* The types of queries, as a program makes them: see Columns. Only a table is built from its
-   fields, so no text of the program is ever taken for a part of a query. *)
+(* A Path from its segments, from "/" when it is absolute: see The segments of a Path. It cannot fail
+   when they are all written in the code. *)
+and path_made ctx env (e : expr) ~absolute args : Typed.desc * ty =
+  let about = if absolute then sections ~f:"absolute" "Path" else sections "Path" in
+  let check_written a = if a.arg_name = "segments" then check_file_segments ~absolute ~is_text:(shows_text ctx env) a.value in
+  List.iter (fun a -> if a.value.desc = List_lit [] then check_written a) args;
+  let given = check_args ~about ctx env e (if absolute then "Path.absolute" else "Path") [ ("segments", T_list T_string) ] args in
+  List.iter check_written args;
+  let known = match given with [ a ] -> texts_written a.value | _ -> [] in
+  ( (if absolute then Typed.Static ("Path", "absolute", given) else Typed.Make ("Path", given)),
+    if known <> [] && not (List.mem None known) then T_path else T_result (T_path, T_error "InvalidPathError") )
+
+(* The types of queries, as a program makes them: see Columns. Only a table and a Sqlite, which
+   says where a file is, are built from their fields, so no text of the program is ever taken for a part of a query. *)
 and sql_made ctx env (e : expr) name args : Typed.desc * ty =
   let u = ctx.unions in
   if name = "PostgreSqlConnection" then postgresql_made ctx env e args
   else begin
-  if name <> "SqlTable" then fail e.pos Wrong_construction ~about:(sections name) (sprintf "%s is not built from fields. %s" name (how_made u name));
+  if name <> "SqlTable" && name <> "Sqlite" then fail e.pos Wrong_construction ~about:(sections name) (sprintf "%s is not built from fields. %s" name (how_made u name));
   let made, t = from_fields ctx env e name args in
   (match t with
    | T_user (_, [ table ]) when not (mentions "..." table) -> Result.iter_error (fail e.pos Not_in_sql) (columns_of u "a table" table)
@@ -9426,7 +9512,7 @@ and sql_method ctx env (e : expr) callee (value : Typed.expr) m args : Typed.des
           in
           let names = String.concat ", " (List.map (fun (_, _, name) -> sql_quoted name) written) in
           call found (given @ [ { Typed.arg_name = "columns"; value = text names }; { arg_name = "to_values"; value = to_values } ])
-      | ("PostgreSqlConnection" | "PostgreSqlTransaction" | "Sqlite" | "SqliteTransaction"), "query", [] ->
+      | ("PostgreSqlConnection" | "PostgreSqlTransaction" | "SqliteConnection" | "SqliteTransaction"), "query", [] ->
           let own = List.filter (fun (p, _) -> p = "query" || p = "within") f.params in
           let given, found, _ = generic_call ctx env e (Some f.decl) callee f.type_params known own f.ret args in
           (match List.assoc (List.hd f.type_params) found with
@@ -9690,6 +9776,8 @@ and check (ctx : ctx) env (e : expr) (expected : ty) : Typed.expr =
                    (Option.value ~default:"..." (quoted (match e.desc with Text [ Lit text ] -> text | _ -> "")))
              | Text _ -> "Expected Url, but this is a String.\n" ^ url_with_values
              | _ -> sprintf "Expected Url, but this is a String. %s.to_url() reads it, or gives an error." (written_value e))
+      | T_string, T_path ->
+          fail e.pos Type_mismatch ~about:(sections "Path") ("Expected Path, but this is a String. Texts are never converted, so write " ^ path_to_write ~is_text:(shows_text ctx env) e)
       | T_string, _ when expected = t_url_path -> fail e.pos Type_mismatch ~about:(sections_of expected) (path_of_text ~is_text:(shows_text ctx env) e)
       | T_integer, T_enum "Month" ->
           fail e.pos Type_mismatch ~about:(sections_of expected)
@@ -10403,12 +10491,9 @@ and list_method ?(chosen = false) ctx env e callee item m args : Typed.arg list 
             (sprintf "Only a List<Entry<K, V>> becomes a Map, but this is a List<%s>. Make entries first, with map, like\n\
                       \    items.map(with = function (item: %s): Entry<K, V> { return Entry(key = ..., value = ...) })"
                (show_ty t) (show_ty t)))
-  (* A path from its parts: ["tests", "a.txt"].to_path() is tests/a.txt. *)
-  | "to_path" -> (
-      let (_ : string -> expr) = arg [] args in
-      match item with
-      | T_string -> ([], T_result (T_path, T_error "InvalidPathError"))
-      | t -> fail e.pos Type_mismatch ~about:(sections ~f:m "List") (sprintf "Only a List<String> becomes a Path, but this is a List<%s>." (show_ty t)))
+  (* How 0.3 made a path from a list. *)
+  | "to_path" when item = T_string ->
+      fail e.pos Unknown_function ~about:(sections "Path") (sprintf "A List has no function \"to_path\". A Path is made from its segments, so write Path(segments = %s)" (match e.desc with Method (items, _, _) -> written_value items | _ -> "..."))
   | "join" -> (
       let joined = one "separator" T_string T_string in
       match item with
@@ -16014,7 +16099,7 @@ let builtin_method rv m av =
       if String.is_valid_utf_8 a && not (String.contains a '\000') then V_ok (V_string a)
       else V_error (V_builtin_error "ConversionError")
   | V_path a, "join" -> (
-      match path_join a (text_arg av "part") with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError"))
+      match path_join ~written:false a (text_arg av "segment") with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError"))
   | V_path a, "equals" -> V_bool (match lookup av "value" with V_path b -> String.equal a b | _ -> wrong_value "value")
   | V_path a, "to_string" -> V_string a
   | (V_file a | V_directory a), "path" -> V_path a
@@ -18651,6 +18736,7 @@ and gen_make fn e name args =
       sprintf "({ %s *%s = vex_alloc(sizeof(%s)); *%s = %s; vex_hide(%s, sizeof(%s)); %s(%s){ %s }; })" ct b ct b (gen fn a.value) b ct
         (hiding fn.out t (sprintf "(*%s)" b)) (c_type (ty_of fn e)) b
   (* A path, a file and a folder are each the path's text. *)
+  | "Path", [ { value = { ty = T_list _; _ } as segments; _ } ] -> gen_path fn e ~absolute:false segments
   | ("Path" | "File" | "Directory"), [ a ] -> gen fn a.value
   (* A quantity written in the code was checked while compiling: the value itself. *)
   | (("Duration" | "FileSize") as n), args ->
@@ -18703,6 +18789,18 @@ and gen_record fn e name args =
    then passed in parameter order. [first] holds what comes before them (a receiver).
    With [borrow], the function only borrows its texts: a variable is passed as it is, and
    any other text is released after the call, with [after]. *)
+(* A path from its segments: its text, when they are all written in the code. *)
+and gen_path fn (e : expr) ~absolute (segments : expr) =
+  let prefix = if absolute then "/" else "" in
+  if is_result (ty_of fn e) then begin
+    let l = fresh fn and r = fresh fn in
+    sprintf "({ vex_List_String %s = %s; __auto_type %s = vex_path_of_segments(%s.length, (const char **)%s.items, \"%s\", \"%s\"); %s%s; })" l (gen fn segments) r l l
+      (segments_written segments) prefix
+      (release fn (T_list T_string) l)
+      r
+  end
+  else gen fn { segments with desc = Text [ Lit (prefix ^ String.concat "/" (List.map Option.get (texts_written segments))) ]; ty = T_string }
+
 and gen_call fn ?(borrow = false) ?(after = "") cname first (params : (string * ty) list) args =
   let type_of = found_in params in
   let temps =
@@ -18798,10 +18896,8 @@ and gen_static fn e n m args =
   | "Tls", "trusting", [ a ] ->
       let text = fresh fn and r = fresh fn in
       sprintf "({ const char *%s = %s; __auto_type %s = vex_Tls_trusting(%s); %s%s; })" text (gen fn a.value) r text (release fn T_string text) r
-  | "Path", "from_parts", [ a ] ->
-      let l = fresh fn and r = fresh fn in
-      sprintf "({ vex_List_String %s = %s; __auto_type %s = vex_path_from_parts(%s.length, (const char **)%s.items); %s%s; })" l
-        (gen fn a.value) r l l (release fn (T_list T_string) l) r
+  | "Path", "absolute", [ a ] -> gen_path fn e ~absolute:true a.value
+  | "Path", "root", [] -> "VEX_TEXT(\"/\")"
   | "UrlPath", "root", [] -> sprintf "((%s){ VEX_TEXT(\"/\") })" (c_type t_url_path)
   | "Bytes", "from_integers", [ a ] ->
       let l = fresh fn and r = fresh fn in
@@ -18938,6 +19034,8 @@ and gen_method fn e receiver m args =
         [ (sprintf "%s %s = %s; " (c_type websocket_request) r (gen fn receiver), r) ]
         [ ("within", T_duration); ("handler", handler) ] args
   | rt, m, args ->
+      (* A segment written in the code can be "..". *)
+      let c_name = match (rt, m, args) with T_path, "join", [ { value = { desc = Text parts; _ }; _ } ] when written_text parts <> None -> "join_written" | _ -> m in
       let ((_, x) as first) = gen_receiver fn receiver in
       let _, _, params, _ = List.find (fun (r, name, _, _) -> r = rt && name = m) (methods @ library_methods) in
       let first, after =
@@ -18945,7 +19043,7 @@ and gen_method fn e receiver m args =
         | Var x when counted fn.out rt -> (("", var_c fn x), "")
         | _ -> (first, if counted fn.out rt then release fn rt x else "")
       in
-      gen_call fn ~borrow:true ~after (sprintf "vex_%s_%s" (mangle rt) m) [ first ] params args
+      gen_call fn ~borrow:true ~after (sprintf "vex_%s_%s" (mangle rt) c_name) [ first ] params args
 
 (* ---------- Sets, maps and lists ---------- *)
 
@@ -19148,7 +19246,6 @@ and gen_list_method fn e receiver m args =
       sprintf "({ %s%s%s %s = { 0 }; %s %s; })" pre setup (c_type rt) r
         (loop (sprintf "if (%s) { %s.value = %s; break; }" (call (given [ at i ])) r (boxed fn item (at i))))
         r
-  | "to_path" -> sprintf "%svex_path_from_parts(%s.length, (const char **)%s.items)" pre l l
   | "join" ->
       let r = fresh fn in
       sprintf "({ %sconst char *%s = vex_join(%s.length, (const char **)%s.items, %s); vex_release_text(%s); %s; })" pre r l l
@@ -23529,10 +23626,14 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | V_quantity (n, value, unit) -> if f = "value" then V_int value else V_enum (n ^ "Unit", unit)
     | _ -> failwith ("no record for the field " ^ f)
   in
-  let path_from a n =
-    let parts = List.map (function V_string s -> s | _ -> failwith "a path's part") (Items.to_list a n) in
-    build_text "/" parts;
-    match path_of_parts parts with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError")
+  (* A path from its segments: a Result, unless they are all written in the code. *)
+  let path_from ~absolute (e : expr) (given : expr) value =
+    let segments = match value with V_list (items, n) -> List.map (function V_string s -> s | _ -> failwith "a path's segment") (Items.to_list items n) | _ -> failwith "a path's segments" in
+    build_text "/" segments;
+    match path_of_segments ~absolute ~written:(segments_written given) segments with
+    | Some p when e.ty = T_path -> V_path p
+    | Some p -> V_ok (V_path p)
+    | None -> V_error (V_builtin_error "InvalidPathError")
   in
   (* The name of the type a value really is, for a match on types and for dispatch. *)
   let type_name = function
@@ -23874,7 +23975,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         let v = eval env x in
         let av = args_of env args in
         if m = "equals" then V_bool (same v (lookup av "value")) else call_method (type_name v) m v av
-    | Static (n, m, args) -> static env n m args
+    | Static (n, m, args) -> static env e n m args
     | Record (name, args) -> record name (args_of env args)
     | List_lit items -> list_of (eval env) items
     | Lambda l -> V_lambda (l, env)
@@ -24013,7 +24114,13 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "Test" -> ( match arg "name" with V_string n -> V_test (n, arg "run") | _ -> failwith "Test")
     | "Entry" -> V_record ("Entry", [ ("key", arg "key"); ("value", arg "value") ])
     | "Secret" -> V_secret (arg "value")
-    | "Path" -> ( match arg "value" with V_string p -> V_path p | _ -> failwith "Path")
+    | "Path" -> (
+        match (av, e.desc) with
+        | [ (_, V_string p) ], _ -> V_path p
+        | [ (_, segments) ], Make (_, [ given ]) ->
+            read (size segments);
+            path_from ~absolute:false e given.value segments
+        | _ -> failwith "Path")
     | "File" -> ( match arg "path" with V_path p -> V_file p | _ -> failwith "File")
     | "Directory" -> ( match arg "path" with V_path p -> V_directory p | _ -> failwith "Directory")
     | "Duration" | "FileSize" -> make_quantity name av ~checked:(not (is_result e.ty))
@@ -24194,6 +24301,9 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         match sqlite_file_opened path ~creates:(arg "creates" = V_bool true) with
         | Ok link -> V_ok (V_sqlite_file { q_link = link; q_turn = 0 })
         | Error name -> V_error (V_builtin_error name))
+    (* "..", when it is written in the code. *)
+    | V_path path when m = "join" && (match e.desc with Method (_, _, [ { value = { desc = Text parts; _ }; _ } ]) -> written_text parts <> None | _ -> false) -> (
+        match path_join ~written:true path (text_arg av "segment") with Some p -> V_ok (V_path p) | None -> V_error (V_builtin_error "InvalidPathError"))
     | V_int _ | V_float _ | V_decimal _ | V_bool _ | V_string _ | V_symbol _ | V_bytes _ | V_path _ | V_line _ | V_input_line _ -> builtin_method rv m av
     | (V_list _ | V_map _ | V_set _ | V_quantity _ | V_instant _ | V_secret _) when m = "equals" -> V_bool (same rv (arg "value"))
     | V_secret held -> held
@@ -24361,7 +24471,7 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         V_nothing
     | _ -> failwith (sprintf "the built-in function %s" m)
   (* The functions of built-in types themselves. *)
-  and static env n m args =
+  and static env (e : expr) n m args =
     match (n, m, args) with
     | "Stop", "on_signal", [] -> V_stop { fired = false; on_signal = true; servers = [] }
     | ("Random" | "Clock"), _, _ when checking -> stop (Changing (n ^ "." ^ m))
@@ -24409,6 +24519,11 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
     | "Input", "lines", [] -> V_input_reader { state = Unread }
     (* The time of the computer, in whole microseconds. *)
     | "UrlPath", "root", [] -> v_url_path []
+    | "Path", "root", [] -> V_path "/"
+    | "Path", "absolute", [ a ] ->
+        let segments = eval env a.value in
+        read (size segments);
+        path_from ~absolute:true e a.value segments
     | "Clock", "now", [] -> V_instant (Int64.of_float (Unix.gettimeofday () *. 1e6))
     | "Clock", "stopwatch", [] -> V_stopwatch (steady_now ())
     | "Tls", "system", [] -> V_tls None
@@ -24425,13 +24540,12 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         let within = total_of (eval env a.value) in
         Effect.perform (Wait (Time (limit_end within)));
         V_nothing
-    | ("Symbol" | "Bytes" | "Path"), _, [ a ] -> (
+    | ("Symbol" | "Bytes"), _, [ a ] -> (
         let items, count = match eval env a.value with V_list (items, n) -> (items, n) | _ -> failwith m in
         read count;
         build ~each:80 count;
         match n with
         | "Bytes" -> bytes_of_integers items count
-        | "Path" -> path_from items count
         | _ -> (
             let code = function V_int n when n >= 0L && n <= 0x10FFFFL -> Int64.to_int n | _ -> -1 in
             match symbol_of_codes (List.map code (Items.to_list items count)) with Some r -> V_ok (V_symbol r) | None -> error "ConversionError"))
@@ -24597,7 +24711,6 @@ let interpreter ?limits (c : checked) ~(print : string -> unit) : interpreter =
         !found
     | "append" -> V_list (Items.append items n (arg "value"), n + 1)
     | "join" -> V_string (join (text_arg av "separator") (List.map (function V_string x -> x | _ -> failwith "join") (Items.to_list items n)))
-    | "to_path" -> path_from items n
     | "sum" ->
         let step total item =
           match (total, item) with

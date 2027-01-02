@@ -23,6 +23,7 @@ from vex import SqlQuery
 from vex import SqlTable
 from vex import SqlValue
 from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteExecuteError
 from vex import SqliteQueryError
 from vex import String
@@ -99,7 +100,7 @@ function (isbn: Isbn) to_sql(): String {
 }
 
 type Trial {
-    database: Sqlite
+    database: SqliteConnection
     within: Duration
     loans: SqlTable<Loan>
 }

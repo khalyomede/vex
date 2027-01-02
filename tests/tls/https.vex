@@ -326,7 +326,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await site.answer(request = request)
 })
 
-variable text: String = match await File(path = Path(value = "web.pem")).content() {
+variable text: String = match await File(path = Path(segments = ["web.pem"])).content() {
     Result.Ok(value: String) -> value
     Result.Error(error: FileContentError) -> error.message()
 }

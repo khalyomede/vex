@@ -44,8 +44,8 @@ async function (listing: Listing) run(): Result<Nothing, OutputError> {
     try await listing.show(recursive = Boolean.True)
 
     // A folder named by a link to it
-    try await Listing(folder = Directory(path = Path(value = "shortcut"))).show(recursive = Boolean.True)
-    try await Listing(folder = Directory(path = Path(value = "data/inner/back"))).show(recursive = Boolean.False)
+    try await Listing(folder = Directory(path = Path(segments = ["shortcut"]))).show(recursive = Boolean.True)
+    try await Listing(folder = Directory(path = Path(segments = ["data", "inner", "back"]))).show(recursive = Boolean.False)
 
     // A link to a file, and links that lead nowhere
     try await listing.check(name = "data/linked.txt")
@@ -55,7 +55,7 @@ async function (listing: Listing) run(): Result<Nothing, OutputError> {
     return Result.Ok
 }
 
-return match await Listing(folder = Directory(path = Path(value = "data"))).run() {
+return match await Listing(folder = Directory(path = Path(segments = ["data"]))).run() {
     Result.Ok -> 0
     Result.Error -> 1
 }

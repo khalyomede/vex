@@ -245,6 +245,11 @@ All of 2026-12-29. [Their spec](spec/0034-secret.md) has the rules.
 - **Only `\n` ends a line**, and a `\r` is kept (2026-12-20).
 - **`Directory.delete` only deletes an empty folder**, and links to folders are not followed (2026-12-25).
 - **Making a `Path` checks its form**, never the disk.
+- **A `Path` is made from its segments**, `Path(segments = ["src", "main.vex"])`, like a [`UrlPath`](#http) (2027-01-02), in [its spec](spec/0088-path-from-segments.md). A name that a user chose could lead anywhere in a text: `"uploads/${name}".to_path()` accepts `uploads/../../etc/passwd`. In a list, each value stays one name. The costs are known: a long path is longer to write, and programs written for 0.3 have to change. Replaced: a whole text, `Path(value = "src/main.vex")`, and the two functions that took a list, `Path.from_parts` and `to_path()`. Refused:
+  - the name `parts`, which those functions and `join` had: both kinds of path are made the same way, so one word says it;
+  - keeping `Path(value = ...)` too, since there would be two ways to write each path. `text.to_path()` stays, to read a setting or an argument.
+- **A segment known only while running is the name of a file or a folder** (2027-01-02): with a `/`, or when it is empty, `.` or `..`, this is an `InvalidPathError`. `..` written in the code is fine, since a review sees it. So `Path(...)` gives a `Result` when a value is inside, unlike a `UrlPath`: a URL can write a `/` as `%2F`, and a file name cannot.
+- **A path that starts from `/` is `Path.absolute(segments = [...])`**, and `/` alone `Path.root()` (2027-01-02). Refused: a list that starts with an empty text, which nobody would guess.
 - **The playground has a folder in memory**, emptied at each run.
 
 ## JSON
@@ -349,7 +354,7 @@ How they work is in the [README](README.md#urls), and why in [their spec](spec/0
 - **The path of a URL is a type, `UrlPath(segments = ["books", id])`** (2026-12-31), in [its spec](spec/0077-url-path.md): in a `Url`, in `with_path`, in `request.path()` and in `open_to_every_site`. So a wrong path no longer compiles, and a server lets in what its handler sees. The costs are known: comparing a path is longer, and servers written for 0.3 have to change. Replaced: a text that starts with `/`, like `path = Maybe.Some(value = "/books")`. Refused:
   - `Path`: it is for files, and accepts `../../books` or `/payments?id=42`;
   - one text, `UrlPath(value = "/books")`, where a missing `/` or a `//` is one more mistake to look for;
-  - the name `parts`: a URL has segments, and a `Path` of files has parts;
+  - the name `parts`, which a `Path` of files had then: a URL has segments. A `Path` [has segments too](#files-and-folders) since 2027-01-02;
   - keeping `request.path()` a `String`.
 - **Making a `UrlPath` never fails** (2026-12-31). A `/` in a value is written `%2F`, as `with_path` does. A `/` in a text written in the code does not compile, since it is a mistake there: the message gives the right list. Refused: a `Result`, with an error to handle for each path with an id.
 - **The path `/` is `UrlPath.root()`** (2026-12-31), and an empty list written in the code does not compile. In `open_to_every_site`, it opens the whole server, so a review must see it.
@@ -493,16 +498,19 @@ All of 2026-12-29. [Its spec](spec/0009-postgresql.md) has the rules.
 
 ## SQLite
 
-All of 2026-12-29. [Its spec](spec/0010-sqlite.md) has the rules.
+All of 2026-12-29, unless another date is given. [Its spec](spec/0010-sqlite.md) has the rules.
 
 - **The SQLite of the system**, for compiled programs and for `vexc`, like OpenSSL. Refused: SQLite inside `vexc`. Every program would have the same version, with nothing to install, but compiling it takes much longer than a usual program.
 - **SQLite 3.39 or newer**, since `is_not` writes `is distinct from`, which came with it. Refused: another text for the older ones, since a query has the same text everywhere.
+- **`Sqlite(path = ...)` says where, and `open()` gives a `SqliteConnection`** (2027-01-02), in [its spec](spec/0089-sqlite-connection.md), like a `Tcp` and its `TcpConnection`. Replaced: `Sqlite.open(path = ...)`, which gave a `Sqlite`, the only thing opened that way. Refused:
+  - a function given to the connection, like `Sqlite(path = ...).connect(with = ...)`, which closes the file at its end. The file already closes after its last use, so nothing can be forgotten. The function could also give its connection back, so every query would need an error for one that is closed, and a server would run inside it, one level deeper for each database;
+  - `connect` as the only name, which does not say whether a missing file is made.
 - **`create` and `open` are two functions**, like those of a `File`. Refused: what SQLite does alone, which is to make an empty database when a name is misspelled.
 - **Dates are texts, in ISO 8601**, which its functions read. An `Instant` always has 6 digits after the seconds, so the order of the texts is the one of time. Refused: numbers, smaller, but nobody can read them in the file, and a number does not say what it counts.
 - **A `Decimal` that SQLite would round is an error**, and nothing is sent. Refused: rounding it without a word, and a text, which keeps every digit but sorts 10 before 9 and cannot be added.
 - **Each value is checked when it is read**, since a column of SQLite can hold anything. Refused: converting, like the text `12` into an `Integer`.
 - **The settings follow PostgreSQL where they change what a query finds**: `like` sees a difference between uppercase and lowercase letters, foreign keys are checked, and a name between `"` is never a text. The order of the texts still differs, and the documentation says so. Refused: an order of our own, which another program that opens the file would not have.
-- **One query at a time for each `Sqlite`**, on a thread apart, so the other tasks go on. Refused: several connections to the same file, since only one can write anyway, and a database in memory has only one.
+- **One query at a time for each `SqliteConnection`**, on a thread apart, so the other tasks go on. Refused: several connections to the same file, since only one can write anyway, and a database in memory has only one.
 - **`within` counts the wait**: for the other queries, and for another program that uses the file. This last one is a `SqliteBusyError`, apart from a `TimeoutError`, since trying again later can work.
 - **A `TimeoutError` means that nothing was changed**: the program waits until SQLite says that it undid the change. A change that ended just in time is a `Result.Ok`.
 - **A transaction starts with `begin immediate`**. Refused: what `begin` does alone, where two programs that both read, then write, can fail in the middle.

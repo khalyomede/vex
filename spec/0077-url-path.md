@@ -236,7 +236,7 @@ The three do the same. The playground has no network, but makes and reads paths.
 All of 2026-12-31.
 
 - **One text, `UrlPath(value = "/payments/return")`.** It is shorter, but a missing `/`, a `//`, a `?` or a `/` at the end are then mistakes to look for, and a value inside needs another function.
-- **The name `parts`**, which came first. A URL has segments, like in `with_path` today, and a [`Path`](../STANDARD_LIBRARY.md#path) of files has parts.
+- **The name `parts`**, which came first. A URL has segments, like in `with_path` today. A [`Path`](../STANDARD_LIBRARY.md#path) of files had parts then, and has segments too since [0088](0088-path-from-segments.md).
 - **Using `Path`**, which is for files, and accepts what is no path of a URL.
 - **A `Result` when a value holds a `/`**, like `Port`. `UrlPath(segments = ["books", id])` would have an error to handle each time, `AC/DC` could not be sent, and `request.path()` could give a path that `UrlPath(...)` refuses. An error for `.` and `..` was [refused for the same reason](../DECISIONS.md#http).
 - **Keeping `request.path()` a `String`**, so that handlers stay short and no released program changes. A wrong comparison would still compile, and `open_to_every_site` would not compare what the handler sees.

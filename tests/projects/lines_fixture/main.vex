@@ -35,7 +35,7 @@ async function (reading: Reading) print(): Result<Nothing, OutputError> {
     }
 }
 
-return match await Reading(reader = File(path = Path(value = "mixed.txt")).lines()).print() {
+return match await Reading(reader = File(path = Path(segments = ["mixed.txt"])).lines()).print() {
     Result.Ok -> 0
     Result.Error -> 1
 }

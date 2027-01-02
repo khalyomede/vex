@@ -88,6 +88,7 @@ The functions of every built-in type. The [README](README.md#documentation) says
 - [PostgreSqlConnection](#postgresqlconnection)
 - [PostgreSqlTransaction](#postgresqltransaction)
 - [Sqlite](#sqlite)
+- [SqliteConnection](#sqliteconnection)
 - [SqliteTransaction](#sqlitetransaction)
 - [SqlTransactionOutcome](#sqltransactionoutcome)
 - [SqlCommit](#sqlcommit)
@@ -4810,52 +4811,86 @@ variable sent: Result<Nothing, TimeoutError> = await to_inbox.send(value = "hell
 
 ## Path
 
-A Path says where a file or a folder is, like `src/main.vex`. [File](#file) and [Directory](#directory) take a Path, never a String, so a path is checked once, when it is made.
+A Path says where a file or a folder is, like `src/main.vex`. [File](#file), [Directory](#directory) and [Sqlite](#sqlite) take a Path, never a String, so a path is checked once, when it is made.
 
-A path written in the code is checked while compiling, like `Bytes(value = [...])`, so it cannot fail: it is not empty, and none of its parts is empty, so it has no `//` and does not end with `/` (except `/` alone, the root).
+It is made from its segments, what is between two `/`. When they are all written in the code, the path is checked while compiling, so it cannot fail: there is at least one segment, and none is empty or has a `/`.
 
 ```typescript
 from vex import Path
 
-variable ignored: Path = Path(value = "src/.gitignore")
+variable ignored: Path = Path(segments = ["src", ".gitignore"])
 ```
 
-A path known only while the program runs is made with [to_path](#to_path-string) on a String, [to_path](#to_path-list) on a list of parts, or [Path.from_parts](#from_parts-path), which give a Result. Whether a file or a folder is there is not checked then: only when a [File](#file) or a [Directory](#directory) uses the path.
-
-A relative path, like `notes.txt`, starts from the folder the program runs from (its working directory). `.` and `..` are parts like the others: they are given to the system as they are.
-
-A Path goes inside `"${...}"`.
-
-- [from_parts (Path)](#from_parts-path)
-- [to_path (String)](#to_path-string)
-- [to_path (List)](#to_path-list)
-- [join (Path)](#join-path)
-- [equals (Path)](#equals-path)
-- [to_string (Path)](#to_string-path)
-
-### from_parts (Path)
-
-Makes a path from its parts, called on the type itself. It fails with an `InvalidPathError` when there is no part, or when a part is empty or holds a `/`.
-
-<!-- skip -->
-```typescript
-function Path.from_parts(parts: List<String>): Result<Path, InvalidPathError>
-```
+With a segment known only while the program runs, it gives a Result. Such a value is the name of a file or a folder: an `InvalidPathError` says that it has a `/`, or is empty, `.` or `..`. So a name that a user chose never leads out of the folder that your code says.
 
 ```typescript
 from vex import InvalidPathError
 from vex import Path
 from vex import Result
+from vex import String
 
-// Result.Ok(value = Path(value = "tests/examples/booleans.expected"))
-variable expected: Result<Path, InvalidPathError> = Path.from_parts(parts = ["tests", "examples", "booleans.expected"])
+variable name: String = "ada"
+
+// Result.Ok(value = Path(segments = ["photos", "ada.png"]))
+variable photo: Result<Path, InvalidPathError> = Path(segments = ["photos", "${name}.png"])
+```
+
+Whether a file or a folder is there is not checked then: only when a [File](#file) or a [Directory](#directory) uses the path.
+
+This path starts from the folder the program runs from (its working directory). [Path.absolute](#absolute-path) makes one that starts from `/`. `.` and `..` can be written in the code, like in `Path(segments = ["..", "shared"])`: they are given to the system as they are.
+
+A Path goes inside `"${...}"`.
+
+> [!WARNING]
+> A link inside a folder can lead out of it, and a Path does not know it.
+
+- [absolute (Path)](#absolute-path)
+- [root (Path)](#root-path)
+- [to_path (String)](#to_path-string)
+- [join (Path)](#join-path)
+- [equals (Path)](#equals-path)
+- [to_string (Path)](#to_string-path)
+
+### absolute (Path)
+
+Makes a path that starts from `/`, called on the type itself. Its segments follow the rules of `Path(segments = ...)`: it gives a Path when they are all written in the code, and a Result otherwise.
+
+<!-- skip -->
+```typescript
+function Path.absolute(segments: List<String>): Path
+```
+
+```typescript
+from vex import Path
+
+// /etc/hosts
+variable hosts: Path = Path.absolute(segments = ["etc", "hosts"])
+```
+
+[Back to Path](#path)
+
+### root (Path)
+
+Gives the path `/`, which has no segment.
+
+<!-- skip -->
+```typescript
+function Path.root(): Path
+```
+
+```typescript
+from vex import Path
+from vex import String
+
+// "/"
+variable text: String = Path.root().to_string()
 ```
 
 [Back to Path](#path)
 
 ### to_path (String)
 
-Makes a path from a text. It fails with an `InvalidPathError` when the text is empty, has an empty part, like `a//b`, or ends with `/`.
+Makes a path from a whole text, like a setting. It fails with an `InvalidPathError` when the text is empty, has an empty segment, like `a//b`, or ends with `/`. One written in the code gives the path itself.
 
 <!-- skip -->
 ```typescript
@@ -4868,44 +4903,29 @@ from vex import Path
 from vex import Result
 from vex import String
 
-variable name: String = "invoices"
+variable setting: String = "/var/log/invoices"
 
-// Result.Ok(value = Path(value = "invoices/2026.csv"))
-variable invoices: Result<Path, InvalidPathError> = "${name}/2026.csv".to_path()
+// Result.Ok(value = Path.absolute(segments = ["var", "log", "invoices"]))
+variable logs: Result<Path, InvalidPathError> = setting.to_path()
+
+variable wrong: String = "logs//invoices"
 
 // Result.Error(value = InvalidPathError())
-variable doubled: Result<Path, InvalidPathError> = "${name}//2026.csv".to_path()
+variable doubled: Result<Path, InvalidPathError> = wrong.to_path()
 ```
 
-[Back to Path](#path)
-
-### to_path (List)
-
-Makes a path from a list of parts, like [Path.from_parts](#from_parts-path). Only a `List<String>` has it.
-
-<!-- skip -->
-```typescript
-function (parts: List<String>) to_path(): Result<Path, InvalidPathError>
-```
-
-```typescript
-from vex import InvalidPathError
-from vex import Path
-from vex import Result
-
-// Result.Ok(value = Path(value = "tests/examples/booleans.expected"))
-variable expected: Result<Path, InvalidPathError> = ["tests", "examples", "booleans.expected"].to_path()
-```
+> [!WARNING]
+> The text can lead anywhere, with a `/` or a `..`. Never put a value that you do not trust inside it: give it as a segment, like `Path(segments = ["photos", name])`.
 
 [Back to Path](#path)
 
 ### join (Path)
 
-Gives the path with one more part at its end. It fails with an `InvalidPathError` when the part is empty or holds a `/`: to add several parts, join each one.
+Gives the path with one more segment at its end. It fails with an `InvalidPathError` when the segment is a value that is empty, has a `/`, or is `.` or `..`. To add several segments, join each one.
 
 <!-- skip -->
 ```typescript
-function (path: Path) join(part: String): Result<Path, InvalidPathError>
+function (path: Path) join(segment: String): Result<Path, InvalidPathError>
 ```
 
 ```typescript
@@ -4913,10 +4933,10 @@ from vex import InvalidPathError
 from vex import Path
 from vex import Result
 
-variable folder: Path = Path(value = "invoices")
+variable folder: Path = Path(segments = ["invoices"])
 
-// Result.Ok(value = Path(value = "invoices/2026.csv"))
-variable invoice: Result<Path, InvalidPathError> = folder.join(part = "2026.csv")
+// Result.Ok(value = Path(segments = ["invoices", "2026.csv"]))
+variable invoice: Result<Path, InvalidPathError> = folder.join(segment = "2026.csv")
 ```
 
 [Back to Path](#path)
@@ -4935,7 +4955,7 @@ from vex import Boolean
 from vex import Path
 
 // Boolean.True
-variable same: Boolean = Path(value = "src/main.vex").equals(value = Path(value = "src/main.vex"))
+variable same: Boolean = Path(segments = ["src", "main.vex"]).equals(value = Path(segments = ["src", "main.vex"]))
 ```
 
 [Back to Path](#path)
@@ -4954,14 +4974,14 @@ from vex import Path
 from vex import String
 
 // "src/main.vex"
-variable text: String = Path(value = "src/main.vex").to_string()
+variable text: String = Path(segments = ["src", "main.vex"]).to_string()
 ```
 
 [Back to Path](#path)
 
 ## File
 
-A File names a file by its [Path](#path): `File(path = Path(value = "notes.txt"))`. Making one reads nothing, so it never fails: each function says what it does with the file, when it is called.
+A File names a file by its [Path](#path): `File(path = Path(segments = ["notes.txt"]))`. Making one reads nothing, so it never fails: each function says what it does with the file, when it is called.
 
 Each function reading or changing the disk is async: it is called with `await`, like [Output.log](#log-output). Each one that can fail gives a Result whose error is a union of only what can happen to it, like `FileContentError` for [content](#content-file), so a match lists every case and no more. See [File and folder errors](README.md#file-and-folder-errors).
 
@@ -4975,7 +4995,7 @@ from vex import Path
 from vex import Result
 from vex import String
 
-variable notes: File = File(path = Path(value = "notes.txt"))
+variable notes: File = File(path = Path(segments = ["notes.txt"]))
 
 variable text: String = match await notes.content() {
   Result.Ok(content: String) -> content
@@ -5020,8 +5040,8 @@ function (file: File) path(): Path
 from vex import File
 from vex import Path
 
-// Path(value = "notes.txt")
-variable path: Path = File(path = Path(value = "notes.txt")).path()
+// Path(segments = ["notes.txt"])
+variable path: Path = File(path = Path(segments = ["notes.txt"])).path()
 ```
 
 [Back to File](#file)
@@ -5044,7 +5064,7 @@ from vex import Path
 from vex import Result
 from vex import String
 
-variable notes: Result<String, FileContentError> = await File(path = Path(value = "notes.txt")).content()
+variable notes: Result<String, FileContentError> = await File(path = Path(segments = ["notes.txt"])).content()
 ```
 
 [Back to File](#file)
@@ -5067,7 +5087,7 @@ from vex import FileReadError
 from vex import Path
 from vex import Result
 
-variable logo: Result<Bytes, FileReadError> = await File(path = Path(value = "logo.png")).bytes()
+variable logo: Result<Bytes, FileReadError> = await File(path = Path(segments = ["logo.png"])).bytes()
 ```
 
 [Back to File](#file)
@@ -5090,7 +5110,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable created: Result<Nothing, FileCreateError> = await File(path = Path(value = "notes.txt")).create(content = "Buy bread.")
+variable created: Result<Nothing, FileCreateError> = await File(path = Path(segments = ["notes.txt"])).create(content = "Buy bread.")
 ```
 
 [Back to File](#file)
@@ -5156,7 +5176,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable saved: Result<Nothing, FileWriteError> = await File(path = Path(value = "notes.txt")).overwrite(content = "Buy milk.")
+variable saved: Result<Nothing, FileWriteError> = await File(path = Path(segments = ["notes.txt"])).overwrite(content = "Buy milk.")
 ```
 
 [Back to File](#file)
@@ -5178,7 +5198,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable saved: Result<Nothing, FileWriteError> = await File(path = Path(value = "data.bin")).overwrite_from_bytes(bytes = Bytes(value = [255, 0, 128]))
+variable saved: Result<Nothing, FileWriteError> = await File(path = Path(segments = ["data.bin"])).overwrite_from_bytes(bytes = Bytes(value = [255, 0, 128]))
 ```
 
 [Back to File](#file)
@@ -5199,7 +5219,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable logged: Result<Nothing, FileWriteError> = await File(path = Path(value = "app.log")).append(content = "Started.")
+variable logged: Result<Nothing, FileWriteError> = await File(path = Path(segments = ["app.log"])).append(content = "Started.")
 ```
 
 [Back to File](#file)
@@ -5221,7 +5241,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable added: Result<Nothing, FileWriteError> = await File(path = Path(value = "data.bin")).append_bytes(bytes = Bytes(value = [255, 0, 128]))
+variable added: Result<Nothing, FileWriteError> = await File(path = Path(segments = ["data.bin"])).append_bytes(bytes = Bytes(value = [255, 0, 128]))
 ```
 
 [Back to File](#file)
@@ -5242,7 +5262,7 @@ from vex import Boolean
 from vex import File
 from vex import Path
 
-variable configured: Boolean = await File(path = Path(value = "config.json")).exists()
+variable configured: Boolean = await File(path = Path(segments = ["config.json"])).exists()
 ```
 
 [Back to File](#file)
@@ -5265,7 +5285,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable backup: Result<Nothing, FileCopyError> = await File(path = Path(value = "notes.txt")).copy(to = File(path = Path(value = "notes.backup.txt")))
+variable backup: Result<Nothing, FileCopyError> = await File(path = Path(segments = ["notes.txt"])).copy(to = File(path = Path(segments = ["notes.backup.txt"])))
 ```
 
 [Back to File](#file)
@@ -5288,7 +5308,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable archived: Result<Nothing, FileMoveError> = await File(path = Path(value = "notes.txt")).move(to = File(path = Path(value = "archive/notes.txt")))
+variable archived: Result<Nothing, FileMoveError> = await File(path = Path(segments = ["notes.txt"])).move(to = File(path = Path(segments = ["archive", "notes.txt"])))
 ```
 
 [Back to File](#file)
@@ -5309,7 +5329,7 @@ from vex import FileSize
 from vex import Path
 from vex import Result
 
-variable size: Result<FileSize, FileReadError> = await File(path = Path(value = "video.mp4")).size()
+variable size: Result<FileSize, FileReadError> = await File(path = Path(segments = ["video.mp4"])).size()
 ```
 
 [Back to File](#file)
@@ -5332,7 +5352,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable deleted: Result<Nothing, FileDeleteError> = await File(path = Path(value = "notes.txt")).delete()
+variable deleted: Result<Nothing, FileDeleteError> = await File(path = Path(segments = ["notes.txt"])).delete()
 ```
 
 [Back to File](#file)
@@ -5351,7 +5371,7 @@ from vex import File
 from vex import LineReader
 from vex import Path
 
-variable reader: LineReader = File(path = Path(value = "access.log")).lines()
+variable reader: LineReader = File(path = Path(segments = ["access.log"])).lines()
 ```
 
 [Back to File](#file)
@@ -5374,14 +5394,14 @@ from vex import FileWriter
 from vex import Path
 from vex import Result
 
-variable log: Result<FileWriter, FileOpenError> = await File(path = Path(value = "app.log")).writer()
+variable log: Result<FileWriter, FileOpenError> = await File(path = Path(segments = ["app.log"])).writer()
 ```
 
 [Back to File](#file)
 
 ## Directory
 
-A Directory names a folder by its [Path](#path): `Directory(path = Path(value = "invoices"))`. Like a [File](#file), making one never fails, and each function reading or changing the disk is called with `await`.
+A Directory names a folder by its [Path](#path): `Directory(path = Path(segments = ["invoices"]))`. Like a [File](#file), making one never fails, and each function reading or changing the disk is called with `await`.
 
 - [path (Directory)](#path-directory)
 - [files (Directory)](#files-directory)
@@ -5427,7 +5447,7 @@ from vex import List
 from vex import Path
 from vex import Result
 
-variable invoices: Result<List<File>, DirectoryReadError> = await Directory(path = Path(value = "invoices")).files(recursive = Boolean.False)
+variable invoices: Result<List<File>, DirectoryReadError> = await Directory(path = Path(segments = ["invoices"])).files(recursive = Boolean.False)
 ```
 
 [Back to Directory](#directory)
@@ -5462,7 +5482,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable created: Result<Nothing, DirectoryCreateError> = await Directory(path = Path(value = "invoices/2026")).create(parents = Boolean.True)
+variable created: Result<Nothing, DirectoryCreateError> = await Directory(path = Path(segments = ["invoices", "2026"])).create(parents = Boolean.True)
 ```
 
 [Back to Directory](#directory)
@@ -5539,7 +5559,7 @@ from vex import Result
 from vex import String
 
 // "1.2 MB" for 1234567 bytes
-variable shown: String = match await File(path = Path(value = "video.mp4")).size() {
+variable shown: String = match await File(path = Path(segments = ["video.mp4"])).size() {
   Result.Ok(size: FileSize) -> size.to_string()
   Result.Error -> "unknown size"
 }
@@ -5591,7 +5611,7 @@ async function (counting: Counting) count(total: Integer): Result<Integer, Count
   }
 }
 
-return match await Counting(reader = File(path = Path(value = "access.log")).lines()).count(total = 0) {
+return match await Counting(reader = File(path = Path(segments = ["access.log"])).lines()).count(total = 0) {
   Result.Ok(total: Integer) -> match await Output.log(message = "${total} lines") {
     Result.Ok -> 0
     Result.Error -> 1
@@ -5678,7 +5698,7 @@ union LogError {
 }
 
 async function (name: String) log(): Result<Nothing, LogError> {
-  variable writer: FileWriter = try await File(path = Path(value = "app.log")).writer()
+  variable writer: FileWriter = try await File(path = Path(segments = ["app.log"])).writer()
 
   try await writer.append_line(line = "Started.")
 
@@ -5720,7 +5740,7 @@ union RecordError {
 
 // Adds what each sensor measured.
 async function (name: String) record(): Result<Nothing, RecordError> {
-  variable writer: FileWriter = try await File(path = Path(value = "measures.bin")).writer()
+  variable writer: FileWriter = try await File(path = Path(segments = ["measures.bin"])).writer()
 
   try await writer.append_bytes(bytes = Bytes(value = [0, 18]))
 
@@ -8608,37 +8628,44 @@ async function (transaction: PostgreSqlTransaction) execute<Table>(change: SqlCh
 
 ## Sqlite
 
-A SQLite database, in a file or in memory. See [SQLite](README.md#sqlite).
+Where a SQLite database is, by the [Path](#path) of its file. Making one does nothing, like making a [File](#file): [open](#open-sqlite) and [create](#create-sqlite) give the [SqliteConnection](#sqliteconnection) that runs the queries. See [SQLite](README.md#sqlite).
+
+```typescript
+from vex import Path
+from vex import Result
+from vex import Sqlite
+from vex import SqliteConnection
+from vex import SqliteOpenError
+
+variable database: Sqlite = Sqlite(path = Path(segments = ["notes.db"]))
+variable opened: Result<SqliteConnection, SqliteOpenError> = await database.open()
+```
 
 - [create (Sqlite)](#create-sqlite)
 - [open (Sqlite)](#open-sqlite)
 - [in_memory (Sqlite)](#in_memory-sqlite)
-- [query (Sqlite)](#query-sqlite)
-- [execute (Sqlite)](#execute-sqlite)
-- [transaction (Sqlite)](#transaction-sqlite)
-- [commit_all (Sqlite)](#commit_all-sqlite)
 
 > [!NOTE]
-> A Sqlite cannot be compared, and has no text and no JSON form. Its fields cannot be read.
+> A Sqlite has no text and no JSON form. Its field cannot be read.
 
 ### create (Sqlite)
 
-Makes a new file, with an empty database. It fails when the file exists.
+Makes the file, with an empty database, and opens it. It fails when the file exists.
 
 <!-- skip -->
 ```typescript
-async function Sqlite.create(path: Path): Result<Sqlite, SqliteOpenError>
+async function (database: Sqlite) create(): Result<SqliteConnection, SqliteOpenError>
 ```
 
 [Back to Sqlite](#sqlite)
 
 ### open (Sqlite)
 
-Opens the database of a file. It fails when the file does not exist.
+Opens the file. It fails when it does not exist, so a misspelled name never makes an empty database.
 
 <!-- skip -->
 ```typescript
-async function Sqlite.open(path: Path): Result<Sqlite, SqliteOpenError>
+async function (database: Sqlite) open(): Result<SqliteConnection, SqliteOpenError>
 ```
 
 This opens a file, or makes it the first time:
@@ -8649,31 +8676,32 @@ from vex import File
 from vex import Path
 from vex import Result
 from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteOpenError
 
 type Storage {
   path: Path
 }
 
-async function (storage: Storage) database(): Result<Sqlite, SqliteOpenError> {
+async function (storage: Storage) connection(): Result<SqliteConnection, SqliteOpenError> {
   return match await File(path = storage.path).exists() {
-    Boolean.True -> await Sqlite.open(path = storage.path)
-    Boolean.False -> await Sqlite.create(path = storage.path)
+    Boolean.True -> await Sqlite(path = storage.path).open()
+    Boolean.False -> await Sqlite(path = storage.path).create()
   }
 }
 ```
 
-An empty file is an empty database.
+An empty file is an empty database. Opening it twice gives two connections, which wait for each other like two programs.
 
 [Back to Sqlite](#sqlite)
 
 ### in_memory (Sqlite)
 
-Gives a new database that writes nothing on the disk. Each call gives another one.
+Gives a connection to a new database that writes nothing on the disk, called on the type itself. Each call gives another one.
 
 <!-- skip -->
 ```typescript
-function Sqlite.in_memory(): Sqlite
+function Sqlite.in_memory(): SqliteConnection
 ```
 
 It suits a [test](README.md#testing): each one gets a database of its own.
@@ -8689,22 +8717,23 @@ from vex import Nothing
 from vex import Result
 from vex import SqlChange
 from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteExecuteError
 from vex import Test
 
 type Shelf {
-  database: Sqlite
+  connection: SqliteConnection
 }
 
 async function (shelf: Shelf) prepare(): Result<Integer, SqliteExecuteError> {
   variable change: SqlChange<Nothing> = SqlChange.from_text(sql = "create table books (title text not null)", values = [])
 
-  return await shelf.database.execute(change = change, within = Duration(value = 1, unit = DurationUnit.Seconds))
+  return await shelf.connection.execute(change = change, within = Duration(value = 1, unit = DurationUnit.Seconds))
 }
 
 variable tests: List<Test> = [
   Test(name = "a new shelf", run = async function (): Result<Nothing, AssertionError> {
-    return match await Shelf(database = Sqlite.in_memory()).prepare() {
+    return match await Shelf(connection = Sqlite.in_memory()).prepare() {
       Result.Ok(changed: Integer) -> Assert.equal(actual = changed, expected = 0)
       Result.Error(error: SqliteExecuteError) -> Assert.fail(message = error.message())
     }
@@ -8716,71 +8745,85 @@ return await Test.run(tests = tests)
 
 [Back to Sqlite](#sqlite)
 
-### query (Sqlite)
+[Back to Standard library](#standard-library)
+
+## SqliteConnection
+
+An open SQLite database, in a file or in memory, given by [open](#open-sqlite), [create](#create-sqlite) or [Sqlite.in_memory](#in_memory-sqlite). It can go anywhere, like in a field or to a spawned task, and its file closes after its last use: nothing to close by hand. See [SQLite](README.md#sqlite).
+
+- [query (SqliteConnection)](#query-sqliteconnection)
+- [execute (SqliteConnection)](#execute-sqliteconnection)
+- [transaction (SqliteConnection)](#transaction-sqliteconnection)
+- [commit_all (SqliteConnection)](#commit_all-sqliteconnection)
+
+> [!NOTE]
+> A SqliteConnection cannot be compared, and has no text and no JSON form. Its fields cannot be read.
+
+### query (SqliteConnection)
 
 Runs a [query](#sqlquery), and gives its rows. The type of the rows is the one of the query.
 
 <!-- skip -->
 ```typescript
-async function (database: Sqlite) query<Row>(query: SqlQuery<Row>, within: Duration): Result<List<Row>, SqliteQueryError>
+async function (connection: SqliteConnection) query<Row>(query: SqlQuery<Row>, within: Duration): Result<List<Row>, SqliteQueryError>
 ```
 
-[Back to Sqlite](#sqlite)
+[Back to SqliteConnection](#sqliteconnection)
 
-### execute (Sqlite)
+### execute (SqliteConnection)
 
 Makes a [change](#sqlchange), and gives how many rows were inserted, updated or deleted. This is `0` for a change that is not about rows, like `create table`.
 
 <!-- skip -->
 ```typescript
-async function (database: Sqlite) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, SqliteExecuteError>
+async function (connection: SqliteConnection) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, SqliteExecuteError>
 ```
 
 A text holds one query: with several, it is an error, and none runs.
 
-[Back to Sqlite](#sqlite)
+[Back to SqliteConnection](#sqliteconnection)
 
-### transaction (Sqlite)
+### transaction (SqliteConnection)
 
 Runs a [transaction](README.md#transactions-in-sqlite). The function given ends with a `SqlCommit` or a `SqlRollback`, and `transaction` gives it back.
 
 <!-- skip -->
 ```typescript
-async function (database: Sqlite) transaction<Committed, RolledBack>(within: Duration, with: async function (transaction: SqliteTransaction): Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError>): Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError>
+async function (connection: SqliteConnection) transaction<Committed, RolledBack>(within: Duration, with: async function (transaction: SqliteTransaction): Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError>): Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError>
 ```
 
 There is an example in [Transactions](README.md#transactions), which is written the same way for PostgreSQL.
 
-[Back to Sqlite](#sqlite)
+[Back to SqliteConnection](#sqliteconnection)
 
-### commit_all (Sqlite)
+### commit_all (SqliteConnection)
 
 Runs a [transaction](README.md#transactions-in-sqlite) that commits when the function given ends with a `Result.Ok`, and gives its value. An error of the database undoes everything.
 
 <!-- skip -->
 ```typescript
-async function (database: Sqlite) commit_all<T>(within: Duration, with: async function (transaction: SqliteTransaction): Result<T, SqliteTransactionError>): Result<T, SqliteTransactionError>
+async function (connection: SqliteConnection) commit_all<T>(within: Duration, with: async function (transaction: SqliteTransaction): Result<T, SqliteTransactionError>): Result<T, SqliteTransactionError>
 ```
 
 There is an example in [Transactions in SQLite](README.md#transactions-in-sqlite).
 
-[Back to Sqlite](#sqlite)
+[Back to SqliteConnection](#sqliteconnection)
 
 [Back to Standard library](#standard-library)
 
 ## SqliteTransaction
 
-What the function given to [transaction](#transaction-sqlite) or [commit_all](#commit_all-sqlite) runs its queries on. See [Transactions in SQLite](README.md#transactions-in-sqlite).
+What the function given to [transaction](#transaction-sqliteconnection) or [commit_all](#commit_all-sqliteconnection) runs its queries on. See [Transactions in SQLite](README.md#transactions-in-sqlite).
 
 - [query (SqliteTransaction)](#query-sqlitetransaction)
 - [execute (SqliteTransaction)](#execute-sqlitetransaction)
 
 > [!NOTE]
-> A SqliteTransaction is only made by a Sqlite. It cannot be compared, and has no text and no JSON form.
+> A SqliteTransaction is only made by a SqliteConnection. It cannot be compared, and has no text and no JSON form.
 
 ### query (SqliteTransaction)
 
-Like [query](#query-sqlite) on the database, inside the transaction. Any error ends the transaction.
+Like [query](#query-sqliteconnection) on the connection, inside the transaction. Any error ends the transaction.
 
 <!-- skip -->
 ```typescript
@@ -8791,7 +8834,7 @@ async function (transaction: SqliteTransaction) query<Row>(query: SqlQuery<Row>,
 
 ### execute (SqliteTransaction)
 
-Like [execute](#execute-sqlite) on the database, inside the transaction. Any error ends the transaction.
+Like [execute](#execute-sqliteconnection) on the connection, inside the transaction. Any error ends the transaction.
 
 <!-- skip -->
 ```typescript

@@ -102,7 +102,7 @@ variable f1: Person = Person.unknwon()
 await Output.lgo(message = "a")
 
 variable f2: Boolean = Random.bolean()
-variable f3: Path = Path.from_part(parts = ["a"])
+variable f3: Path = Path.absolut(segments = ["a"])
 
 Assert.equals(actual = 1, expected = 1)
 await Outptu.log(message = "a")

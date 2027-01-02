@@ -98,7 +98,7 @@ async function Login.all(authority: Tls): Result<Nothing, OutputError> {
     return Result.Ok
 }
 
-variable written: String = match await File(path = Path(value = "authority.pem")).content() {
+variable written: String = match await File(path = Path(segments = ["authority.pem"])).content() {
     Result.Ok(text: String) -> text
     Result.Error -> ""
 }

@@ -1,9 +1,30 @@
 platform console
 
+from vex import InvalidPathError
+from vex import List
 from vex import Path
+from vex import Result
+from vex import String
 
-variable doubled: Path = Path(value = "src//main.vex")
-variable trailing: Path = Path(value = "src/")
-variable empty: Path = Path(value = "")
+variable name: String = "ada"
+variable slash: Path = Path(segments = ["src/main.vex"])
+variable from_root: Path = Path(segments = ["/etc/hosts"])
+variable trailing: Path = Path(segments = ["src", "main/"])
+variable around: Result<Path, InvalidPathError> = Path(segments = ["work", "photos/${name}.png"])
+variable beside: Result<Path, InvalidPathError> = Path(segments = ["a/b", name])
+variable doubled: Path = Path(segments = ["src", "", "main.vex"])
+variable starts_empty: Path = Path(segments = ["", "etc"])
+variable only_empty: Path = Path(segments = [""])
+variable only_slash: Path = Path(segments = ["/"])
+variable none: Path = Path(segments = [])
+variable none_typed: Path = Path(segments = List<String>())
+variable absolute: Path = Path.absolute(segments = ["etc/hosts"])
+variable absolute_none: Path = Path.absolute(segments = [])
+variable joined: Result<Path, InvalidPathError> = Path.root().join(segment = "etc/hosts")
+variable joined_empty: Result<Path, InvalidPathError> = Path.root().join(segment = "")
+variable joined_around: Result<Path, InvalidPathError> = Path.root().join(segment = "etc/${name}")
+variable in_braces: Path = Path { segments = ["src"] }
+variable one_text: Path = Path(segments = "src")
+variable not_checked: Path = Path(segments = ["work", name])
 
 return 0

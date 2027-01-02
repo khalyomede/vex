@@ -14,7 +14,6 @@ names.|
   length() -> Integer | length()
   map(with: function (item: String): ...) -> List<...> | map(with = $1)
   to_json() -> String | to_json()
-  to_path() -> Result<Path, InvalidPathError> | to_path()
   to_set() -> Result<Set<String>, DuplicateValueError> | to_set()
   unique() -> List<String> | unique()
 == after a value of the program: its fields, then its functions
@@ -50,6 +49,10 @@ variable shown: String = books.|
 == after this type itself
 variable home: UrlPath = UrlPath.|
   root() -> UrlPath | root()
+== the functions of the type Path
+variable where: Path = Path.|
+  absolute(segments: List<String>) -> Result<Path, InvalidPathError> | absolute(segments = $1)
+  root() -> Path | root()
 == after Result, where the type is known
 return Result.|
   Ok(value: Integer) | Ok(value = $1)

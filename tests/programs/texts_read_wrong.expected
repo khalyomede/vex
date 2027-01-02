@@ -124,12 +124,12 @@ documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#t
 
 texts_read_wrong.vex:39:22
 error: invalid_value
-message: "a//b" is not a valid path. A path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+message: "a//b" is not a valid path. A path is not empty, and none of its segments is empty, so it has no "//" and does not end with "/".
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 texts_read_wrong.vex:40:22
 error: invalid_value
-message: "" is not a valid path. A path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+message: "" is not a valid path. A path is not empty, and none of its segments is empty, so it has no "//" and does not end with "/".
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 texts_read_wrong.vex:41:25

@@ -8,7 +8,7 @@ from vex import Nothing
 from vex import Path
 from vex import Result
 
-variable file: File = File(path = Path(value = "photo.bin"))
+variable file: File = File(path = Path(segments = ["photo.bin"]))
 variable pixels: Bytes = Bytes(value = [255, 216])
 variable text: Result<Nothing, FileCreateError> = await file.create_from_bytes(bytes = "a text")
 variable bytes: Result<Nothing, FileCreateError> = await file.create(content = pixels)

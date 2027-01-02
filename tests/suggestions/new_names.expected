@@ -14,7 +14,7 @@ type Pa| {
 Maybe.Some(va|) -> Nothing
   (nothing)
 == a value that must be written in the code
-variable path: Path = Path(value = |)
+variable symbol: Symbol = Symbol(value = |)
   (nothing)
 == a number
 variable size: Integer = 1|

@@ -4,11 +4,17 @@ from vex import Directory
 from vex import File
 from vex import Integer
 from vex import Path
+from vex import String
 
+variable name: String = "ada"
 variable file: File = File(path = "notes.txt")
+variable deep: File = File(path = "/var/log/today.txt")
+variable with_value: File = File(path = "work/${name}")
+variable from_value: File = File(path = name)
 variable folder: Directory = Directory(path = 12)
-variable named: File = File(name = Path(value = "notes.txt"))
+variable named: File = File(name = Path(segments = ["notes.txt"]))
 variable size: Integer = File.size()
-variable joined: Path = Path.join(part = "a")
+variable joined: Path = Path.join(segment = "a")
+variable text: Path = "src/main.vex"
 
 return 0

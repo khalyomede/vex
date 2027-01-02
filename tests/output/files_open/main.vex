@@ -20,7 +20,7 @@ union NoteError {
 // Prints and reads while a file is open: the file only gets its own lines, even when the
 // output and the input are closed.
 async function (line: String) note(): Result<Nothing, NoteError> {
-    variable file: File = File(path = Path(value = "notes.txt"))
+    variable file: File = File(path = Path(segments = ["notes.txt"]))
 
     try await file.overwrite(content = "")
 

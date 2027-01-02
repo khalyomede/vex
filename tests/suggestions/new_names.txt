@@ -35,7 +35,7 @@ match found {
 == a value that must be written in the code
 platform console
 
-variable path: Path = Path(value = |)
+variable symbol: Symbol = Symbol(value = |)
 == a number
 platform console
 

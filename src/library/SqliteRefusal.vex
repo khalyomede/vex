@@ -42,7 +42,7 @@ function (refusal: SqliteRefusal) to_error(outcome: String, late: String): Sqlit
 
     match code.equals(value = 5) {
         Boolean.True -> {
-            return SqliteBusyError(reason = "Another program, or another Sqlite of this one, used the file for ${limit}, so ${outcome}.")
+            return SqliteBusyError(reason = "Another program, or another connection of this one, used the file for ${limit}, so ${outcome}.")
         }
         Boolean.False -> Nothing
     }

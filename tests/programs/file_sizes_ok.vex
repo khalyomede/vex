@@ -43,7 +43,7 @@ function (count: Integer) letters(): Result<String, DivisionError> {
 
 // Writes a file of count bytes, then prints its size.
 async function (count: Integer) measure(): Result<Nothing, SizeError> {
-    variable file: File = File(path = Path(value = "size.txt"))
+    variable file: File = File(path = Path(segments = ["size.txt"]))
 
     try await file.create(content = try count.letters())
 

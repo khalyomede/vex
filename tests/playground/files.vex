@@ -54,7 +54,7 @@ async function (photo: Photo) write(): Result<Nothing, PhotoError> {
     return await photo.file.delete()
 }
 
-variable written: Result<Nothing, PhotoError> = await Photo(file = File(path = Path(value = "photo.bin"))).write()
+variable written: Result<Nothing, PhotoError> = await Photo(file = File(path = Path(segments = ["photo.bin"]))).write()
 
 return match written {
     Result.Ok -> 0

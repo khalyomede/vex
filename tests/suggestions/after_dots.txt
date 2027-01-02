@@ -43,6 +43,12 @@ platform console
 from vex import UrlPath
 
 variable home: UrlPath = UrlPath.|
+== the functions of the type Path
+platform console
+
+from vex import Path
+
+variable where: Path = Path.|
 == after Result, where the type is known
 platform console
 

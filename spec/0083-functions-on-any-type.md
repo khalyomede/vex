@@ -29,7 +29,7 @@ Each type was tried on 2027-01-02.
 | | Types |
 |---|---|
 | Accepted | `Integer`, `Float`, `Decimal`, `Symbol`, `String`, `Boolean`, every built-in enumerable, `FormFile`, `Tcp`, `WebSocketText`, `WebSocketBytes`, `WebSocketClose`, `WebSocketRequest` |
-| Refused | `HttpRequest`, `HttpResponse`, `HttpServer`, `Url`, `UrlPath`, `Port`, `Bytes`, `Path`, `File`, `Directory`, `Duration`, `FileSize`, `Date`, `Time`, `DateTime`, `Instant`, `Period`, `Tls`, `Stop`, `TcpConnection`, `WebSocket`, `Sqlite`, `PostgreSqlConnection` and others |
+| Refused | `HttpRequest`, `HttpResponse`, `HttpServer`, `Url`, `UrlPath`, `Port`, `Bytes`, `Path`, `File`, `Directory`, `Duration`, `FileSize`, `Date`, `Time`, `DateTime`, `Instant`, `Period`, `Tls`, `Stop`, `TcpConnection`, `WebSocket`, `Sqlite`, `SqliteConnection`, `PostgreSqlConnection` and others |
 | Refused, and generic | `List`, `Map`, `Set`, `Maybe`, `Result`, `Secret`, `Sender` |
 
 Nobody can guess this list: `Tcp` is accepted, and `Url` is not.

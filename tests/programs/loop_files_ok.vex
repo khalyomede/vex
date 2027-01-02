@@ -65,7 +65,7 @@ async function (log: Log) run(): Result<Nothing, LogError> {
     return await Output.log(message = "${count} bytes written")
 }
 
-return match await Log(file = File(path = Path(value = "log.txt"))).run() {
+return match await Log(file = File(path = Path(segments = ["log.txt"]))).run() {
     Result.Ok -> 0
     Result.Error -> 1
 }

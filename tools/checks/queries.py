@@ -22,8 +22,8 @@ POSTGRESQL = {
 SQLITE = {
     "tables": "sqlite_tables.sql",
     "drop": ["drop table if exists books", "drop table if exists loans", 'drop table if exists "order"'],
-    "imports": ["Sqlite", "SqliteExecuteError", "SqliteQueryError"],
-    "type": "Sqlite", "execute": "SqliteExecuteError", "query": "SqliteQueryError",
+    "imports": ["Sqlite", "SqliteConnection", "SqliteExecuteError", "SqliteQueryError"],
+    "type": "SqliteConnection", "execute": "SqliteExecuteError", "query": "SqliteQueryError",
     "made": "Sqlite.in_memory()",
 }
 

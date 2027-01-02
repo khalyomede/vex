@@ -13,6 +13,7 @@ from vex import Result
 from vex import SqlChange
 from vex import SqlQuery
 from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteExecuteError
 from vex import SqliteQueryError
 from vex import Stopwatch
@@ -24,7 +25,7 @@ type Number {
 }
 
 type Trial {
-    database: Sqlite
+    database: SqliteConnection
     long: Duration
     short: Duration
 }

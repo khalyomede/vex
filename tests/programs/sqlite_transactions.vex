@@ -24,6 +24,7 @@ from vex import SqlTransactionOutcome
 from vex import SqlUniqueError
 from vex import Sqlite
 from vex import SqliteBusyError
+from vex import SqliteConnection
 from vex import SqliteQueryError
 from vex import SqliteTransaction
 from vex import SqliteTransactionError
@@ -41,7 +42,7 @@ type Number {
 }
 
 type Trial {
-    database: Sqlite
+    database: SqliteConnection
     books: SqlTable<Book>
     long: Duration
     short: Duration

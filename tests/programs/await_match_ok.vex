@@ -242,8 +242,8 @@ await match label.text.is_empty() {
 }
 
 variable file: Result<String, FileContentError> = await match label.text.is_empty() {
-    Boolean.True -> File(path = Path(value = "one.txt")).content()
-    Boolean.False -> File(path = Path(value = "two.txt")).content()
+    Boolean.True -> File(path = Path(segments = ["one.txt"])).content()
+    Boolean.False -> File(path = Path(segments = ["two.txt"])).content()
 }
 
 variable logged: Result<Nothing, OutputError> = await match file {

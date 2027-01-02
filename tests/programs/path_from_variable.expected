@@ -1,20 +1,68 @@
-path_from_variable.vex:9:41
-error: not_written_in_code
-message: Path(value = ...) takes a text written in the code, like Path(value = "src/main.vex").
-For a text known only when the program runs, write name.to_path(), which gives a Result.
+path_from_variable.vex:12:26
+error: wrong_construction
+message: A Path is made from its segments, so write Path(segments = ["src", "main.vex"])
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
-path_from_variable.vex:10:42
-error: not_written_in_code
-message: Path(value = ...) takes a text written in the code, like Path(value = "src/main.vex").
-For parts known only when the program runs, write parts.to_path(), which gives a Result.
+path_from_variable.vex:13:27
+error: wrong_construction
+message: A Path is made from its segments, so write Path.absolute(segments = ["etc", "hosts"])
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
-path_from_variable.vex:11:30
+path_from_variable.vex:14:23
+error: wrong_construction
+message: A Path is made from its segments, so write Path.root()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:15:24
+error: wrong_construction
+message: A Path is made from its segments, so write one with its segments, like Path(segments = ["src", "main.vex"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:16:29
+error: wrong_construction
+message: A Path is made from its segments, so write Path(segments = ["work", name]), which gives a Result.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:17:28
+error: wrong_construction
+message: A Path is made from its segments. For a whole path that is known only when the program runs, write name.to_path(), which gives a Result.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:18:29
+error: wrong_construction
+message: A Path is made from its segments, so write Path(segments = parts)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:19:28
+error: wrong_construction
+message: written is already a Path, so use it directly.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:20:30
+error: wrong_construction
+message: Build one with its segments, Path(segments = ["src", "main.vex"]), or Path.absolute(segments = ["etc", "hosts"]) to start from "/". A text gives one too, with text.to_path(). This is an Integer.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:21:51
+error: unknown_function
+message: Path has no function "from_parts". A Path is made from its segments, so write Path(segments = parts)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:22:51
+error: unknown_function
+message: A List has no function "to_path". A Path is made from its segments, so write Path(segments = parts)
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_from_variable.vex:23:64
+error: unknown_argument
+message: "written.join" has no argument named "part". Its arguments are segment.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#join-path
+
+path_from_variable.vex:24:30
 error: type_mismatch
 message: Expected Path, but this is Result<Path, InvalidPathError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
-3 errors.
+13 errors.
 (does not compile)

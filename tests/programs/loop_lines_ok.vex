@@ -65,7 +65,7 @@ async function (counting: Counting) count(total: Integer): Result<Integer, LoopE
 }
 
 async function (name: String) run(): Result<Nothing, LoopError> {
-    variable log: File = File(path = Path(value = "log.txt"))
+    variable log: File = File(path = Path(segments = ["log.txt"]))
 
     try await log.create(content = "")
     try await Writing(writer = try await log.writer()).write(rounds = 3000)

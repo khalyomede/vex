@@ -116,7 +116,7 @@ function (page: Page) told(all: Everything): String {
     ].join(separator = " / ")
 }
 
-variable body: Bytes = match await File(path = Path(value = "data/sent.form")).bytes() {
+variable body: Bytes = match await File(path = Path(segments = ["data", "sent.form"])).bytes() {
     Result.Ok(body: Bytes) -> body
     Result.Error -> Bytes(value = [])
 }

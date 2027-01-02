@@ -16,6 +16,7 @@ from vex import Result
 from vex import SqlChange
 from vex import SqlTable
 from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteExecuteError
 from vex import SqliteOpenError
 from vex import SqliteQueryError
@@ -28,7 +29,7 @@ type Number {
 }
 
 type Trial {
-    database: Sqlite
+    database: SqliteConnection
     numbers: SqlTable<Number>
     within: Duration
 }
@@ -50,7 +51,7 @@ function (error: RowsError) message(): String {
     return "The rows are not the ones that were written, ${error.rounds} rounds before the end."
 }
 
-function (trial: Trial) opened(database: Sqlite): Trial {
+function (trial: Trial) opened(database: SqliteConnection): Trial {
     return Trial(database = database, numbers = trial.numbers, within = trial.within)
 }
 
@@ -98,7 +99,7 @@ async function (trial: Trial) opens(rounds: Integer): Result<Integer, TrialError
     }
 
     variable left: Integer = try rounds.minus(value = 1)
-    variable in_file: Sqlite = try await Sqlite.open(path = Path(value = "numbers.db"))
+    variable in_file: SqliteConnection = try await Sqlite(path = Path(segments = ["numbers.db"])).open()
     variable last: Integer = try await trial.opened(database = in_file).uses(rounds = 1, total = 0)
     variable in_memory: Trial = trial.opened(database = Sqlite.in_memory())
     variable created: Integer = try await in_memory.prepare()
@@ -109,10 +110,10 @@ async function (trial: Trial) opens(rounds: Integer): Result<Integer, TrialError
 async function (trial: Trial) run(): Result<Integer, TrialError> {
     variable created: Integer = try await trial.prepare()
     variable total: Integer = try await trial.uses(rounds = 1500, total = created)
-    variable file: Sqlite = try await Sqlite.create(path = Path(value = "numbers.db"))
+    variable file: SqliteConnection = try await Sqlite(path = Path(segments = ["numbers.db"])).create()
     variable prepared: Integer = try await trial.opened(database = file).prepare()
     variable opened: Integer = try await trial.opens(rounds = 300)
-    variable deleted: Nothing = try await File(path = Path(value = "numbers.db")).delete()
+    variable deleted: Nothing = try await File(path = Path(segments = ["numbers.db"])).delete()
 
     return Result.Ok(value = total)
 }

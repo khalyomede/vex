@@ -10,6 +10,7 @@ from vex import PostgreSqlTransaction
 from vex import Result
 from vex import SqlQuery
 from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteOpenError
 from vex import SqliteQueryError
 from vex import SqliteTransaction
@@ -27,12 +28,17 @@ type Odd {
 variable limit: Duration = Duration(value = 1, unit = DurationUnit.Seconds)
 variable query: SqlQuery<Word> = SqlQuery.from_text(sql = "select word from words", values = [])
 variable odd: SqlQuery<Odd> = SqlQuery.from_text(sql = "select words from words", values = [])
-variable good: Sqlite = Sqlite.in_memory()
-variable made: Sqlite = Sqlite(path = "words.db")
-variable with_text: Result<Sqlite, SqliteOpenError> = await Sqlite.open(path = "words.db")
-variable not_awaited: Result<Sqlite, SqliteOpenError> = Sqlite.open(path = Path(value = "words.db"))
-variable not_checked: Sqlite = await Sqlite.create(path = Path(value = "words.db"))
-variable no_function: Sqlite = Sqlite.memory()
+variable good: SqliteConnection = Sqlite.in_memory()
+variable words: Path = Path(segments = ["words.db"])
+variable with_text: Sqlite = Sqlite(path = "words.db")
+variable where: Sqlite = Sqlite(path = words)
+variable on_the_type: Result<SqliteConnection, SqliteOpenError> = await Sqlite.open(path = words)
+variable made: SqliteConnection = SqliteConnection(path = words)
+variable not_opened: Integer = await where.query(query = query, within = limit)
+variable where_field: Path = where.path
+variable not_awaited: Result<SqliteConnection, SqliteOpenError> = where.open()
+variable not_checked: SqliteConnection = await where.create()
+variable no_function: SqliteConnection = Sqlite.memory()
 variable file: String = good.file
 variable text: String = "${good}"
 variable json: String = good.to_json()
@@ -55,7 +61,7 @@ variable hidden: Integer = await good.commit_all(within = limit, with = async fu
     return Result.Ok(value = 1)
 })
 
-variable opened: Integer = Path(value = "words.db").open_sqlite(creates = Boolean.True)
+variable opened: Integer = words.open_sqlite(creates = Boolean.True)
 variable inner_file: SqliteFile = SqliteFile()
 
 return 0

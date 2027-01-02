@@ -18,7 +18,7 @@ from vex import String
 from vex import Task
 from vex import TimeoutError
 
-// Not importable. What one query of a Sqlite does, or one transaction, and how long it has.
+// Not importable. What one query of a SqliteConnection does, or one transaction, and how long it has.
 type SqliteClient {
     file: SqliteFile
     limit: SqlDeadline

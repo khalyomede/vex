@@ -8,16 +8,32 @@ empty: invalid
 a//b: invalid
 a/: invalid
 //: invalid
+above: ../shared/.
+kept: src/main.vex, /etc/hosts, /
+value: work/notes
+value in a text: work/notes.txt
+value alone: notes
+value with /: invalid
+value ..: invalid
+value .: invalid
+value .. in a text: invalid
+value empty: invalid
+value after ..: ../notes/./notes
 list: tests/examples/booleans.expected
-one part: notes.txt
-no part: invalid
-empty part: invalid
-part with /: invalid
-from_parts: a/b
-from_parts, none: invalid
+list with ..: invalid
+list empty: invalid
+list made there: tests/examples/booleans.expected/notes
+absolute: /etc/notes
+absolute, one: /notes
+absolute, value ..: invalid
+absolute, list: /tests/examples/booleans.expected
+absolute, list empty: invalid
 join: src/.gitignore/more
 join to the root: /etc
-join empty: invalid
-join with /: invalid
 join ..: src/.gitignore/..
+join value: src/.gitignore/notes
+join value ..: invalid
+join value with /: invalid
+join value empty: invalid
+text with ..: work/..
 exit 0

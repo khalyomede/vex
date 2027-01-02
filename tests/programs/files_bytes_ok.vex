@@ -87,9 +87,9 @@ function (photo: Photo) numbers(count: Integer, after: List<Integer>): Result<Li
 
 async function (photo: Photo) write(): Result<Nothing, StepError> {
     variable file: File = photo.file
-    variable missing: File = File(path = Path(value = "missing.bin"))
-    variable folder: File = File(path = Path(value = "."))
-    variable orphan: File = File(path = Path(value = "no/folder.bin"))
+    variable missing: File = File(path = Path(segments = ["missing.bin"]))
+    variable folder: File = File(path = Path(segments = ["."]))
+    variable orphan: File = File(path = Path(segments = ["no", "folder.bin"]))
     variable none: Bytes = Bytes(value = [])
 
     try await "create".show(result = await file.create_from_bytes(bytes = photo.pixels))
@@ -170,7 +170,7 @@ async function (photo: Photo) run(): Result<Nothing, StepError> {
     return await photo.write_all()
 }
 
-return match await Photo(file = File(path = Path(value = "photo.bin")), pixels = Bytes(value = [255, 216, 0, 10, 13, 128])).run() {
+return match await Photo(file = File(path = Path(segments = ["photo.bin"])), pixels = Bytes(value = [255, 216, 0, 10, 13, 128])).run() {
     Result.Ok -> 0
     Result.Error -> 1
 }

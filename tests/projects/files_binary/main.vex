@@ -55,15 +55,15 @@ async function (label: String) list(folder: Directory): Result<Nothing, OutputEr
 }
 
 async function (label: String) run(): Result<Nothing, OutputError> {
-    variable image: File = File(path = Path(value = "data/image.bin"))
-    variable notes: File = File(path = Path(value = "data/notes.txt"))
-    variable empty: Directory = Directory(path = Path(value = "data/empty"))
+    variable image: File = File(path = Path(segments = ["data", "image.bin"]))
+    variable notes: File = File(path = Path(segments = ["data", "notes.txt"]))
+    variable empty: Directory = Directory(path = Path(segments = ["data", "empty"]))
 
     try await "image as text".text(file = image)
     try await "image as bytes".raw(file = image)
     try await "notes as text".text(file = notes)
     try await "notes as bytes".raw(file = notes)
-    try await "files".list(folder = Directory(path = Path(value = "data")))
+    try await "files".list(folder = Directory(path = Path(segments = ["data"])))
 
     variable made: String = match await empty.create(parents = Boolean.False) {
         Result.Ok -> "made"

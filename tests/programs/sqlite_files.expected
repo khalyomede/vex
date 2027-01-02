@@ -31,7 +31,7 @@ values with ?: SqlQueryError 25: The query asks for a value with ?, but only $1,
 a misspelled column: SqlQueryError 1: no such column: "titel" - should this be a string literal in single-quotes?
 capital letters: Dune!
 the other one reads: Dune!, Emma!
-insert Ulysses: SqliteBusyError: Another program, or another Sqlite of this one, used the file for 60 milliseconds, so this query did not run.
+insert Ulysses: SqliteBusyError: Another program, or another connection of this one, used the file for 60 milliseconds, so this query did not run.
 the transaction: kept, 1 changed
 insert Ulysses: changed 1
 pages: changed 0

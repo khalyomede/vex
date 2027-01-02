@@ -49,7 +49,7 @@ async function (reading: Reading) collect(): Result<List<String>, FileContentErr
 
 // Writes the file with create, then prints its lines.
 async function (label: String) show(content: String): Result<Nothing, StepError> {
-    variable file: File = File(path = Path(value = "lines.txt"))
+    variable file: File = File(path = Path(segments = ["lines.txt"]))
 
     try await file.create(content = content)
 
@@ -63,7 +63,7 @@ async function (label: String) show(content: String): Result<Nothing, StepError>
 }
 
 async function (label: String) run(): Result<Nothing, StepError> {
-    variable file: File = File(path = Path(value = "written.txt"))
+    variable file: File = File(path = Path(segments = ["written.txt"]))
 
     try await "empty".show(content = "")
     try await "one line, no break".show(content = "one")
@@ -89,12 +89,12 @@ async function (label: String) run(): Result<Nothing, StepError> {
     try await Output.log(message = "written: ${shown}")
     try await file.delete()
 
-    variable missing: String = match await File(path = Path(value = "missing.txt")).writer() {
+    variable missing: String = match await File(path = Path(segments = ["missing.txt"])).writer() {
         Result.Ok -> "opened"
         Result.Error(error: FileOpenError) -> error.message()
     }
 
-    variable unread: String = match await File(path = Path(value = "missing.txt")).lines().next() {
+    variable unread: String = match await File(path = Path(segments = ["missing.txt"])).lines().next() {
         Result.Ok(line: Maybe<Line>) -> match line {
             Maybe.Some -> "read"
             Maybe.None -> "empty"

@@ -1,0 +1,78 @@
+module vex
+
+from vex import Boolean
+from vex import Duration
+from vex import Error
+from vex import Integer
+from vex import List
+from vex import Result
+from vex import SqlChange
+from vex import SqlCommit
+from vex import SqlDeadline
+from vex import SqlQuery
+from vex import SqlRollback
+from vex import SqlRowError
+from vex import SqlTransactionOutcome
+from vex import SqliteAnswer
+from vex import SqliteClient
+from vex import SqliteColumn
+from vex import SqliteExecuteError
+from vex import SqliteFile
+from vex import SqliteQueryError
+from vex import SqliteRequest
+from vex import SqliteRow
+from vex import SqliteRows
+from vex import SqliteTransaction
+from vex import SqliteTransactionError
+
+// An open database of SQLite: the one of a file, or one in memory. Its queries run one after the
+// other, and the file is closed once nothing holds it. The field is not for the program.
+type SqliteConnection {
+    file: SqliteFile
+}
+
+// The compiler gives the columns, from the fields of Row, and what makes a row from them.
+async function (connection: SqliteConnection) query<Row>(query: SqlQuery<Row>, within: Duration, columns: List<SqliteColumn>, to_row: function (cells: SqliteRow): Result<Row, SqlRowError>): Result<List<Row>, SqliteQueryError> {
+    variable request: SqliteRequest = SqliteRequest(text = query.text, values = query.values, reads_rows = Boolean.True)
+    variable client: SqliteClient = SqliteClient(file = connection.file, limit = SqlDeadline.starting(within = within))
+    variable answer: SqliteAnswer = try await client.ask(request = request)
+    variable rows: List<Row> = try SqliteRows(answer = answer).read(columns = columns, to_row = to_row)
+
+    return Result.Ok(value = rows)
+}
+
+// How many rows changed: 0 for a change that is not about rows, like create table.
+async function (connection: SqliteConnection) execute<Table>(change: SqlChange<Table>, within: Duration): Result<Integer, SqliteExecuteError> {
+    variable request: SqliteRequest = SqliteRequest(text = change.text, values = change.values, reads_rows = Boolean.False)
+    variable client: SqliteClient = SqliteClient(file = connection.file, limit = SqlDeadline.starting(within = within))
+    variable answer: SqliteAnswer = try await client.ask(request = request)
+
+    return Result.Ok(value = answer.changed())
+}
+
+// What the function gives says how the transaction ends.
+async function (connection: SqliteConnection) transaction<Committed, RolledBack>(within: Duration, with: async function (transaction: SqliteTransaction): Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError>): Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError> {
+    variable client: SqliteClient = SqliteClient(file = connection.file, limit = SqlDeadline.starting(within = within))
+
+    return await client.transaction(with = with, commits = function (given: Result<SqlTransactionOutcome<Committed, RolledBack>, SqliteTransactionError>): Boolean {
+        return match given {
+            Result.Ok(outcome: SqlTransactionOutcome<Committed, RolledBack>) -> match outcome {
+                SqlCommit -> Boolean.True
+                SqlRollback -> Boolean.False
+            }
+            Result.Error -> Boolean.False
+        }
+    })
+}
+
+// Commits when the function gives a Result.Ok.
+async function (connection: SqliteConnection) commit_all<Given>(within: Duration, with: async function (transaction: SqliteTransaction): Result<Given, SqliteTransactionError>): Result<Given, SqliteTransactionError> {
+    variable client: SqliteClient = SqliteClient(file = connection.file, limit = SqlDeadline.starting(within = within))
+
+    return await client.transaction(with = with, commits = function (given: Result<Given, SqliteTransactionError>): Boolean {
+        return match given {
+            Result.Ok -> Boolean.True
+            Result.Error -> Boolean.False
+        }
+    })
+}

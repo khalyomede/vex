@@ -1440,18 +1440,30 @@ The rules of each timezone, past and future, come with `vexc`. So a program give
 
 ##### Paths
 
-A `Path` says where a file or a folder is. One written in the code is checked while compiling; one known only when the program runs gives a [Result](#results). It does not say whether something is there. See its functions in [Path](STANDARD_LIBRARY.md#path).
+A `Path` says where a file or a folder is. It is made from its segments, what is between two `/`. It does not say whether something is there. See its functions in [Path](STANDARD_LIBRARY.md#path).
 
 ```typescript
 from vex import InvalidPathError
 from vex import Path
 from vex import Result
+from vex import String
 
-variable folder: Path = Path(value = "invoices")
+// invoices/2026.csv
+variable invoices: Path = Path(segments = ["invoices", "2026.csv"])
 
-// Result.Ok(value = Path(value = "invoices/2026.csv"))
-variable invoice: Result<Path, InvalidPathError> = folder.join(part = "2026.csv")
+// /etc/hosts
+variable hosts: Path = Path.absolute(segments = ["etc", "hosts"])
+
+variable name: String = "../../etc/passwd"
+
+// Result.Error(value = InvalidPathError())
+variable photo: Result<Path, InvalidPathError> = Path(segments = ["photos", name])
 ```
+
+- **One written in the code is checked while compiling**, so it cannot fail.
+- **One with a value known only when the program runs gives a [Result](#results).** The value is the name of a file or a folder: with a `/`, or when it is empty, `.` or `..`, this is an `InvalidPathError`. So it never leads out of the folder that your code says.
+- **`..` written in the code is fine**, like in `Path(segments = ["..", "shared"])`.
+- **A whole path that comes from elsewhere**, like a setting, is read with [to_path](STANDARD_LIBRARY.md#to_path-string). It can lead anywhere.
 
 [Back to Types](#types)
 
@@ -1466,7 +1478,7 @@ from vex import Path
 from vex import Result
 from vex import String
 
-variable notes: File = File(path = Path(value = "notes.txt"))
+variable notes: File = File(path = Path(segments = ["notes.txt"]))
 
 variable text: String = match await notes.content() {
   Result.Ok(content: String) -> content
@@ -1489,7 +1501,7 @@ from vex import Path
 from vex import Result
 from vex import String
 
-variable reader: LineReader = File(path = Path(value = "access.log")).lines()
+variable reader: LineReader = File(path = Path(segments = ["access.log"])).lines()
 
 variable first_line: String = match await reader.next() {
   Result.Ok(line: Maybe<Line>) -> match line {
@@ -1515,7 +1527,7 @@ from vex import List
 from vex import Path
 from vex import Result
 
-variable invoices: Directory = Directory(path = Path(value = "invoices"))
+variable invoices: Directory = Directory(path = Path(segments = ["invoices"]))
 
 // The files of the folder, without those of the folders inside it
 variable files: Result<List<File>, DirectoryReadError> = await invoices.files(recursive = Boolean.False)
@@ -1593,7 +1605,7 @@ variable read: Result<Book, JsonError> = text.parse_json<Book>()
 
 A query for a database is built with functions, and the compiler checks it: a column that does not exist, or a number compared with a text, does not compile.
 
-A [PostgreSqlConnection](#postgresql) or a [Sqlite](#sqlite) then runs it.
+A [PostgreSqlConnection](#postgresql) or a [SqliteConnection](#sqlite) then runs it.
 
 A table is a type, and its fields are the columns. `books.pages` is then the column `pages` of the table:
 
@@ -2038,7 +2050,7 @@ When only an error of the database should undo everything, [commit_all](STANDARD
 
 ##### SQLite
 
-A `Sqlite` is a database in one file, with no server to run. It suits a tool, a small site, and tests. It runs the same [queries](#sql-queries) as a [PostgreSqlConnection](#postgresql): `query` reads rows into a type of yours, and `execute` makes a change, then gives how many rows changed. See its functions in [Sqlite](STANDARD_LIBRARY.md#sqlite), and what can fail in [SQLite errors](#sqlite-errors).
+SQLite is a database in one file, with no server to run. It suits a tool, a small site, and tests. A `Sqlite` says where the file is, and `open` or `create` gives a `SqliteConnection`. It runs the same [queries](#sql-queries) as a [PostgreSqlConnection](#postgresql): `query` reads rows into a type of yours, and `execute` makes a change, then gives how many rows changed. See the functions in [Sqlite](STANDARD_LIBRARY.md#sqlite) and [SqliteConnection](STANDARD_LIBRARY.md#sqliteconnection), and what can fail in [SQLite errors](#sqlite-errors).
 
 ```typescript
 from vex import Duration
@@ -2051,6 +2063,7 @@ from vex import Result
 from vex import SqlChange
 from vex import SqlTable
 from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteExecuteError
 from vex import SqliteOpenError
 from vex import SqliteQueryError
@@ -2061,7 +2074,7 @@ type Note {
 }
 
 type Notebook {
-  database: Sqlite
+  connection: SqliteConnection
   notes: SqlTable<Note>
   limit: Duration
 }
@@ -2069,23 +2082,24 @@ type Notebook {
 async function (notebook: Notebook) prepare(): Result<Integer, SqliteExecuteError> {
   variable table: SqlChange<Nothing> = SqlChange.from_text(sql = "create table if not exists notes (text text not null)", values = [])
 
-  return await notebook.database.execute(change = table, within = notebook.limit)
+  return await notebook.connection.execute(change = table, within = notebook.limit)
 }
 
 async function (notebook: Notebook) add(note: Note): Result<Integer, SqliteExecuteError> {
-  return await notebook.database.execute(change = notebook.notes.insert(row = note), within = notebook.limit)
+  return await notebook.connection.execute(change = notebook.notes.insert(row = note), within = notebook.limit)
 }
 
 async function (notebook: Notebook) all(): Result<List<Note>, SqliteQueryError> {
-  return await notebook.database.query(query = notebook.notes.select(), within = notebook.limit)
+  return await notebook.connection.query(query = notebook.notes.select(), within = notebook.limit)
 }
 
-variable created: Result<Sqlite, SqliteOpenError> = await Sqlite.create(path = Path(value = "notes.db"))
+variable database: Sqlite = Sqlite(path = Path(segments = ["notes.db"]))
+variable created: Result<SqliteConnection, SqliteOpenError> = await database.create()
 
 return match created {
-  Result.Ok(database: Sqlite) -> {
+  Result.Ok(connection: SqliteConnection) -> {
     variable notebook: Notebook = Notebook(
-      database = database,
+      connection = connection,
       notes = SqlTable(name = "notes"),
       limit = Duration(value = 1, unit = DurationUnit.Seconds)
     )
@@ -2101,13 +2115,13 @@ return match created {
 
 - **`create` makes a new file, and fails when it exists. `open` fails when it does not.** SQLite alone makes an empty database when a name is misspelled. `Sqlite.in_memory()` writes nothing on the disk, and disappears after its last use.
 - **The same rules as PostgreSQL for the rows**: columns go to the fields of the same name, a `null` needs a `Maybe`, and `query` gives every row at once.
-- **One query at a time.** The queries of a `Sqlite` wait for each other, in the order they were asked. The other tasks of the program go on during a query.
+- **One query at a time.** The queries of a `SqliteConnection` wait for each other, in the order they were asked. The other tasks of the program go on during a query.
 - **`within` is for everything**: the wait for the other queries, the wait for a program that uses the file, and the query itself.
 - **A `TimeoutError` means that nothing was changed.** SQLite undoes a change that is stopped. With PostgreSQL, a late change may have been made.
 - **Several programs can use the same file.** While one writes, the others wait. Past `within`, this is a `SqliteBusyError`.
 - **Foreign keys are checked.** SQLite does not check them unless it is asked to.
 - **A name between `"` is always a column.** SQLite would take a misspelled one for a text, and say nothing.
-- **The file closes after its last use**, like the one of a [FileWriter](STANDARD_LIBRARY.md#filewriter).
+- **The file closes after the last use of its connection**, like the one of a [FileWriter](STANDARD_LIBRARY.md#filewriter): there is nothing to close by hand.
 - The playground has no SQLite: opening a database stops the program with a message saying so.
 
 [Back to Types](#types)
@@ -2144,7 +2158,7 @@ from vex import DurationUnit
 from vex import Integer
 from vex import Result
 from vex import SqlTable
-from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteTransaction
 from vex import SqliteTransactionError
 from vex import String
@@ -2155,14 +2169,14 @@ type Account {
 }
 
 type Bank {
-  database: Sqlite
+  connection: SqliteConnection
   accounts: SqlTable<Account>
   limit: Duration
 }
 
 // Both accounts are there, or neither.
 async function (bank: Bank) open_both(first: Account, second: Account): Result<Integer, SqliteTransactionError> {
-  return await bank.database.commit_all(
+  return await bank.connection.commit_all(
     within = Duration(value = 5, unit = DurationUnit.Seconds),
     with = async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError> {
       variable one: Integer = try await transaction.execute(change = bank.accounts.insert(row = first), within = bank.limit)
@@ -2174,7 +2188,7 @@ async function (bank: Bank) open_both(first: Account, second: Account): Result<I
 ```
 
 - **The first error ends the transaction**, whatever the program does with it. What comes after gives a `SqlTransactionEndedError`, and so does a `SqlCommit`.
-- **The other queries of the database wait for its end.** So does a query of the `Sqlite` itself inside the function: it would wait until its `within` is over. Use the transaction there.
+- **The other queries of the connection wait for its end.** So does a query of the `SqliteConnection` itself inside the function: it would wait until its `within` is over. Use the transaction there.
 - **A transaction takes the right to write at once**, or waits for it. So another program cannot change what it read before it writes.
 - **After an error, a limit or a cancelled task, nothing is kept.** This is always known, also when `within` is over during the commit.
 
@@ -2254,7 +2268,7 @@ from vex import Result
 from vex import String
 from vex import Task
 
-variable paths: List<Path> = [Path(value = "notes.txt"), Path(value = "missing.txt")]
+variable paths: List<Path> = [Path(segments = ["notes.txt"]), Path(segments = ["missing.txt"])]
 
 // One task per file: both files are read at once.
 variable reads: List<Task<Result<String, FileContentError>>> = paths.map(with = function (path: Path): Task<Result<String, FileContentError>> {
@@ -2916,7 +2930,7 @@ async function (gallery: Gallery) add(request: HttpRequest): HttpResponse {
 
 // The program chooses the name of the file, here from its content.
 async function (gallery: Gallery) save(photo: FormFile): HttpResponse {
-  return match gallery.folder.join(part = photo.content.to_sha256().to_hex()) {
+  return match gallery.folder.join(segment = photo.content.to_sha256().to_hex()) {
     Result.Ok(path: Path) -> match await File(path = path).create_from_bytes(bytes = photo.content) {
       Result.Ok -> HttpResponse.text(status = HttpStatus.Created, content = "Saved.")
       Result.Error -> HttpResponse.text(status = HttpStatus.InternalServerError, content = "Not saved.")
@@ -2972,7 +2986,7 @@ Each of them can be in a `Maybe` or in a `List`, except a `Boolean` in a `List`.
 - **A box that is not checked sends nothing**, so a missing `Boolean` is `Boolean.False`. A name misspelled in the page is then always `Boolean.False`: check these names twice.
 - **A file that was not chosen is a missing one.** An empty file that has a name is a file.
 - **Nothing is changed in a text**: spaces around it stay, and browsers send `\r\n` for each line of a `<textarea>`.
-- **The name of a file can lie**, and its type too: they are what the client wrote, which is why they are called `sent_name` and `sent_type`. A client can send `../../etc/passwd`, so choose the name on your disk yourself, like in the sample. `folder.join(part = photo.sent_name)` refuses a `/`, but `"uploads/${photo.sent_name}".to_path()` can leave the folder.
+- **The name of a file can lie**, and its type too: they are what the client wrote, which is why they are called `sent_name` and `sent_type`. A client can send `../../etc/passwd`, so choose the name on your disk yourself, like in the sample. `folder.join(segment = photo.sent_name)` and `Path(segments = ["uploads", photo.sent_name])` never leave the folder, but `"uploads/${photo.sent_name}".to_path()` can leave the folder.
 - **A page of any site can send a form to your server**, with the cookies of its visitor, as if they had sent it. The server refuses it with a 403, unless this site is in its `origins`: see [Requests from other sites](#requests-from-other-sites).
 - **`max_body_size` is the limit of a whole form**, with all its files. The files read are copies, so a form can take twice its size in memory until the handler ends. A `List` of many short texts takes more, like with JSON.
 - **A password** is a `String` in the form: make a [Secret](STANDARD_LIBRARY.md#secret) of it, with `Secret(value = login.password)`.
@@ -5240,7 +5254,7 @@ variable message: String = match tea.take_from(stock = 2) {
 | `AssertionError` | A [test](#testing) assertion fails. |
 | `OutputError` | Writing to the output fails: one of the [errors below](#outputerror). |
 | `FileNotFoundError`, ... | A file or a folder cannot be read, written or found: see [File and folder errors](#file-and-folder-errors). |
-| `InvalidPathError` | A text or parts do not make a valid [Path](STANDARD_LIBRARY.md#path). |
+| `InvalidPathError` | A text or segments do not make a valid [Path](STANDARD_LIBRARY.md#path). |
 | `InputError` | Reading the console's input fails: see [InputError](#inputerror). |
 | `JsonError` | A text is not JSON, or does not fit the type it is read into: see [JsonError](#jsonerror). |
 | `JsonBodyError` | The body of an HTTP request or response cannot be read as JSON: see [JsonError](#jsonerror). |
@@ -5352,7 +5366,7 @@ Each function of [File](STANDARD_LIBRARY.md#file) and [Directory](STANDARD_LIBRA
 | `NotUtf8TextError` | A file read with [content](STANDARD_LIBRARY.md#content-file) or [next (LineReader)](STANDARD_LIBRARY.md#next-linereader) is not a UTF-8 text. The same error comes from the console's input: see [InputError](#inputerror). |
 | `DiskFullError` | The disk is full, or the disk quota is exceeded. |
 | `UnknownFileSystemError` | Any other failure the system reports. |
-| `InvalidPathError` | A text or parts do not make a valid [Path](STANDARD_LIBRARY.md#path). |
+| `InvalidPathError` | A text or segments do not make a valid [Path](STANDARD_LIBRARY.md#path). |
 
 Each function gives one of these unions:
 
@@ -5613,8 +5627,8 @@ Each function gives one of these unions:
 | Union | What it is |
 |---|---|
 | `SqliteOpenError` | What can happen in [create](STANDARD_LIBRARY.md#create-sqlite) and [open](STANDARD_LIBRARY.md#open-sqlite). |
-| `SqliteExecuteError` | What can happen in [execute](STANDARD_LIBRARY.md#execute-sqlite). |
-| `SqliteQueryError` | What can happen in [query](STANDARD_LIBRARY.md#query-sqlite): the same, or a `SqlRowError`. |
+| `SqliteExecuteError` | What can happen in [execute](STANDARD_LIBRARY.md#execute-sqliteconnection). |
+| `SqliteQueryError` | What can happen in [query](STANDARD_LIBRARY.md#query-sqliteconnection): the same, or a `SqlRowError`. |
 | `SqliteTransactionError` | What can happen in a [transaction](#transactions-in-sqlite): the same as in a query, or a `SqlTransactionEndedError`. |
 
 The last three are made of these errors:
@@ -5625,7 +5639,7 @@ The last three are made of these errors:
 | `SqlQueryError` | SQLite refused the query. `code` is [its number in SQLite](https://www.sqlite.org/rescode.html), like `787` for a foreign key. | `no such table: bookz` |
 | `SqlRowError` | The rows do not fit their type. | `The column pages holds a text in a row, which cannot be read into the type Integer.` |
 | `SqlTransactionEndedError` | The transaction already ended, so this did not run, or was not committed. | `The transaction is over, so nothing more runs in it.` |
-| `SqliteBusyError` | Another program, or another `Sqlite` of this one, used the file for all of `within`. | `Another program, or another Sqlite of this one, used the file for 5000 milliseconds, so this query did not run.` |
+| `SqliteBusyError` | Another program, or another `SqliteConnection` of this one, used the file for all of `within`. | `Another program, or another connection of this one, used the file for 5000 milliseconds, so this query did not run.` |
 | `DiskFullError` | There is no room left for the change, which is undone. | `The disk is full.` |
 | `TimeoutError` | It took longer than `within`, and nothing was changed. | `The change did not end within 5000 milliseconds, so it was cancelled, and nothing was changed.` |
 

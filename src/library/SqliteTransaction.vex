@@ -25,7 +25,7 @@ type SqliteTransaction {
     limit: SqlDeadline
 }
 
-// The compiler gives the columns and to_row, as for a Sqlite.
+// The compiler gives the columns and to_row, as for a SqliteConnection.
 async function (transaction: SqliteTransaction) query<Row>(query: SqlQuery<Row>, within: Duration, columns: List<SqliteColumn>, to_row: function (cells: SqliteRow): Result<Row, SqlRowError>): Result<List<Row>, SqliteTransactionError> {
     variable request: SqliteRequest = SqliteRequest(text = query.text, values = query.values, reads_rows = Boolean.True)
     variable step: SqliteStep = SqliteStep(transaction = transaction, limit = SqlDeadline.starting(within = within))

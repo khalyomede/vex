@@ -10,6 +10,7 @@ from vex import Result
 from vex import SqlChange
 from vex import SqlQuery
 from vex import Sqlite
+from vex import SqliteConnection
 from vex import SqliteQueryError
 from vex import SqliteTransaction
 from vex import SqliteTransactionError
@@ -22,7 +23,7 @@ type Number {
 
 // stopped by SIGINT after 300 ms
 type Trial {
-    database: Sqlite
+    database: SqliteConnection
     within: Duration
 }
 

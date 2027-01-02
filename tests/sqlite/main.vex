@@ -8,10 +8,11 @@ from vex import Path
 from vex import Result
 from vex import SqlChange
 from vex import Sqlite
+from vex import SqliteConnection
 
 // Makes shared.db, for the two others.
 type Maker {
-    database: Sqlite
+    database: SqliteConnection
 }
 
 async function (maker: Maker) makes(): Integer {
@@ -21,8 +22,8 @@ async function (maker: Maker) makes(): Integer {
     }
 }
 
-variable failed: Integer = match await Sqlite.create(path = Path(value = "shared.db")) {
-    Result.Ok(database: Sqlite) -> await Maker(database = database).makes()
+variable failed: Integer = match await Sqlite(path = Path(segments = ["shared.db"])).create() {
+    Result.Ok(database: SqliteConnection) -> await Maker(database = database).makes()
     Result.Error -> 2
 }
 

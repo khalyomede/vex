@@ -6,7 +6,7 @@ from vex import Path
 from vex import Result
 from vex import String
 
-variable file: File = File(path = Path(value = "notes.txt"))
+variable file: File = File(path = Path(segments = ["notes.txt"]))
 variable content: Result<String, FileContentError> = file.content()
 variable text: String = await file.content()
 

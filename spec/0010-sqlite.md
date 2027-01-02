@@ -3,6 +3,7 @@
 - **Version**: 0.4
 - **Status**: done
 - **Needs**: [0001](0001-dates-and-times.md), [0068](0068-generic-unions.md) for transactions, [0054](0054-sql-queries.md) for the queries, and the types of [0009](0009-postgresql.md)
+- **Related**: [0089](0089-sqlite-connection.md), which changed how a database is opened: this file shows it as it was
 
 ## Why
 

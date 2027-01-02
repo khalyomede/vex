@@ -189,7 +189,7 @@ documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#r
 
 errors_did_you_mean.vex:105:21
 error: unknown_function
-message: Path has no function "from_part". Did you mean 'from_parts'? It has Path.from_parts(parts = <List<String>>), or Path(value = "src/main.vex").
+message: Path has no function "absolut". Did you mean 'absolute'? It has Path.absolute(segments = <List<String>>), Path.root(), or Path(segments = ["src", "main.vex"]).
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
 errors_did_you_mean.vex:107:1

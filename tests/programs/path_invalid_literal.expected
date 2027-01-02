@@ -1,17 +1,98 @@
-path_invalid_literal.vex:5:39
+path_invalid_literal.vex:10:41
 error: invalid_value
-message: "src//main.vex" is not a valid path. A path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+message: A segment is what is between two "/", so it has none. Write each one apart, as Path(segments = ["src", "main.vex"])
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
-path_invalid_literal.vex:6:40
+path_invalid_literal.vex:11:45
 error: invalid_value
-message: "src/" is not a valid path. A path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+message: A segment is what is between two "/", so it has none. Write each one apart, as Path.absolute(segments = ["etc", "hosts"])
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
-path_invalid_literal.vex:7:37
+path_invalid_literal.vex:12:51
 error: invalid_value
-message: "" is not a valid path. A path is not empty, and none of its parts is empty, so it has no "//" and does not end with "/".
+message: A segment is what is between two "/", so it has none. Write each one apart, as Path(segments = ["src", "main"])
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
-3 errors.
+path_invalid_literal.vex:13:76
+error: invalid_value
+message: A segment is what is between two "/", so it has none. Write each one apart, as Path(segments = ["work", "photos", "${name}.png"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:14:68
+error: invalid_value
+message: A segment is what is between two "/", so it has none. Write each one apart, as Path(segments = ["a", "b", name])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:15:50
+error: invalid_value
+message: This path has nothing between two "/". Write it without the empty text, as Path(segments = ["src", "main.vex"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:16:48
+error: invalid_value
+message: This path has nothing between two "/". Write it without the empty text, as Path.absolute(segments = ["etc"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:17:46
+error: invalid_value
+message: This path has nothing between two "/". Write it without the empty text.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:18:46
+error: invalid_value
+message: A segment is what is between two "/", so it has none. Write each one apart, as Path.root()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:19:39
+error: invalid_value
+message: This path has no segment. Write where the file or the folder is, like Path(segments = ["src", "main.vex"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:20:45
+error: invalid_value
+message: This path has no segment. Write where the file or the folder is, like Path(segments = ["src", "main.vex"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:21:53
+error: invalid_value
+message: A segment is what is between two "/", so it has none. Write each one apart, as Path.absolute(segments = ["etc", "hosts"])
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:22:57
+error: invalid_value
+message: This path has no segment. Write the path "/" as Path.root()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:23:78
+error: invalid_value
+message: A segment is what is between two "/", so it has none. To add several, join each one.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:24:84
+error: invalid_value
+message: This segment is empty, so it adds nothing to the path. Write the name of a file or a folder.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:25:85
+error: invalid_value
+message: A segment is what is between two "/", so it has none. To add several, join each one.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:26:28
+error: wrong_construction
+message: A Path checks its segments, so it is not built with { }. Build one with its segments, Path(segments = ["src", "main.vex"]), or Path.absolute(segments = ["etc", "hosts"]) to start from "/". A text gives one too, with text.to_path().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+path_invalid_literal.vex:27:43
+error: type_mismatch
+message: Expected List<String>, but this is String.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#list
+
+path_invalid_literal.vex:28:30
+error: type_mismatch
+message: Expected Path, but this is Result<Path, InvalidPathError>, which can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
+
+19 errors.
 (does not compile)

@@ -56,8 +56,8 @@ async function (reading: Reading) after(): Result<Reading, FileContentError> {
 }
 
 async function (name: String) run(): Result<Nothing, StepError> {
-    variable file: File = File(path = Path(value = "changed.txt"))
-    variable other: File = File(path = Path(value = "other.txt"))
+    variable file: File = File(path = Path(segments = ["changed.txt"]))
+    variable other: File = File(path = Path(segments = ["other.txt"]))
 
     try await file.create(content = """
         one

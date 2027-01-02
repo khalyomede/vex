@@ -1,117 +1,132 @@
-sqlite_misused.vex:29:31
+sqlite_misused.vex:30:31
 error: not_in_sql
 message: Odd cannot be a row, because its field "words" is a List<String>.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
-sqlite_misused.vex:31:25
-error: wrong_construction
-message: Sqlite is not built from fields. Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory().
-documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
-
-sqlite_misused.vex:32:80
+sqlite_misused.vex:33:44
 error: type_mismatch
-message: Expected Path, but this is String.
+message: Expected Path, but this is a String. Texts are never converted, so write Path(segments = ["words.db"])
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
-sqlite_misused.vex:33:57
-error: missing_await
-message: This call is async and is never awaited, so it never runs. Add 'await' before it.
-documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
+sqlite_misused.vex:35:73
+error: called_on_type
+message: open is a function of Sqlite values. Say where the file is first, as Sqlite(path = words).open()
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#open-sqlite
 
-sqlite_misused.vex:34:32
-error: type_mismatch
-message: Expected Sqlite, but this is Result<Sqlite, SqliteOpenError>, which can fail.
-Handle the failure first, with 'try' inside a function or with 'match'.
-documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
+sqlite_misused.vex:36:35
+error: wrong_construction
+message: SqliteConnection is not built from fields. Open a file with Sqlite(path = ...).open(), make a new one with Sqlite(path = ...).create(), or keep everything in memory with Sqlite.in_memory().
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqliteconnection
 
-sqlite_misused.vex:35:32
+sqlite_misused.vex:37:38
 error: unknown_function
-message: Sqlite has no function "memory". Open the one of a file with Sqlite.open(path = ...), make a new file with Sqlite.create(path = ...), or keep everything in memory with Sqlite.in_memory().
+message: A Sqlite has no function "query". It has create(), open().
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
 
-sqlite_misused.vex:36:25
+sqlite_misused.vex:38:30
 error: unknown_field
 message: A Sqlite has no fields to read.
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
 
-sqlite_misused.vex:37:28
+sqlite_misused.vex:39:67
+error: missing_await
+message: This call is async and is never awaited, so it never runs. Add 'await' before it.
+documentation: https://github.com/khalyomede/vex/blob/main/README.md#async-functions
+
+sqlite_misused.vex:40:42
+error: type_mismatch
+message: Expected SqliteConnection, but this is Result<SqliteConnection, SqliteOpenError>, which can fail.
+Handle the failure first, with 'try' inside a function or with 'match'.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqliteconnection
+
+sqlite_misused.vex:41:42
+error: unknown_function
+message: Sqlite has no function "memory". Say where its file is, with Sqlite(path = Path(segments = ["notes.db"])). Then open() opens it, and create() makes a new one. Sqlite.in_memory() gives a connection that keeps everything in memory.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlite
+
+sqlite_misused.vex:42:25
+error: unknown_field
+message: A SqliteConnection has no fields to read.
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqliteconnection
+
+sqlite_misused.vex:43:28
 error: not_in_text
-message: "good" is a Sqlite, which cannot go inside "${...}".
+message: "good" is a SqliteConnection, which cannot go inside "${...}".
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#strings
 
-sqlite_misused.vex:38:25
+sqlite_misused.vex:44:25
 error: not_in_json
-message: Sqlite has no JSON form.
+message: SqliteConnection has no JSON form.
 JSON holds String, Integer, Float, Decimal, Boolean, Date, Time, DateTime, Instant, enumerables, List, Maybe, Map<String, ...>, and types made of them.
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#json-texts
 
-sqlite_misused.vex:39:26
+sqlite_misused.vex:45:26
 error: not_comparable
-message: Sqlite cannot be compared, because it can hold a database, which cannot be compared.
+message: SqliteConnection cannot be compared, because it can hold a database, which cannot be compared.
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#equality
 
-sqlite_misused.vex:40:36
+sqlite_misused.vex:46:36
 error: missing_argument
 message: The call to "good.query" is missing the argument "within".
-documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#query-sqlite
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#query-sqliteconnection
 
-sqlite_misused.vex:41:77
+sqlite_misused.vex:47:77
 error: unknown_argument
 message: "good.query" has no argument named "columns". Its arguments are query, within.
-documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#query-sqlite
+documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#query-sqliteconnection
 
-sqlite_misused.vex:42:30
+sqlite_misused.vex:48:30
 error: type_mismatch
 message: Expected Integer, but this is Result<List<Word>, SqliteQueryError>.
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
-sqlite_misused.vex:43:68
+sqlite_misused.vex:49:68
 error: not_in_sql
 message: Odd cannot be a row, because its field "words" is a List<String>.
 A column holds a String, an Integer, a Float, a Decimal, a Boolean, Bytes, a Date, a Time, a DateTime, an Instant, or a Maybe of one of them.
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#sql-queries
 
-sqlite_misused.vex:44:62
+sqlite_misused.vex:50:62
 error: type_mismatch
 message: Expected SqlChange<...>, but this is SqlQuery<Word>.
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlchange
 
-sqlite_misused.vex:45:37
+sqlite_misused.vex:51:37
 error: wrong_construction
-message: SqliteTransaction is not built from fields. A database gives one to the function of its transaction, with database.transaction(within = ..., with = ...).
+message: SqliteTransaction is not built from fields. A connection gives one to the function of its transaction, with connection.transaction(within = ..., with = ...).
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlitetransaction
 
-sqlite_misused.vex:47:83
+sqlite_misused.vex:53:83
 error: type_mismatch
 message: Expected "async function (transaction: SqliteTransaction): Result<Integer, SqliteTransactionError>", but its parameter "transaction" is PostgreSqlTransaction, not SqliteTransaction.
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#anonymous-functions
 
-sqlite_misused.vex:51:28
+sqlite_misused.vex:57:28
 error: type_mismatch
 message: Expected Integer, but this is Result<Integer, SqliteTransactionError>, which can fail.
 Handle the failure first, with 'try' inside a function or with 'match'.
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#integer
 
-sqlite_misused.vex:52:31
+sqlite_misused.vex:58:31
 error: unknown_field
 message: A SqliteTransaction has no fields to read.
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlitetransaction
 
-sqlite_misused.vex:53:38
+sqlite_misused.vex:59:38
 error: unknown_function
 message: A SqliteTransaction has no function "commit_all". It has execute(), query().
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#sqlitetransaction
 
-sqlite_misused.vex:58:28
+sqlite_misused.vex:64:28
 error: unknown_function
-message: A Path has no function "open_sqlite". It has join(part = <String>), equals(value = <Path>), to_string().
+message: A Path has no function "open_sqlite". It has join(segment = <String>), equals(value = <Path>), to_string().
 documentation: https://github.com/khalyomede/vex/blob/main/STANDARD_LIBRARY.md#path
 
-sqlite_misused.vex:59:22
+sqlite_misused.vex:65:22
 error: unknown_type
 message: Unknown type 'SqliteFile'.
 documentation: https://github.com/khalyomede/vex/blob/main/README.md#types
 
-22 errors.
+25 errors.
 (does not compile)

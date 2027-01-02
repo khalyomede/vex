@@ -21,7 +21,7 @@ union ReadingError {
 type Reader {}
 
 async function (reader: Reader) read(): Result<Nothing, ReadingError> {
-    variable file: File = File(path = Path(value = "large.txt"))
+    variable file: File = File(path = Path(segments = ["large.txt"]))
     variable text: String = try await file.content()
     variable characters: Integer = text.length()
 

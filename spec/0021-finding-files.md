@@ -10,7 +10,7 @@
 
 ## The idea
 
-`Directory(path = Path(value = "...")).find_files(pattern = ...)`, with a pattern of 0020 rather than a text the compiler cannot check.
+`Directory(path = Path(segments = [...])).find_files(pattern = ...)`, with a pattern of 0020 rather than a text the compiler cannot check.
 
 - Links to folders are not followed, as today.
 - A folder that cannot match is not opened.

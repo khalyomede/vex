@@ -63,7 +63,7 @@ async function (notes: Notes) keep(): Result<Integer, NotesError> {
 
     // The system still opens files and folders.
     variable size: FileSize = try await notes.file.size()
-    variable files: List<File> = try await Directory(path = Path(value = ".")).files(recursive = Boolean.False)
+    variable files: List<File> = try await Directory(path = Path(segments = ["."])).files(recursive = Boolean.False)
 
     try await notes.file.delete()
 
@@ -73,7 +73,7 @@ async function (notes: Notes) keep(): Result<Integer, NotesError> {
     }
 }
 
-return match await Notes(file = File(path = Path(value = "many_writers.txt"))).keep() {
+return match await Notes(file = File(path = Path(segments = ["many_writers.txt"]))).keep() {
     Result.Ok(bytes: Integer) -> match await Output.log(message = "${bytes} bytes") {
         Result.Ok -> 0
         Result.Error -> 1

@@ -108,7 +108,7 @@ variable sent: Bytes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].aggre
     return total.append(value = total)
 })
 
-variable album: Album = Album(photo = File(path = Path(value = "uploaded.bin")))
+variable album: Album = Album(photo = File(path = Path(segments = ["uploaded.bin"])))
 variable stop: Stop = Stop()
 variable server: HttpServer = HttpServer(port = Port(value = 18103), origins = List<Url>(), max_connections = 1000, max_body_size = FileSize(value = 1, unit = FileSizeUnit.MegaBytes), header_timeout = Duration(value = 5, unit = DurationUnit.Seconds), stop_timeout = Duration(value = 5, unit = DurationUnit.Seconds))
 
@@ -116,7 +116,7 @@ variable serving: Task<Result<Nothing, ServeError>> = spawn server.serve(until =
     return await album.answer(request = request)
 })
 
-variable ran: Result<Nothing, ClientError> = await Client(url = "http://127.0.0.1:18103/photo".to_url(), sent = sent, downloaded = File(path = Path(value = "downloaded.bin"))).run()
+variable ran: Result<Nothing, ClientError> = await Client(url = "http://127.0.0.1:18103/photo".to_url(), sent = sent, downloaded = File(path = Path(segments = ["downloaded.bin"]))).run()
 
 await stop.now()
 

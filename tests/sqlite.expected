@@ -1,7 +1,7 @@
 == compiled ==
 reads: []
-writes: Another program, or another Sqlite of this one, used the file for 40 milliseconds, so this query did not run.
-a transaction: Another program, or another Sqlite of this one, used the file for 40 milliseconds, so the transaction did not start.
+writes: Another program, or another connection of this one, used the file for 40 milliseconds, so this query did not run.
+a transaction: Another program, or another connection of this one, used the file for 40 milliseconds, so the transaction did not start.
 writes: changed 1
 reads: [{"text":"from the first program"},{"text":"from the second program"}]
 exit 0
@@ -9,8 +9,8 @@ values alive at the end: 0
 the other one: exit 0
 == run ==
 reads: []
-writes: Another program, or another Sqlite of this one, used the file for 40 milliseconds, so this query did not run.
-a transaction: Another program, or another Sqlite of this one, used the file for 40 milliseconds, so the transaction did not start.
+writes: Another program, or another connection of this one, used the file for 40 milliseconds, so this query did not run.
+a transaction: Another program, or another connection of this one, used the file for 40 milliseconds, so the transaction did not start.
 writes: changed 1
 reads: [{"text":"from the first program"},{"text":"from the second program"}]
 exit 0

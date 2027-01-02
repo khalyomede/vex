@@ -1,13 +1,26 @@
 platform console
 
+from vex import InvalidPathError
 from vex import List
 from vex import Path
+from vex import Result
 from vex import String
 
+// The ways of 0.3, and the messages that give the new ones.
 variable name: String = "src/main.vex"
 variable parts: List<String> = ["src", "main.vex"]
+variable written: Path = Path(value = "src/main.vex")
+variable absolute: Path = Path(value = "/etc/hosts")
+variable root: Path = Path(value = "/")
+variable empty: Path = Path(value = "")
+variable with_value: Path = Path(value = "work/${name}")
 variable from_text: Path = Path(value = name)
 variable from_parts: Path = Path(value = parts)
+variable from_path: Path = Path(value = written)
+variable from_number: Path = Path(value = 12)
+variable static: Result<Path, InvalidPathError> = Path.from_parts(parts = parts)
+variable listed: Result<Path, InvalidPathError> = parts.to_path()
+variable joined: Result<Path, InvalidPathError> = written.join(part = "a")
 variable not_checked: Path = name.to_path()
 
 return 0
